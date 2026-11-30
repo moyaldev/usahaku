@@ -4,13 +4,15 @@ import {
   Award,
   BarChart3,
   Download,
+  FileSpreadsheet,
   Receipt,
   ShoppingBag,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { exportToCSV, formatDateID, formatIDR, toISODateLocal } from '../utils/formatters';
+import { formatDateID, formatIDR, toISODateLocal } from '../utils/formatters';
+import { exportToSpreadsheet } from '../utils/spreadsheet';
 import { SalesTrendChart } from '../components/charts/BusinessCharts';
 import { EmptyState } from '../components/ui/EmptyState';
 import { SmartDateInput } from '../components/ui/SmartDateInput';
@@ -125,7 +127,7 @@ export const ReportsPage: React.FC = () => {
     };
   }, [filteredSales]);
 
-  const handleExportSalesCSV = () => {
+  const handleExportSalesSpreadsheet = () => {
     if (filteredSales.length === 0) {
       notify('warning', 'Tidak ada data penjualan pada rentang tanggal ini');
       return;
@@ -150,11 +152,13 @@ export const ReportsPage: React.FC = () => {
       s.totalModal,
       s.totalKeuntungan,
     ]);
-    exportToCSV(`laporan-penjualan-usahaku-${startDate}-sd-${endDate}`, headers, rows);
-    notify('success', 'Laporan penjualan diekspor ke CSV');
+    exportToSpreadsheet(`laporan-penjualan-usahaku-${startDate}-sd-${endDate}`, [
+      { name: 'Laporan Penjualan', headers, rows },
+    ]);
+    notify('success', 'Laporan penjualan diekspor ke Spreadsheet (.xlsx)');
   };
 
-  const handleExportProductsCSV = () => {
+  const handleExportProductsSpreadsheet = () => {
     if (productPerformance.lowPerforming.length === 0) {
       notify('warning', 'Belum ada data produk untuk diekspor');
       return;
@@ -170,8 +174,78 @@ export const ReportsPage: React.FC = () => {
     const rows = productPerformance.topSelling
       .concat(productPerformance.lowPerforming.filter((x) => x.qty === 0))
       .map((p) => [p.nama, p.kategori, p.qty, p.omzet, p.profit, p.stok]);
-    exportToCSV(`laporan-performa-produk-${startDate}-sd-${endDate}`, headers, rows);
-    notify('success', 'Laporan performa produk diekspor ke CSV');
+    exportToSpreadsheet(`laporan-performa-produk-${startDate}-sd-${endDate}`, [
+      { name: 'Performa Produk', headers, rows },
+    ]);
+    notify('success', 'Laporan performa produk diekspor ke Spreadsheet (.xlsx)');
+  };
+
+  const handleExportFullSpreadsheet = () => {
+    const productRows = productPerformance.topSelling
+      .concat(productPerformance.lowPerforming.filter((x) => x.qty === 0))
+      .map((p) => [p.nama, p.kategori, p.qty, p.omzet, p.profit, p.stok]);
+
+    exportToSpreadsheet(`laporan-lengkap-usahaku-${startDate}-sd-${endDate}`, [
+      {
+        name: 'Ringkasan',
+        headers: ['Metrik Laporan', 'Nilai'],
+        rows: [
+          ['Periode', `${formatDateID(startDate)} - ${formatDateID(endDate)}`],
+          ['Total Penjualan (IDR)', summary.totalPenjualan],
+          ['Keuntungan Kotor (IDR)', summary.totalKeuntungan],
+          ['Total Pengeluaran (IDR)', summary.totalPengeluaran],
+          ['Jumlah Transaksi Selesai', summary.jumlahTransaksi],
+          ['Total Unit Terjual', summary.totalUnitTerjual],
+        ],
+      },
+      {
+        name: 'Penjualan',
+        headers: [
+          'No Invoice',
+          'Tanggal',
+          'Pelanggan',
+          'Metode Pembayaran',
+          'Daftar Produk',
+          'Total Penjualan (IDR)',
+          'Modal (IDR)',
+          'Keuntungan Kotor (IDR)',
+        ],
+        rows: filteredSales.map((s) => [
+          s.nomorInvoice,
+          s.tanggal.slice(0, 10),
+          s.customerName,
+          s.metodePembayaran,
+          s.items.map((i) => `${i.qty}x ${i.productName}`).join('; '),
+          s.totalHarga,
+          s.totalModal,
+          s.totalKeuntungan,
+        ]),
+      },
+      {
+        name: 'Performa Produk',
+        headers: [
+          'Nama Produk',
+          'Kategori',
+          'Unit Terjual',
+          'Omzet (IDR)',
+          'Keuntungan (IDR)',
+          'Sisa Stok',
+        ],
+        rows: productRows,
+      },
+      {
+        name: 'Pengeluaran',
+        headers: ['Tanggal', 'Kategori', 'Deskripsi', 'Metode', 'Nominal (IDR)'],
+        rows: filteredExpenses.map((e) => [
+          e.tanggal,
+          e.kategori,
+          e.deskripsi,
+          e.metode,
+          e.jumlah,
+        ]),
+      },
+    ]);
+    notify('success', 'Laporan lengkap berhasil diekspor ke Spreadsheet (.xlsx)');
   };
 
   return (
@@ -180,25 +254,33 @@ export const ReportsPage: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-[#182230]">Laporan &amp; Analisis Usaha</h2>
           <p className="text-sm text-[#5D677B] mt-0.5">
-            Evaluasi penjualan, laba, pengeluaran, dan performa produk berdasarkan rentang tanggal.
+            Evaluasi penjualan, laba, pengeluaran, dan performa produk dalam format spreadsheet (.xlsx).
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleExportProductsCSV}
+            onClick={handleExportProductsSpreadsheet}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
-            <Download className="w-4 h-4" />
-            <span>Ekspor Produk CSV</span>
+            <FileSpreadsheet className="w-4 h-4 text-[#15803D]" />
+            <span>Ekspor Produk (.xlsx)</span>
           </button>
           <button
             type="button"
-            onClick={handleExportSalesCSV}
+            onClick={handleExportSalesSpreadsheet}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors whitespace-nowrap shrink-0"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-[#15803D]" />
+            <span>Ekspor Penjualan (.xlsx)</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportFullSpreadsheet}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-4 h-4" />
-            <span>Ekspor Penjualan CSV</span>
+            <span>Ekspor Spreadsheet</span>
           </button>
         </div>
       </div>

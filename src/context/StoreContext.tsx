@@ -145,7 +145,7 @@ interface StoreContextValue {
 
   // Pengaturan & Backup
   updateProfile: (profile: BusinessProfile) => ActionResult;
-  importBackupData: (rawJson: string) => ActionResult;
+  importBackupData: (rawOrData: string | UsahaKuData) => ActionResult;
   clearAllData: () => void;
 }
 
@@ -2792,10 +2792,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const importBackupData = useCallback(
-    (rawJson: string): ActionResult => {
+    (rawOrData: string | UsahaKuData): ActionResult => {
       if (!user) return { ok: false };
       try {
-        const parsed = JSON.parse(rawJson) as UsahaKuData;
+        const parsed =
+          typeof rawOrData === 'string'
+            ? (JSON.parse(rawOrData) as UsahaKuData)
+            : rawOrData;
         if (
           !parsed ||
           typeof parsed !== 'object' ||
@@ -2807,7 +2810,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           notify(
             'error',
             'Format file backup tidak valid',
-            'Pastikan file berasal dari ekspor JSON UsahaKu.'
+            'Pastikan file berasal dari ekspor backup UsahaKu.'
           );
           return { ok: false };
         }
@@ -2823,8 +2826,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } catch {
         notify(
           'error',
-          'Gagal membaca file JSON',
-          'File rusak atau bukan format JSON yang benar.'
+          'Gagal membaca file backup',
+          'File rusak atau format tidak dikenali.'
         );
         return { ok: false };
       }

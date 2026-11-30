@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Building2, Cloud, Database, Download, LogOut, Save, ShieldAlert, Trash2, Upload } from 'lucide-react';
+import { Building2, Cloud, Download, FileSpreadsheet, LogOut, Save, ShieldAlert, Trash2, Upload } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { exportToJSON, formatDateTimeID, toISODateLocal } from '../utils/formatters';
+import { formatDateTimeID, toISODateLocal } from '../utils/formatters';
+import { exportBackupSpreadsheet, parseBackupSpreadsheet } from '../utils/spreadsheet';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 
 export const SettingsBackupPage: React.FC = () => {
@@ -47,34 +48,60 @@ export const SettingsBackupPage: React.FC = () => {
     });
   };
 
-  const handleExportJSON = () => {
-    exportToJSON(`backup-usahaku-${toISODateLocal(new Date())}`, data);
-    notify('success', 'File backup JSON berhasil diunduh');
+  const handleExportSpreadsheet = () => {
+    exportBackupSpreadsheet(`backup-usahaku-${toISODateLocal(new Date())}`, data);
+    notify('success', 'File backup Spreadsheet (.xlsx) berhasil diunduh');
   };
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const content = typeof reader.result === 'string' ? reader.result : '';
-      const res = importBackupData(content);
-      if (res.ok) {
-        // Sinkronkan field form jika import berhasil
-        const loaded = JSON.parse(content);
-        if (loaded?.profile) {
-          setNamaUsaha(loaded.profile.namaUsaha || '');
-          setTaglineUsaha(loaded.profile.taglineUsaha || '');
-          setKategoriUsaha(loaded.profile.kategoriUsaha || '');
-          setAlamat(loaded.profile.alamat || '');
-          setTelepon(loaded.profile.telepon || '');
-          setNamaPemilik(loaded.profile.namaPemilik || '');
-          setEmailPemilik(loaded.profile.emailPemilik || '');
-          setBatasStok(String(loaded.profile.batasStokMenipisDefault || 5));
-        }
-      }
+    const isSpreadsheet = /\.(xlsx|xls)$/i.test(file.name);
+
+    const syncProfileFields = (profile?: typeof data.profile) => {
+      if (!profile) return;
+      setNamaUsaha(profile.namaUsaha || '');
+      setTaglineUsaha(profile.taglineUsaha || '');
+      setKategoriUsaha(profile.kategoriUsaha || '');
+      setAlamat(profile.alamat || '');
+      setTelepon(profile.telepon || '');
+      setNamaPemilik(profile.namaPemilik || '');
+      setEmailPemilik(profile.emailPemilik || '');
+      setBatasStok(String(profile.batasStokMenipisDefault || 5));
     };
-    reader.readAsText(file);
+
+    const reader = new FileReader();
+    if (isSpreadsheet) {
+      reader.onload = () => {
+        try {
+          const buffer = reader.result as ArrayBuffer;
+          const parsed = parseBackupSpreadsheet(buffer);
+          const res = importBackupData(parsed);
+          if (res.ok) syncProfileFields(parsed.profile);
+        } catch {
+          notify(
+            'error',
+            'Gagal membaca file Spreadsheet',
+            'Pastikan file .xlsx berasal dari ekspor backup UsahaKu.'
+          );
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    } else {
+      reader.onload = () => {
+        const content = typeof reader.result === 'string' ? reader.result : '';
+        const res = importBackupData(content);
+        if (res.ok) {
+          try {
+            const loaded = JSON.parse(content);
+            syncProfileFields(loaded?.profile);
+          } catch {
+            // noop
+          }
+        }
+      };
+      reader.readAsText(file);
+    }
     e.target.value = '';
   };
 
@@ -83,7 +110,7 @@ export const SettingsBackupPage: React.FC = () => {
       <div>
         <h2 className="text-xl font-bold text-[#182230]">Backup Data &amp; Pengaturan Usaha</h2>
         <p className="text-sm text-[#5D677B] mt-0.5">
-          Atur identitas usaha, profil pemilik, preferensi mata uang Rupiah (IDR), serta cadangkan data ke file JSON.
+          Atur identitas usaha, profil pemilik, preferensi mata uang Rupiah (IDR), serta cadangkan data ke file Spreadsheet (.xlsx).
         </p>
       </div>
 
@@ -267,13 +294,13 @@ export const SettingsBackupPage: React.FC = () => {
           <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
             <div className="flex items-center gap-3 pb-3 border-b border-[#E6EBE8]">
               <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
-                <Database className="w-4 h-4" />
+                <FileSpreadsheet className="w-4 h-4" />
               </span>
-              <h3 className="text-base font-bold text-[#182230]">Backup &amp; Restore JSON</h3>
+              <h3 className="text-base font-bold text-[#182230]">Backup &amp; Restore Spreadsheet</h3>
             </div>
 
             <p className="text-xs text-[#5D677B] leading-relaxed">
-              Selain tersimpan di cloud, Anda juga dapat mengunduh salinan cadangan (backup) berformat JSON secara berkala atau memulihkannya kapan saja.
+              Selain tersimpan di cloud, Anda juga dapat mengunduh salinan cadangan (backup) berformat Spreadsheet (.xlsx) secara berkala atau memulihkannya kapan saja.
             </p>
 
             <div className="text-xs text-[#5D677B] py-3 border-y border-[#E6EBE8] space-y-1.5">
@@ -295,17 +322,17 @@ export const SettingsBackupPage: React.FC = () => {
             <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={handleExportJSON}
+                onClick={handleExportSpreadsheet}
                 className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
               >
                 <Download className="w-4 h-4" />
-                <span>Ekspor JSON</span>
+                <span>Ekspor Spreadsheet</span>
               </button>
 
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".json,application/json"
+                accept=".xlsx,.xls,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json"
                 onChange={handleImportFile}
                 className="hidden"
               />
