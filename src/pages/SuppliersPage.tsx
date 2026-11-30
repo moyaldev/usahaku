@@ -6,6 +6,7 @@ import { formatDateTimeID, formatIDR } from '../utils/formatters';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
+import { CollapsibleCard } from '../components/ui/CollapsibleCard';
 
 export const SuppliersPage: React.FC = () => {
   const { data, addSupplier, updateSupplier, deleteSupplier } = useStore();
@@ -101,7 +102,7 @@ export const SuppliersPage: React.FC = () => {
       </div>
 
       {/* Search */}
-      <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
+      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-4 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
         <div className="relative max-w-md">
           <Search className="w-4 h-4 text-[#5D677B]/75 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -123,11 +124,11 @@ export const SuppliersPage: React.FC = () => {
           onAction={openAdd}
         />
       ) : (
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
+                <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
                   <th className="py-3 px-4">Nama Pemasok</th>
                   <th className="py-3 px-4">Kontak</th>
                   <th className="py-3 px-4">Produk yang Disediakan</th>
@@ -202,10 +203,11 @@ export const SuppliersPage: React.FC = () => {
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
         title={editing ? 'Edit Pemasok' : 'Tambah Pemasok Baru'}
+        subtitle="Catat informasi kontak dan daftar barang yang disediakan pemasok."
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1">
+            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
               Nama Pemasok *
             </label>
             <input
@@ -214,11 +216,11 @@ export const SuppliersPage: React.FC = () => {
               value={nama}
               onChange={(e) => setNama(e.target.value)}
               placeholder="Contoh: UD Sumber Kopi Nusantara"
-              className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+              className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1">
+            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
               Nomor Kontak / WhatsApp
             </label>
             <input
@@ -226,21 +228,21 @@ export const SuppliersPage: React.FC = () => {
               value={kontak}
               onChange={(e) => setKontak(e.target.value)}
               placeholder="0811-xxxx-xxxx"
-              className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+              className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1">Alamat</label>
+            <label className="block text-xs font-semibold text-[#182230] mb-1.5">Alamat</label>
             <input
               type="text"
               value={alamat}
               onChange={(e) => setAlamat(e.target.value)}
               placeholder="Alamat gudang atau toko pemasok"
-              className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+              className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1">
+            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
               Produk yang Disediakan (pisahkan dengan koma)
             </label>
             <input
@@ -248,11 +250,11 @@ export const SuppliersPage: React.FC = () => {
               value={produkText}
               onChange={(e) => setProdukText(e.target.value)}
               placeholder="Biji Kopi Robusta, Gula Aren Cair, Kemasan Botol"
-              className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+              className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1">
+            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
               Catatan Pemasok
             </label>
             <textarea
@@ -260,20 +262,20 @@ export const SuppliersPage: React.FC = () => {
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
               placeholder="Jadwal kirim, minimal order, atau syarat diskon"
-              className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+              className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
-          <div className="pt-3 border-t border-[#E8EBF2] flex justify-end gap-2.5">
+          <div className="pt-4 border-t border-[#E6EBE8] flex justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setIsFormOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-lg"
+              className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
+              className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
             >
               Simpan Pemasok
             </button>
@@ -305,16 +307,17 @@ export const SuppliersPage: React.FC = () => {
                 <p className="text-[#182230] mt-1">{detailSupplier.catatan}</p>
               </div>
             )}
-            <div>
-              <p className="text-xs font-semibold text-[#5D677B] mb-2">
-                Riwayat Pembelian dari Pemasok Ini
-              </p>
+            <CollapsibleCard
+              title="Riwayat Pembelian dari Pemasok Ini"
+              countLabel={`${getPurchaseStats(detailSupplier.id).list.length} order`}
+              defaultOpen={getPurchaseStats(detailSupplier.id).list.length > 0}
+            >
               {getPurchaseStats(detailSupplier.id).list.length === 0 ? (
-                <p className="text-xs text-[#5D677B]">Belum ada riwayat pembelian tercatat.</p>
+                <p className="py-3 text-xs text-[#5D677B]">Belum ada riwayat pembelian tercatat.</p>
               ) : (
-                <ul className="divide-y divide-[#E8EBF2] border border-[#E8EBF2] rounded-lg">
+                <ul className="divide-y divide-[#E6EBE8]">
                   {getPurchaseStats(detailSupplier.id).list.map((po) => (
-                    <li key={po.id} className="px-3.5 py-2.5 flex justify-between text-xs">
+                    <li key={po.id} className="py-2.5 flex justify-between gap-3 text-xs">
                       <div>
                         <span className="font-mono font-semibold text-[#182230]">
                           {po.nomorPO}
@@ -331,7 +334,7 @@ export const SuppliersPage: React.FC = () => {
                   ))}
                 </ul>
               )}
-            </div>
+            </CollapsibleCard>
           </div>
         )}
       </Modal>

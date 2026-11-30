@@ -229,8 +229,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           )}
 
           {searchFocused && searchQuery.trim().length > 0 && (
-            <div className="absolute right-0 mt-2 w-80 bg-white border border-[#E8EBF2] rounded-[14px] shadow-[0_12px_32px_rgba(15,61,46,0.12)] overflow-hidden z-50">
-              <div className="px-3.5 py-2 bg-[#F7F8FC] border-b border-[#E8EBF2] text-[11px] font-semibold text-[#5D677B]">
+            <div className="absolute right-0 mt-2 w-80 bg-white border border-[#DCE5DF] rounded-2xl shadow-[0_16px_40px_rgba(15,61,46,0.14)] overflow-hidden z-50">
+              <div className="px-3.5 py-2.5 bg-[#F8FBF9] border-b border-[#E6EBE8] text-[11px] font-semibold text-[#5D677B]">
                 Hasil Pencarian ({searchResults.length})
               </div>
               {searchResults.length === 0 ? (
@@ -290,8 +290,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </button>
 
           {notifOpen && (
-            <div className="absolute right-0 mt-2 w-80 bg-white border border-[#E8EBF2] rounded-[14px] shadow-[0_12px_32px_rgba(15,61,46,0.12)] overflow-hidden z-50">
-              <div className="px-4 py-3 border-b border-[#E8EBF2] flex items-center justify-between">
+            <div className="absolute right-0 mt-2 w-80 bg-white border border-[#DCE5DF] rounded-2xl shadow-[0_16px_40px_rgba(15,61,46,0.14)] overflow-hidden z-50">
+              <div className="px-4 py-3 bg-[#F8FBF9] border-b border-[#E6EBE8] flex items-center justify-between">
                 <span className="text-xs font-bold text-[#182230]">Notifikasi Usaha</span>
                 <span className="text-[11px] font-medium text-[#5D677B]">
                   {totalNotifCount} perhatian
@@ -396,8 +396,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 mt-2 w-64 bg-white border border-[#E8EBF2] rounded-[14px] shadow-[0_12px_32px_rgba(15,61,46,0.12)] overflow-hidden z-50">
-              <div className="px-4 py-3 border-b border-[#E8EBF2]">
+            <div className="absolute right-0 mt-2 w-64 bg-white border border-[#DCE5DF] rounded-2xl shadow-[0_16px_40px_rgba(15,61,46,0.14)] overflow-hidden z-50">
+              <div className="px-4 py-3 bg-[#F8FBF9] border-b border-[#E6EBE8]">
                 <p className="text-xs font-bold text-[#182230] truncate">
                   {data.profile.namaPemilik}
                 </p>

@@ -1,9 +1,20 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, Download } from 'lucide-react';
+import {
+  AlertCircle,
+  Award,
+  BarChart3,
+  Download,
+  Receipt,
+  ShoppingBag,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { exportToCSV, formatDateID, formatIDR, toISODateLocal } from '../utils/formatters';
 import { SalesTrendChart } from '../components/charts/BusinessCharts';
 import { EmptyState } from '../components/ui/EmptyState';
+import { SmartDateInput } from '../components/ui/SmartDateInput';
+import { CollapsibleCard } from '../components/ui/CollapsibleCard';
 
 export const ReportsPage: React.FC = () => {
   const { data, notify } = useStore();
@@ -176,7 +187,7 @@ export const ReportsPage: React.FC = () => {
           <button
             type="button"
             onClick={handleExportProductsCSV}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-4 h-4" />
             <span>Ekspor Produk CSV</span>
@@ -184,7 +195,7 @@ export const ReportsPage: React.FC = () => {
           <button
             type="button"
             onClick={handleExportSalesCSV}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-4 h-4" />
             <span>Ekspor Penjualan CSV</span>
@@ -193,48 +204,58 @@ export const ReportsPage: React.FC = () => {
       </div>
 
       {/* Filter Tanggal */}
-      <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-4 shadow-[0_2px_10px_rgba(15,61,46,0.035)] flex flex-col sm:flex-row sm:items-center gap-4">
         <div className="flex items-center gap-2">
           <label className="text-xs font-semibold text-[#5D677B] whitespace-nowrap">
             Dari Tanggal
           </label>
-          <input
-            type="date"
+          <SmartDateInput
+            ariaLabel="Dari Tanggal"
             value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="px-3 py-1.5 text-sm font-mono border border-[#E8EBF2] rounded-lg"
+            onChange={setStartDate}
+            className="w-48"
           />
         </div>
         <div className="flex items-center gap-2">
           <label className="text-xs font-semibold text-[#5D677B] whitespace-nowrap">
             Sampai Tanggal
           </label>
-          <input
-            type="date"
+          <SmartDateInput
+            ariaLabel="Sampai Tanggal"
             value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="px-3 py-1.5 text-sm font-mono border border-[#E8EBF2] rounded-lg"
+            onChange={setEndDate}
+            className="w-48"
           />
         </div>
       </div>
 
       {/* Ringkasan Periode */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
-          <p className="text-xs font-medium text-[#5D677B]">Laporan Penjualan</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-1">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#5D677B]">Laporan Penjualan</p>
+            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+              <ShoppingBag className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-2">
             {formatIDR(summary.totalPenjualan)}
           </p>
-          <p className="text-xs text-[#5D677B] mt-1">
+          <p className="text-xs text-[#5D677B] mt-1.5 pt-2 border-t border-[#E6EBE8]">
             {summary.jumlahTransaksi} transaksi · {summary.totalUnitTerjual} unit
           </p>
         </div>
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
-          <p className="text-xs font-medium text-[#5D677B]">Laporan Keuntungan Kotor</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#16A36A] mt-1">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#5D677B]">Laporan Keuntungan Kotor</p>
+            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#16A36A] flex items-center justify-center shrink-0">
+              <TrendingUp className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="text-xl font-bold font-mono tabular-nums text-[#16A36A] mt-2">
             {formatIDR(summary.totalKeuntungan)}
           </p>
-          <p className="text-xs text-[#5D677B] mt-1">
+          <p className="text-xs text-[#5D677B] mt-1.5 pt-2 border-t border-[#E6EBE8]">
             Margin:{' '}
             {summary.totalPenjualan > 0
               ? Math.round((summary.totalKeuntungan / summary.totalPenjualan) * 100)
@@ -242,31 +263,43 @@ export const ReportsPage: React.FC = () => {
             %
           </p>
         </div>
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
-          <p className="text-xs font-medium text-[#5D677B]">Laporan Pengeluaran</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#EF5350] mt-1">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#5D677B]">Laporan Pengeluaran</p>
+            <span className="w-9 h-9 rounded-xl bg-[#FEF2F2] text-[#EF5350] flex items-center justify-center shrink-0">
+              <TrendingDown className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="text-xl font-bold font-mono tabular-nums text-[#EF5350] mt-2">
             {formatIDR(summary.totalPengeluaran)}
           </p>
-          <p className="text-xs text-[#5D677B] mt-1">
+          <p className="text-xs text-[#5D677B] mt-1.5 pt-2 border-t border-[#E6EBE8]">
             {filteredExpenses.length} catatan pengeluaran
           </p>
         </div>
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
-          <p className="text-xs font-medium text-[#5D677B]">Rata-rata Nilai Transaksi</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-1">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#5D677B]">Rata-rata Nilai Transaksi</p>
+            <span className="w-9 h-9 rounded-xl bg-[#F4F8F5] text-[#0F3D2E] flex items-center justify-center shrink-0">
+              <Receipt className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-2">
             {formatIDR(
               summary.jumlahTransaksi > 0
                 ? summary.totalPenjualan / summary.jumlahTransaksi
                 : 0
             )}
           </p>
-          <p className="text-xs text-[#5D677B] mt-1">Per struk selesai</p>
+          <p className="text-xs text-[#5D677B] mt-1.5 pt-2 border-t border-[#E6EBE8]">
+            Per struk selesai
+          </p>
         </div>
       </div>
 
       {/* Grafik Perkembangan Usaha */}
-      <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-5">
-        <h3 className="text-base font-semibold text-[#182230] pb-4 border-b border-[#E8EBF2]">
+      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
+        <h3 className="text-base font-bold text-[#182230] pb-4 border-b border-[#E6EBE8]">
           Grafik Perkembangan Usaha ({formatDateID(startDate)} – {formatDateID(endDate)})
         </h3>
         <div className="pt-4">
@@ -286,89 +319,88 @@ export const ReportsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Produk Terlaris vs Performa Rendah */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#E8EBF2]">
-            <h3 className="text-base font-semibold text-[#182230]">Produk Terlaris</h3>
-            <p className="text-xs text-[#5D677B] mt-0.5">
-              Diurutkan dari jumlah unit terjual terbanyak pada periode terpilih.
-            </p>
-          </div>
+      {/* Produk Terlaris vs Performa Rendah (Dropdown List Cards) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <CollapsibleCard
+          title="Produk Terlaris"
+          subtitle="Diurutkan dari jumlah unit terjual terbanyak pada periode terpilih."
+          countLabel={`${productPerformance.topSelling.length} produk`}
+          tone="success"
+          defaultOpen
+          icon={<Award className="w-4 h-4 text-[#15803D]" />}
+        >
           {productPerformance.topSelling.length === 0 ? (
-            <p className="p-6 text-sm text-[#5D677B] text-center">
+            <p className="py-5 text-sm text-[#5D677B] text-center">
               Belum ada penjualan produk pada periode ini.
             </p>
           ) : (
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
-                  <th className="py-2.5 px-4">Produk</th>
-                  <th className="py-2.5 px-4 text-right">Terjual</th>
-                  <th className="py-2.5 px-4 text-right">Omzet</th>
-                  <th className="py-2.5 px-4 text-right">Laba</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E8EBF2]">
-                {productPerformance.topSelling.slice(0, 6).map((p) => (
-                  <tr key={p.id}>
-                    <td className="py-2.5 px-4 font-medium text-[#182230]">{p.nama}</td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums">{p.qty}</td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums">
-                      {formatIDR(p.omzet)}
-                    </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#16A36A] font-semibold">
+            <ul className="divide-y divide-[#E6EBE8]">
+              {productPerformance.topSelling.slice(0, 6).map((p, idx) => (
+                <li
+                  key={p.id}
+                  className="py-3 flex items-center justify-between gap-3 text-sm hover:bg-[#F8FBF9] -mx-2 px-2 rounded-xl transition-colors"
+                >
+                  <div className="min-w-0 flex items-center gap-3">
+                    <span className="w-6 h-6 rounded-lg bg-[#E8F8F0] text-[#15803D] text-xs font-mono font-bold flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#182230] truncate">{p.nama}</p>
+                      <p className="text-xs text-[#5D677B] mt-0.5">
+                        <span className="font-mono font-medium text-[#182230]">{p.qty}</span> terjual · Omzet{' '}
+                        <span className="font-mono">{formatIDR(p.omzet)}</span>
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-xs text-[#5D677B]">Laba</p>
+                    <p className="font-mono tabular-nums font-bold text-[#16A36A]">
                       {formatIDR(p.profit)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
+        </CollapsibleCard>
 
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#E8EBF2]">
-            <h3 className="text-base font-semibold text-[#182230]">
-              Produk Performa Rendah / Perlu Promosi
-            </h3>
-            <p className="text-xs text-[#5D677B] mt-0.5">
-              Produk dengan penjualan paling sedikit atau belum terjual pada periode ini.
-            </p>
-          </div>
+        <CollapsibleCard
+          title="Produk Performa Rendah / Perlu Promosi"
+          subtitle="Produk dengan penjualan paling sedikit atau belum terjual pada periode ini."
+          countLabel={`${productPerformance.lowPerforming.length} produk`}
+          tone="warning"
+          defaultOpen={false}
+          icon={<AlertCircle className="w-4 h-4 text-[#D97706]" />}
+        >
           {productPerformance.lowPerforming.length === 0 ? (
-            <p className="p-6 text-sm text-[#5D677B] text-center">
+            <p className="py-5 text-sm text-[#5D677B] text-center">
               Belum ada produk di katalog.
             </p>
           ) : (
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
-                  <th className="py-2.5 px-4">Produk</th>
-                  <th className="py-2.5 px-4 text-right">Terjual</th>
-                  <th className="py-2.5 px-4 text-right">Sisa Stok</th>
-                  <th className="py-2.5 px-4 text-right">Omzet</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E8EBF2]">
-                {productPerformance.lowPerforming.slice(0, 6).map((p) => (
-                  <tr key={p.id}>
-                    <td className="py-2.5 px-4 font-medium text-[#182230]">{p.nama}</td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-amber-700 font-semibold">
-                      {p.qty}
-                    </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#5D677B]">
-                      {p.stok}
-                    </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+            <ul className="divide-y divide-[#E6EBE8]">
+              {productPerformance.lowPerforming.slice(0, 6).map((p) => (
+                <li
+                  key={p.id}
+                  className="py-3 flex items-center justify-between gap-3 text-sm hover:bg-[#F8FBF9] -mx-2 px-2 rounded-xl transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-[#182230] truncate">{p.nama}</p>
+                    <p className="text-xs text-[#5D677B] mt-0.5">
+                      Terjual <span className="font-mono font-semibold text-[#B45309]">{p.qty}</span> · Sisa stok{' '}
+                      <span className="font-mono font-medium text-[#182230]">{p.stok}</span>
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-xs text-[#5D677B]">Omzet</p>
+                    <p className="font-mono tabular-nums font-semibold text-[#182230]">
                       {formatIDR(p.omzet)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
+        </CollapsibleCard>
       </div>
     </div>
   );

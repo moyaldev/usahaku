@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { ClipboardList, Edit2, Eye, Plus, Search, Trash2 } from 'lucide-react';
+import { ClipboardList, Edit2, Eye, Plus, Search, Trash2, Wallet } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Purchase } from '../types/business';
 import { formatDateTimeID, formatIDR, toISODateLocal } from '../utils/formatters';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
+import { SmartDateInput } from '../components/ui/SmartDateInput';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 
 export const PurchasesPage: React.FC = () => {
   const { data, createPurchase, updatePurchase, deletePurchase, setActivePage } = useStore();
@@ -151,22 +153,32 @@ export const PurchasesPage: React.FC = () => {
 
       {/* Ringkasan */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
-          <p className="text-xs font-medium text-[#5D677B]">Total Order Pembelian</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-1">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[#5D677B]">Total Order Pembelian</p>
+            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+              <ClipboardList className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] tracking-tight mt-2.5">
             {data.purchases.length} PO
           </p>
         </div>
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
-          <p className="text-xs font-medium text-[#5D677B]">Total Biaya Pembelian Stok</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-1">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[#5D677B]">Total Biaya Pembelian Stok</p>
+            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+              <Wallet className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] tracking-tight mt-2.5">
             {formatIDR(totalPengeluaranPembelian)}
           </p>
         </div>
       </div>
 
       {/* Search */}
-      <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
+      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-4 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
         <div className="relative max-w-md">
           <Search className="w-4 h-4 text-[#5D677B]/75 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -188,11 +200,11 @@ export const PurchasesPage: React.FC = () => {
           onAction={openAdd}
         />
       ) : (
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
+                <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
                   <th className="py-3 px-4">Nomor PO &amp; Tanggal</th>
                   <th className="py-3 px-4">Pemasok</th>
                   <th className="py-3 px-4">Barang Dibeli</th>
@@ -312,33 +324,37 @@ export const PurchasesPage: React.FC = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1">
+                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                   Pilih Pemasok *
                 </label>
-                <select
+                <SearchableSelect
                   required
+                  ariaLabel="Pilih Pemasok"
                   value={supplierId}
-                  onChange={(e) => setSupplierId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
-                >
-                  <option value="">-- Pilih pemasok --</option>
-                  {data.suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.nama}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSupplierId}
+                  placeholder="-- Pilih pemasok --"
+                  searchPlaceholder="Cari nama atau kontak pemasok..."
+                  emptyText="Pemasok tidak ditemukan."
+                  options={[
+                    { value: '', label: '-- Pilih pemasok --' },
+                    ...data.suppliers.map((s) => ({
+                      value: s.id,
+                      label: s.nama,
+                      sublabel: s.kontak || undefined,
+                      keywords: `${s.kontak || ''} ${s.alamat || ''} ${s.produkDisediakan.join(' ')}`,
+                    })),
+                  ]}
+                />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1">
+                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                   Tanggal Pembelian
                 </label>
-                <input
-                  type="date"
+                <SmartDateInput
+                  ariaLabel="Tanggal Pembelian"
                   required
                   value={purchaseDate}
-                  onChange={(e) => setPurchaseDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                  onChange={setPurchaseDate}
                 />
               </div>
             </div>
@@ -349,25 +365,31 @@ export const PurchasesPage: React.FC = () => {
                 Tambah Barang yang Dibeli
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                <select
+                <SearchableSelect
+                  className="sm:col-span-5"
+                  ariaLabel="Pilih produk pembelian"
                   value={pickProductId}
-                  onChange={(e) => handleSelectPickProduct(e.target.value)}
-                  className="sm:col-span-5 px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white"
-                >
-                  <option value="">-- Pilih produk --</option>
-                  {data.products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nama} (Stok: {p.stok})
-                    </option>
-                  ))}
-                </select>
+                  onChange={handleSelectPickProduct}
+                  placeholder="-- Pilih produk --"
+                  searchPlaceholder="Cari nama produk atau SKU..."
+                  emptyText="Produk tidak ditemukan."
+                  options={[
+                    { value: '', label: '-- Pilih produk --' },
+                    ...data.products.map((p) => ({
+                      value: p.id,
+                      label: p.nama,
+                      sublabel: `Stok: ${p.stok} ${p.satuan} · Modal: ${formatIDR(p.hargaModal)}`,
+                      keywords: `${p.sku || ''} ${p.kategori || ''}`,
+                    })),
+                  ]}
+                />
                 <input
                   type="number"
                   min={1}
                   value={pickQty}
                   onChange={(e) => setPickQty(Math.max(1, Number(e.target.value)))}
                   placeholder="Qty"
-                  className="sm:col-span-2 px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
+                  className="sm:col-span-2 px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
                 />
                 <input
                   type="number"
@@ -375,13 +397,13 @@ export const PurchasesPage: React.FC = () => {
                   value={pickCost}
                   onChange={(e) => setPickCost(Math.max(0, Number(e.target.value)))}
                   placeholder="Harga Beli"
-                  className="sm:col-span-3 px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
+                  className="sm:col-span-3 px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
                 />
                 <button
                   type="button"
                   onClick={handleAddItem}
                   disabled={!pickProductId}
-                  className="sm:col-span-2 px-3 py-2 text-sm font-medium text-[#15803D] bg-[#E8F8F0] border border-[#15803D]/20 hover:bg-[#D1FAE5] disabled:opacity-50 rounded-lg"
+                  className="sm:col-span-2 px-3 py-2.5 text-sm font-semibold text-[#15803D] bg-[#E8F8F0] border border-[#15803D]/20 hover:bg-[#D1FAE5] disabled:opacity-50 rounded-xl transition-colors"
                 >
                   + Item
                 </button>
@@ -389,13 +411,13 @@ export const PurchasesPage: React.FC = () => {
             </div>
 
             {/* Daftar Item Pembelian */}
-            <div className="border border-[#E8EBF2] rounded-lg overflow-hidden">
+            <div className="border border-[#E6EBE8] rounded-xl overflow-hidden bg-[#FAFDFB]">
               {items.length === 0 ? (
                 <p className="text-xs text-[#5D677B] text-center py-5">
                   Belum ada barang ditambahkan ke daftar pembelian.
                 </p>
               ) : (
-                <div className="divide-y divide-[#E8EBF2]">
+                <div className="divide-y divide-[#E6EBE8]">
                   {items.map((item) => {
                     const prod = data.products.find((p) => p.id === item.productId);
                     const oldIt = editingPurchase?.items.find((i) => i.productId === item.productId);
@@ -425,7 +447,7 @@ export const PurchasesPage: React.FC = () => {
                                 )
                               );
                             }}
-                            className="w-16 px-2 py-1 text-xs text-center font-mono border border-[#E8EBF2] rounded-md"
+                            className="w-16 px-2 py-1 text-xs text-center font-mono border border-[#DCE5DF] rounded-lg bg-white"
                             aria-label={`Qty ${nama}`}
                           />
                           <span className="font-mono font-semibold text-[#182230] w-24 text-right">
@@ -453,21 +475,23 @@ export const PurchasesPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1">
+                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                   Metode Pembayaran
                 </label>
-                <select
+                <SearchableSelect
+                  ariaLabel="Metode Pembayaran Pembelian"
                   value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white"
-                >
-                  <option value="Transfer Bank">Transfer Bank</option>
-                  <option value="Tunai">Tunai</option>
-                  <option value="E-Wallet">E-Wallet</option>
-                </select>
+                  onChange={setPaymentMethod}
+                  searchPlaceholder="Cari metode pembayaran..."
+                  options={[
+                    { value: 'Transfer Bank', label: 'Transfer Bank' },
+                    { value: 'Tunai', label: 'Tunai' },
+                    { value: 'E-Wallet', label: 'E-Wallet' },
+                  ]}
+                />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1">
+                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                   Catatan
                 </label>
                 <input
@@ -475,7 +499,7 @@ export const PurchasesPage: React.FC = () => {
                   value={catatan}
                   onChange={(e) => setCatatan(e.target.value)}
                   placeholder="Contoh: Restok akhir pekan"
-                  className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg"
+                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
                 />
               </div>
             </div>
@@ -490,7 +514,7 @@ export const PurchasesPage: React.FC = () => {
               <span>Perbarui harga modal produk sesuai harga beli terbaru di atas</span>
             </label>
 
-            <div className="pt-4 border-t border-[#E8EBF2] flex items-center justify-between">
+            <div className="pt-4 border-t border-[#E6EBE8] flex items-center justify-between">
               <div>
                 <p className="text-xs text-[#5D677B]">Total Biaya Pembelian</p>
                 <p className="text-xl font-bold font-mono tabular-nums text-[#182230]">
@@ -504,14 +528,14 @@ export const PurchasesPage: React.FC = () => {
                     setIsNewOpen(false);
                     setEditingPurchase(null);
                   }}
-                  className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-lg"
+                  className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={items.length === 0 || !supplierId}
-                  className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 rounded-lg"
+                  className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
                 >
                   {editingPurchase ? 'Simpan Perubahan' : 'Simpan Pembelian'}
                 </button>

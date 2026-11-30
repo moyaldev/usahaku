@@ -27,22 +27,22 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     <Modal isOpen={isOpen} onClose={onClose} title={title} maxWidthClass="max-w-md">
       <div className="flex items-start gap-3.5">
         <div
-          className={`shrink-0 p-2.5 rounded-[12px] border ${
+          className={`shrink-0 w-10 h-10 rounded-xl border flex items-center justify-center ${
             tone === 'danger'
-              ? 'bg-[#FDECEC] border-[#F8CACA] text-[#EF5350]'
-              : 'bg-[#FEF5E7] border-[#F9DFB5] text-[#D97706]'
+              ? 'bg-[#FEF2F2] border-[#FECACA] text-[#DC2626]'
+              : 'bg-[#FFFBEB] border-[#FDE68A] text-[#D97706]'
           }`}
         >
           <AlertTriangle className="w-5 h-5" />
         </div>
-        <p className="text-sm text-[#5D677B] leading-relaxed">{description}</p>
+        <p className="text-sm text-[#5D677B] leading-relaxed pt-0.5">{description}</p>
       </div>
 
-      <div className="mt-6 flex items-center justify-end gap-3">
+      <div className="mt-6 pt-4 border-t border-[#E6EBE8] flex items-center justify-end gap-2.5">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-[10px] hover:bg-[#F2F4FA] transition-colors whitespace-nowrap shrink-0"
+          className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E6EBE8] rounded-xl hover:bg-[#F4F8F5] transition-colors whitespace-nowrap shrink-0"
         >
           {cancelLabel}
         </button>
@@ -52,10 +52,10 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             onConfirm();
             onClose();
           }}
-          className={`px-4 py-2 text-sm font-semibold text-white rounded-[10px] transition-colors whitespace-nowrap shrink-0 ${
+          className={`px-4 py-2 text-sm font-semibold text-white rounded-xl transition-colors whitespace-nowrap shrink-0 ${
             tone === 'danger'
-              ? 'bg-[#EF5350] hover:bg-[#DC3D3A]'
-              : 'bg-[#F5A623] hover:bg-[#D98D13]'
+              ? 'bg-[#DC2626] hover:bg-[#B91C1C]'
+              : 'bg-[#D97706] hover:bg-[#B45309]'
           }`}
         >
           {confirmLabel}

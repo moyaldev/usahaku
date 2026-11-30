@@ -6,6 +6,9 @@ import { formatDateTimeID, formatIDR, toISODateLocal } from '../utils/formatters
 import { Modal } from '../components/ui/Modal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
+import { SmartDateInput } from '../components/ui/SmartDateInput';
+import { CollapsibleCard } from '../components/ui/CollapsibleCard';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 
 export const CustomersPage: React.FC = () => {
   const {
@@ -178,28 +181,43 @@ export const CustomersPage: React.FC = () => {
 
       {/* Ringkasan */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
-          <p className="text-xs font-medium text-[#5D677B]">Total Pelanggan Terdaftar</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-1">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[#5D677B]">Total Pelanggan Terdaftar</p>
+            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+              <Users className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] tracking-tight mt-2.5">
             {data.customers.length}
           </p>
         </div>
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
-          <p className="text-xs font-medium text-[#5D677B]">Pelanggan Memiliki Utang</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-1">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[#5D677B]">Pelanggan Memiliki Utang</p>
+            <span className="w-9 h-9 rounded-xl bg-[#FEF5E7] text-[#D97706] flex items-center justify-center shrink-0">
+              <CreditCard className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] tracking-tight mt-2.5">
             {data.customers.filter((c) => c.totalUtang > 0).length}
           </p>
         </div>
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
-          <p className="text-xs font-medium text-[#5D677B]">Total Piutang Belum Lunas</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-amber-700 mt-1">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[#5D677B]">Total Piutang Belum Lunas</p>
+            <span className="w-9 h-9 rounded-xl bg-[#FEF5E7] text-[#D97706] flex items-center justify-center shrink-0">
+              <CreditCard className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="text-2xl font-bold font-mono tabular-nums text-amber-700 tracking-tight mt-2.5">
             {formatIDR(totalPiutang)}
           </p>
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-4 shadow-[0_2px_10px_rgba(15,61,46,0.035)] flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-[#5D677B]/75 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -246,11 +264,11 @@ export const CustomersPage: React.FC = () => {
           onAction={openAdd}
         />
       ) : (
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
+                <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
                   <th className="py-3 px-4">Pelanggan</th>
                   <th className="py-3 px-4">Kontak</th>
                   <th className="py-3 px-4 text-right">Transaksi</th>
@@ -338,10 +356,11 @@ export const CustomersPage: React.FC = () => {
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
         title={editingCustomer ? 'Edit Pelanggan' : 'Tambah Pelanggan Baru'}
+        subtitle="Simpan kontak pelanggan agar riwayat belanja dan kasbon lebih mudah dipantau."
       >
         <form onSubmit={handleSaveCustomer} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1">
+            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
               Nama Pelanggan *
             </label>
             <input
@@ -350,11 +369,11 @@ export const CustomersPage: React.FC = () => {
               value={nama}
               onChange={(e) => setNama(e.target.value)}
               placeholder="Contoh: Ibu Ratna Dewi / Toko Maju"
-              className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+              className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1">
+            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
               Nomor Telepon / WhatsApp
             </label>
             <input
@@ -362,21 +381,21 @@ export const CustomersPage: React.FC = () => {
               value={kontak}
               onChange={(e) => setKontak(e.target.value)}
               placeholder="0812-xxxx-xxxx"
-              className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+              className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1">Alamat</label>
+            <label className="block text-xs font-semibold text-[#182230] mb-1.5">Alamat</label>
             <input
               type="text"
               value={alamat}
               onChange={(e) => setAlamat(e.target.value)}
               placeholder="Alamat pengiriman atau domisili"
-              className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+              className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1">
+            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
               Catatan Pelanggan
             </label>
             <textarea
@@ -384,20 +403,20 @@ export const CustomersPage: React.FC = () => {
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
               placeholder="Preferensi produk, jadwal order, atau ketentuan tempo"
-              className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+              className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
-          <div className="pt-3 border-t border-[#E8EBF2] flex justify-end gap-2.5">
+          <div className="pt-4 border-t border-[#E6EBE8] flex justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setIsFormOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-lg"
+              className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
+              className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
             >
               Simpan Pelanggan
             </button>
@@ -410,18 +429,19 @@ export const CustomersPage: React.FC = () => {
         isOpen={Boolean(debtTarget)}
         onClose={() => setDebtTarget(null)}
         title={`Utang & Pembayaran · ${debtTarget?.nama || ''}`}
+        subtitle="Catat pelunasan cicilan atau tambahan utang pelanggan."
         maxWidthClass="max-w-md"
       >
         {debtTarget && (
           <form onSubmit={handleSubmitDebt} className="space-y-4">
-            <div className="p-3 bg-slate-50 border border-[#E8EBF2] rounded-lg flex items-center justify-between text-sm">
+            <div className="py-2.5 border-b border-[#E6EBE8] flex items-center justify-between text-sm">
               <span className="text-[#5D677B]">Sisa Utang Saat Ini</span>
-              <span className="font-mono font-bold text-amber-700">
+              <span className="font-mono font-bold text-[#B45309]">
                 {formatIDR(debtTarget.totalUtang)}
               </span>
             </div>
 
-            <div className="flex items-center gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px]">
+            <div className="flex items-center gap-1 p-1 bg-[#F4F8F5] border border-[#E6EBE8] rounded-xl">
               <button
                 type="button"
                 onClick={() => {
@@ -429,10 +449,10 @@ export const CustomersPage: React.FC = () => {
                   setDebtAmount(String(debtTarget.totalUtang || ''));
                 }}
                 disabled={debtTarget.totalUtang <= 0}
-                className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors disabled:opacity-40 ${
+                className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all disabled:opacity-40 ${
                   debtType === 'bayar_utang'
                     ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                    : 'text-[#5D677B]'
+                    : 'text-[#5D677B] hover:text-[#182230]'
                 }`}
               >
                 Catat Pembayaran
@@ -443,10 +463,10 @@ export const CustomersPage: React.FC = () => {
                   setDebtType('tambah_utang');
                   setDebtAmount('');
                 }}
-                className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all ${
                   debtType === 'tambah_utang'
                     ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                    : 'text-[#5D677B]'
+                    : 'text-[#5D677B] hover:text-[#182230]'
                 }`}
               >
                 Tambah Catatan Utang
@@ -454,7 +474,7 @@ export const CustomersPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Nominal (IDR) *
               </label>
               <input
@@ -464,48 +484,50 @@ export const CustomersPage: React.FC = () => {
                 required
                 value={debtAmount}
                 onChange={(e) => setDebtAmount(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Metode Pembayaran
               </label>
-              <select
+              <SearchableSelect
+                ariaLabel="Metode Pembayaran Utang"
                 value={debtMethod}
-                onChange={(e) => setDebtMethod(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
-              >
-                <option value="Tunai">Tunai</option>
-                <option value="QRIS">QRIS</option>
-                <option value="Transfer Bank">Transfer Bank</option>
-                <option value="E-Wallet">E-Wallet</option>
-              </select>
+                onChange={setDebtMethod}
+                searchPlaceholder="Cari metode pembayaran..."
+                options={[
+                  { value: 'Tunai', label: 'Tunai' },
+                  { value: 'QRIS', label: 'QRIS' },
+                  { value: 'Transfer Bank', label: 'Transfer Bank' },
+                  { value: 'E-Wallet', label: 'E-Wallet' },
+                ]}
+              />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">Catatan</label>
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">Catatan</label>
               <input
                 type="text"
                 value={debtNote}
                 onChange={(e) => setDebtNote(e.target.value)}
                 placeholder="Contoh: Cicilan tahap 1 atau pelunasan via transfer"
-                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
-            <div className="flex justify-end gap-2.5 pt-2">
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-[#E6EBE8]">
               <button
                 type="button"
                 onClick={() => setDebtTarget(null)}
-                className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-lg"
+                className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
+                className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
               >
                 Simpan
               </button>
@@ -545,16 +567,17 @@ export const CustomersPage: React.FC = () => {
               </div>
             </div>
 
-            <div>
-              <h4 className="text-xs font-semibold text-[#182230] mb-2">
-                Riwayat Transaksi Belanja
-              </h4>
+            <CollapsibleCard
+              title="Riwayat Transaksi Belanja"
+              countLabel={`${detailSales.length} transaksi`}
+              defaultOpen={detailSales.length > 0}
+            >
               {detailSales.length === 0 ? (
-                <p className="text-xs text-[#5D677B]">Belum ada transaksi tercatat.</p>
+                <p className="py-3 text-xs text-[#5D677B]">Belum ada transaksi tercatat.</p>
               ) : (
-                <ul className="divide-y divide-[#E8EBF2] border border-[#E8EBF2] rounded-lg">
+                <ul className="divide-y divide-[#E6EBE8]">
                   {detailSales.map((s) => (
-                    <li key={s.id} className="px-3.5 py-2.5 flex justify-between text-xs">
+                    <li key={s.id} className="py-2.5 flex justify-between gap-3 text-xs">
                       <div>
                         <span className="font-mono font-semibold text-[#182230]">
                           {s.nomorInvoice}
@@ -571,20 +594,21 @@ export const CustomersPage: React.FC = () => {
                   ))}
                 </ul>
               )}
-            </div>
+            </CollapsibleCard>
 
-            <div>
-              <h4 className="text-xs font-semibold text-[#182230] mb-2">
-                Riwayat Utang &amp; Pembayaran
-              </h4>
+            <CollapsibleCard
+              title="Riwayat Utang & Pembayaran"
+              countLabel={`${detailDebts.length} catatan`}
+              defaultOpen={detailDebts.length > 0}
+            >
               {detailDebts.length === 0 ? (
-                <p className="text-xs text-[#5D677B]">Tidak ada catatan utang/pembayaran.</p>
+                <p className="py-3 text-xs text-[#5D677B]">Tidak ada catatan utang/pembayaran.</p>
               ) : (
-                <ul className="divide-y divide-[#E8EBF2] border border-[#E8EBF2] rounded-lg">
+                <ul className="divide-y divide-[#E6EBE8]">
                   {detailDebts.map((d) => (
                     <li
                       key={d.id}
-                      className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                      className="py-2.5 flex items-center justify-between gap-3 text-xs"
                     >
                       <div className="min-w-0 flex-1">
                         <span
@@ -607,7 +631,7 @@ export const CustomersPage: React.FC = () => {
                           onClick={() => openEditDebt(d)}
                           title="Edit catatan utang"
                           aria-label={`Edit catatan utang ${d.catatan}`}
-                          className="p-1.5 text-[#5D677B]/75 hover:text-[#182230] hover:bg-slate-100 rounded"
+                          className="p-1.5 text-[#5D677B]/75 hover:text-[#182230] hover:bg-slate-100 rounded-lg"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
@@ -616,7 +640,7 @@ export const CustomersPage: React.FC = () => {
                           onClick={() => setDeleteDebtTarget(d)}
                           title="Hapus catatan utang"
                           aria-label={`Hapus catatan utang ${d.catatan}`}
-                          className="p-1.5 text-[#5D677B]/75 hover:text-[#EF5350] hover:bg-[#FDECEC] rounded"
+                          className="p-1.5 text-[#5D677B]/75 hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -625,7 +649,7 @@ export const CustomersPage: React.FC = () => {
                   ))}
                 </ul>
               )}
-            </div>
+            </CollapsibleCard>
           </div>
         )}
       </Modal>
@@ -642,7 +666,7 @@ export const CustomersPage: React.FC = () => {
         {editingDebt && (
           <form onSubmit={handleSaveEditDebt} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Nominal (IDR) *
               </label>
               <input
@@ -651,59 +675,60 @@ export const CustomersPage: React.FC = () => {
                 required
                 value={editDebtAmount}
                 onChange={(e) => setEditDebtAmount(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1">
+                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                   Tanggal
                 </label>
-                <input
-                  type="date"
+                <SmartDateInput
+                  ariaLabel="Tanggal Catatan Utang"
                   required
                   value={editDebtDate}
-                  onChange={(e) => setEditDebtDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                  onChange={setEditDebtDate}
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1">
+                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                   Metode
                 </label>
-                <select
+                <SearchableSelect
+                  ariaLabel="Metode Catatan Utang"
                   value={editDebtMethod}
-                  onChange={(e) => setEditDebtMethod(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
-                >
-                  <option value="Tunai">Tunai</option>
-                  <option value="QRIS">QRIS</option>
-                  <option value="Transfer Bank">Transfer Bank</option>
-                  <option value="E-Wallet">E-Wallet</option>
-                  <option value="Utang / Kasbon">Utang / Kasbon</option>
-                </select>
+                  onChange={setEditDebtMethod}
+                  searchPlaceholder="Cari metode pembayaran..."
+                  options={[
+                    { value: 'Tunai', label: 'Tunai' },
+                    { value: 'QRIS', label: 'QRIS' },
+                    { value: 'Transfer Bank', label: 'Transfer Bank' },
+                    { value: 'E-Wallet', label: 'E-Wallet' },
+                    { value: 'Utang / Kasbon', label: 'Utang / Kasbon' },
+                  ]}
+                />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">Catatan</label>
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">Catatan</label>
               <input
                 type="text"
                 value={editDebtNote}
                 onChange={(e) => setEditDebtNote(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
-            <div className="flex justify-end gap-2.5 pt-2">
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-[#E6EBE8]">
               <button
                 type="button"
                 onClick={() => setEditingDebt(null)}
-                className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-lg"
+                className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
+                className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
               >
                 Simpan Perubahan
               </button>

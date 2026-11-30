@@ -31,7 +31,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F3D2E]/45 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F3D2E]/40 p-4 backdrop-blur-[3px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
@@ -40,20 +40,26 @@ export const Modal: React.FC<ModalProps> = ({
       }}
     >
       <div
-        className={`w-full ${maxWidthClass} max-h-[90vh] flex flex-col bg-white border border-[#E8EBF2] rounded-[18px] shadow-[0_12px_32px_rgba(15,61,46,0.14)] overflow-hidden animate-modal-in`}
+        className={`w-full ${maxWidthClass} max-h-[90vh] flex flex-col bg-white border border-[#DCE5DF] rounded-2xl shadow-[0_24px_56px_-12px_rgba(15,61,46,0.22)] overflow-hidden animate-modal-in`}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-[#E8EBF2]">
-          <div>
-            <h2 id="modal-title" className="text-[17px] font-bold text-[#182230] tracking-tight">
+        <div className="h-1 w-full bg-gradient-to-r from-[#0F3D2E] via-[#15803D] to-[#16A34A] shrink-0" />
+        <div className="flex items-start justify-between gap-4 px-6 py-4 bg-[#F8FBF9] border-b border-[#E6EBE8]">
+          <div className="min-w-0">
+            <h2
+              id="modal-title"
+              className="text-[17px] font-bold text-[#0F3D2E] tracking-tight leading-snug"
+            >
               {title}
             </h2>
-            {subtitle && <p className="text-xs text-[#5D677B] mt-0.5">{subtitle}</p>}
+            {subtitle && (
+              <p className="text-xs text-[#5D677B] mt-1 leading-relaxed">{subtitle}</p>
+            )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup jendela"
-            className="p-2 -mr-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] rounded-[10px] transition-colors"
+            className="p-2 -mr-1.5 text-[#5D677B] hover:text-[#182230] hover:bg-white border border-transparent hover:border-[#E6EBE8] rounded-xl transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

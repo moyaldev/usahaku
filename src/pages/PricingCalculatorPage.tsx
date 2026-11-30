@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { formatIDR, formatNumberID, generateId } from '../utils/formatters';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 
 interface CostComponent {
   id: string;
@@ -255,31 +256,35 @@ export const PricingCalculatorPage: React.FC = () => {
 
         {/* Pilih Produk Katalog */}
         <div className="w-full sm:w-72 shrink-0">
-          <select
+          <SearchableSelect
+            ariaLabel="Muat data dari produk katalog"
             value={selectedProductId}
-            onChange={(e) => handleLoadProduct(e.target.value)}
-            aria-label="Muat data dari produk katalog"
-            className="w-full px-3 py-2 text-xs font-medium border border-[#E8EBF2] rounded-lg bg-white text-[#182230] focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
-          >
-            <option value="">Input manual / Muat dari produk katalog</option>
-            {data.products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.nama} (Jual: {formatIDR(p.hargaJual)})
-              </option>
-            ))}
-          </select>
+            onChange={handleLoadProduct}
+            placeholder="Input manual / Muat dari produk katalog"
+            searchPlaceholder="Cari nama produk atau SKU..."
+            emptyText="Produk tidak ditemukan."
+            options={[
+              { value: '', label: 'Input manual / Muat dari produk katalog' },
+              ...data.products.map((p) => ({
+                value: p.id,
+                label: p.nama,
+                sublabel: `Modal: ${formatIDR(p.hargaModal)} · Jual: ${formatIDR(p.hargaJual)}`,
+                keywords: `${p.sku || ''} ${p.kategori || ''}`,
+              })),
+            ]}
+          />
         </div>
       </div>
 
       {/* Mode Tabs */}
-      <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-1.5 inline-flex flex-wrap gap-1 shadow-[0_1px_2px_rgba(24,34,48,0.04)]">
+      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-1.5 inline-flex flex-wrap gap-1 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
         <button
           type="button"
           onClick={() => setActiveTab('profit')}
-          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap ${
             activeTab === 'profit'
-              ? 'bg-[#15803D] text-white'
-              : 'text-[#5D677B] hover:text-[#182230] hover:bg-slate-50'
+              ? 'bg-[#15803D] text-white shadow-xs'
+              : 'text-[#5D677B] hover:text-[#182230] hover:bg-[#F4F8F5]'
           }`}
         >
           <Calculator className="w-3.5 h-3.5" />
@@ -288,10 +293,10 @@ export const PricingCalculatorPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('bep')}
-          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap ${
             activeTab === 'bep'
-              ? 'bg-[#15803D] text-white'
-              : 'text-[#5D677B] hover:text-[#182230] hover:bg-slate-50'
+              ? 'bg-[#15803D] text-white shadow-xs'
+              : 'text-[#5D677B] hover:text-[#182230] hover:bg-[#F4F8F5]'
           }`}
         >
           <Scale className="w-3.5 h-3.5" />
@@ -300,10 +305,10 @@ export const PricingCalculatorPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('grosir')}
-          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+          className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap ${
             activeTab === 'grosir'
-              ? 'bg-[#15803D] text-white'
-              : 'text-[#5D677B] hover:text-[#182230] hover:bg-slate-50'
+              ? 'bg-[#15803D] text-white shadow-xs'
+              : 'text-[#5D677B] hover:text-[#182230] hover:bg-[#F4F8F5]'
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
@@ -315,8 +320,8 @@ export const PricingCalculatorPage: React.FC = () => {
       {activeTab === 'profit' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Kolom Kiri: Komponen Biaya & Harga Jual */}
-          <div className="lg:col-span-6 bg-white border border-[#E8EBF2] rounded-[14px] p-6 shadow-[0_1px_2px_rgba(24,34,48,0.04)] space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E8EBF2]">
+          <div className="lg:col-span-6 bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E6EBE8]">
               <div>
                 <h3 className="text-sm font-bold text-[#182230]">
                   Rincian Modal per Unit
@@ -328,7 +333,7 @@ export const PricingCalculatorPage: React.FC = () => {
               <button
                 type="button"
                 onClick={addCostRow}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-xl transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Baris Biaya</span>
@@ -467,7 +472,7 @@ export const PricingCalculatorPage: React.FC = () => {
 
           {/* Kolom Kanan: Hasil Perhitungan Laba & Margin */}
           <div className="lg:col-span-6 space-y-5">
-            <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-6 shadow-[0_1px_2px_rgba(24,34,48,0.04)]">
+            <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold text-[#5D677B]">
@@ -487,12 +492,12 @@ export const PricingCalculatorPage: React.FC = () => {
                 </div>
 
                 <span
-                  className={`px-2.5 py-1 rounded-md text-xs font-bold shrink-0 ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 ${
                     profitAnalysis.status === 'rugi'
-                      ? 'bg-red-50 text-[#EF5350] border border-red-200'
+                      ? 'bg-[#FEF2F2] text-[#EF5350] border border-[#FECACA]'
                       : profitAnalysis.status === 'untung'
-                      ? 'bg-[#E6F9F1] text-[#16A36A] border border-[#BDEFD9]'
-                      : 'bg-slate-100 text-[#5D677B]'
+                      ? 'bg-[#E8F8F0] text-[#15803D] border border-[#BBF7D0]'
+                      : 'bg-[#F4F8F5] text-[#5D677B]'
                   }`}
                 >
                   {profitAnalysis.status === 'rugi'
@@ -506,9 +511,11 @@ export const PricingCalculatorPage: React.FC = () => {
               </div>
 
               {profitAnalysis.status === 'rugi' && (
-                <div className="mt-4 p-3 rounded-xl bg-[#FDECEC] border border-[#F8CACA] flex items-start gap-2.5 text-xs text-red-800">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#EF5350]" />
-                  <span>
+                <div className="mt-4 pt-3.5 border-t border-[#E6EBE8] flex items-start gap-2.5 text-xs text-[#B91C1C]">
+                  <span className="w-7 h-7 rounded-lg bg-[#FEF2F2] text-[#EF5350] flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                  </span>
+                  <span className="leading-relaxed pt-0.5">
                     Harga jual setelah diskon &amp; biaya admin lebih rendah dari total modal. Setiap penjualan akan mengurangi kas sebesar{' '}
                     <strong className="font-mono">{formatIDR(Math.abs(profitAnalysis.netProfit))}</strong>.
                   </span>
@@ -516,7 +523,7 @@ export const PricingCalculatorPage: React.FC = () => {
               )}
 
               {/* Metrik Rincian */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-5 border-t border-[#E8EBF2]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-5 border-t border-[#E6EBE8]">
                 <div>
                   <p className="text-[11px] text-[#5D677B]">Margin Bersih</p>
                   <p className="text-base font-bold font-mono tabular-nums text-[#182230] mt-0.5">
@@ -603,8 +610,8 @@ export const PricingCalculatorPage: React.FC = () => {
       {/* TAB 2: ANALISIS IMPAS (BEP) & TARGET BULANAN */}
       {activeTab === 'bep' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white border border-[#E8EBF2] rounded-[14px] p-6 shadow-[0_1px_2px_rgba(24,34,48,0.04)] space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E8EBF2]">
+          <div className="lg:col-span-5 bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E6EBE8]">
               <div>
                 <h3 className="text-sm font-bold text-[#182230]">
                   Biaya Tetap Usaha per Bulan
@@ -616,7 +623,7 @@ export const PricingCalculatorPage: React.FC = () => {
               <button
                 type="button"
                 onClick={addFixedCostRow}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-lg whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-xl transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Tambah</span>
@@ -700,7 +707,7 @@ export const PricingCalculatorPage: React.FC = () => {
 
           <div className="lg:col-span-7 space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-5 shadow-[0_1px_2px_rgba(24,34,48,0.04)]">
+              <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
                 <p className="text-xs font-semibold text-[#5D677B]">Titik Impas (BEP Unit)</p>
                 <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] mt-2">
                   {bepAnalysis.canBreakEven
@@ -709,14 +716,14 @@ export const PricingCalculatorPage: React.FC = () => {
                 </p>
                 <p className="text-[11px] text-[#5D677B] mt-1">Minimal terjual tiap bulan</p>
               </div>
-              <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-5 shadow-[0_1px_2px_rgba(24,34,48,0.04)]">
+              <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
                 <p className="text-xs font-semibold text-[#5D677B]">BEP Omzet Bulanan</p>
                 <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] mt-2">
                   {bepAnalysis.canBreakEven ? formatIDR(bepAnalysis.bepRevenue) : '-'}
                 </p>
                 <p className="text-[11px] text-[#5D677B] mt-1">Omzet minimal balik modal</p>
               </div>
-              <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-5 shadow-[0_1px_2px_rgba(24,34,48,0.04)]">
+              <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
                 <p className="text-xs font-semibold text-[#5D677B]">
                   Proyeksi Laba ({formatNumberID(targetMonthlyUnits)} unit)
                 </p>
@@ -731,8 +738,8 @@ export const PricingCalculatorPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden shadow-[0_1px_2px_rgba(24,34,48,0.04)]">
-              <div className="px-5 py-4 border-b border-[#E8EBF2]">
+            <div className="bg-white border border-[#E6EBE8] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
+              <div className="px-5 py-4 border-b border-[#E6EBE8]">
                 <h3 className="text-sm font-bold text-[#182230]">
                   Simulasi Volume Penjualan Bulanan
                 </h3>
@@ -748,13 +755,13 @@ export const PricingCalculatorPage: React.FC = () => {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-sm">
                     <thead>
-                      <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
+                      <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
                         <th className="py-3 px-4">Volume Terjual</th>
                         <th className="py-3 px-4 text-right">Omzet Kotor</th>
                         <th className="py-3 px-4 text-right">Laba / Rugi Bersih</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E8EBF2]">
+                    <tbody className="divide-y divide-[#E6EBE8]">
                       {bepAnalysis.volumeScenarios.map((row) => (
                         <tr
                           key={row.units}
@@ -797,8 +804,8 @@ export const PricingCalculatorPage: React.FC = () => {
       {/* TAB 3: KALKULATOR GROSIR & PAKET */}
       {activeTab === 'grosir' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white border border-[#E8EBF2] rounded-[14px] p-6 shadow-[0_1px_2px_rgba(24,34,48,0.04)] space-y-4">
-            <div className="pb-3 border-b border-[#E8EBF2]">
+          <div className="lg:col-span-5 bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
+            <div className="pb-3 border-b border-[#E6EBE8]">
               <h3 className="text-sm font-bold text-[#182230]">
                 Pengaturan Paket / Harga Grosir
               </h3>
@@ -807,7 +814,7 @@ export const PricingCalculatorPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="text-xs bg-[#F7F8FC] border border-[#E8EBF2] rounded-[14px] p-3 space-y-1">
+            <div className="text-xs py-3 border-b border-[#E6EBE8] space-y-1.5">
               <div className="flex justify-between">
                 <span className="text-[#5D677B]">Modal Satuan (dari Tab 1):</span>
                 <span className="font-mono font-semibold text-[#182230]">
@@ -897,8 +904,8 @@ export const PricingCalculatorPage: React.FC = () => {
             )}
           </div>
 
-          <div className="lg:col-span-7 bg-white border border-[#E8EBF2] rounded-[14px] p-6 shadow-[0_1px_2px_rgba(24,34,48,0.04)] space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-4 pb-5 border-b border-[#E8EBF2]">
+          <div className="lg:col-span-7 bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-4 pb-5 border-b border-[#E6EBE8]">
               <div>
                 <p className="text-xs font-semibold text-[#5D677B]">
                   Total Harga Paket ({wholesaleAnalysis.qty} unit)
@@ -946,9 +953,11 @@ export const PricingCalculatorPage: React.FC = () => {
             </div>
 
             {wholesaleAnalysis.netBundleProfit < 0 && (
-              <div className="p-3 rounded-xl bg-[#FDECEC] border border-[#F8CACA] flex items-start gap-2.5 text-xs text-red-800">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#EF5350]" />
-                <span>
+              <div className="pt-4 border-t border-[#E6EBE8] flex items-start gap-2.5 text-xs text-[#B91C1C]">
+                <span className="w-7 h-7 rounded-lg bg-[#FEF2F2] text-[#EF5350] flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                </span>
+                <span className="leading-relaxed pt-0.5">
                   Potongan harga grosir melebihi batas modal. Naikkan harga paket atau kurangi persentase diskon agar tidak rugi.
                 </span>
               </div>

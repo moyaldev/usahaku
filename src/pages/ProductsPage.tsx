@@ -15,6 +15,8 @@ import { formatDateTimeID, formatIDR } from '../utils/formatters';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
+import { CollapsibleCard } from '../components/ui/CollapsibleCard';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 
 export const ProductsPage: React.FC = () => {
   const {
@@ -167,39 +169,64 @@ export const ProductsPage: React.FC = () => {
         </button>
       </div>
 
-      {/* Low Stock Alert Strip */}
+      {/* Dropdown Stok Menipis (gaya list dropdown, bukan box alert) */}
       {lowStockProducts.length > 0 && (
-        <div className="bg-[#FEF5E7] border border-[#F9DFB5] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-semibold text-amber-950">
-                Peringatan Stok Menipis ({lowStockProducts.length} produk)
-              </p>
-              <p className="text-xs text-amber-800 mt-0.5">
-                {lowStockProducts
-                  .slice(0, 3)
-                  .map((p) => `${p.nama} (${p.stok} ${p.satuan})`)
-                  .join(' · ')}
-                {lowStockProducts.length > 3 ? ` · +${lowStockProducts.length - 3} lainnya` : ''}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('katalog');
-              setOnlyLowStock((prev) => !prev);
-            }}
-            className="px-3.5 py-2 text-xs font-semibold text-amber-900 bg-white border border-amber-300 hover:bg-amber-100 rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
-          >
-            {onlyLowStock ? 'Tampilkan Semua Produk' : 'Filter Stok Menipis'}
-          </button>
-        </div>
+        <CollapsibleCard
+          title="Daftar Stok Menipis"
+          subtitle="Klik untuk melihat produk yang perlu segera di-restok"
+          countLabel={`${lowStockProducts.length} produk`}
+          tone="warning"
+          defaultOpen={false}
+          icon={<AlertTriangle className="w-4 h-4 text-[#D97706]" />}
+          headerAction={
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('katalog');
+                setOnlyLowStock((prev) => !prev);
+              }}
+              className="px-3 py-1.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-xl transition-colors whitespace-nowrap"
+            >
+              {onlyLowStock ? 'Tampilkan Semua' : 'Filter di Tabel'}
+            </button>
+          }
+        >
+          <ul className="divide-y divide-[#E6EBE8]">
+            {lowStockProducts.map((prod) => (
+              <li
+                key={prod.id}
+                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#182230] truncate">{prod.nama}</p>
+                  <p className="text-xs text-[#5D677B]">
+                    {prod.kategori} · Batas minimum {prod.stokMinimum} {prod.satuan}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <span
+                    className={`text-xs font-mono tabular-nums font-bold ${
+                      prod.stok <= 0 ? 'text-[#DC2626]' : 'text-[#B45309]'
+                    }`}
+                  >
+                    Sisa {prod.stok} {prod.satuan}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openAdjustModal(prod)}
+                    className="px-3 py-1.5 text-xs font-semibold text-[#182230] bg-[#F4F8F5] hover:bg-[#E8F8F0] border border-[#E6EBE8] rounded-lg transition-colors whitespace-nowrap"
+                  >
+                    Sesuaikan Stok
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </CollapsibleCard>
       )}
 
       {/* Tabs + Search */}
-      <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-4 shadow-[0_2px_10px_rgba(15,61,46,0.035)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] self-start">
           <button
             type="button"
@@ -239,17 +266,17 @@ export const ProductsPage: React.FC = () => {
                   className="w-full pl-9 pr-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
                 />
               </div>
-              <select
+              <SearchableSelect
+                className="w-full sm:w-52"
+                ariaLabel="Filter kategori produk"
                 value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
-            >
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  Kategori: {cat}
-                </option>
-              ))}
-            </select>
+                onChange={setCategoryFilter}
+                searchPlaceholder="Cari kategori produk..."
+                options={categories.map((cat) => ({
+                  value: cat,
+                  label: `Kategori: ${cat}`,
+                }))}
+              />
           </div>
         ) : (
           data.stockHistory.length > 0 && (
@@ -280,11 +307,11 @@ export const ProductsPage: React.FC = () => {
             onAction={openAddModal}
           />
         ) : (
-          <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
+          <div className="bg-white border border-[#E6EBE8] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
+                  <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
                     <th className="py-3 px-4">Produk &amp; SKU</th>
                     <th className="py-3 px-4">Kategori</th>
                     <th className="py-3 px-4 text-right">Harga Modal</th>
@@ -389,11 +416,11 @@ export const ProductsPage: React.FC = () => {
           description="Riwayat stok tercatat otomatis saat ada penjualan, pembelian, atau penyesuaian manual."
         />
       ) : (
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
+                <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
                   <th className="py-3 px-4">Waktu</th>
                   <th className="py-3 px-4">Produk</th>
                   <th className="py-3 px-4">Jenis</th>
@@ -480,11 +507,16 @@ export const ProductsPage: React.FC = () => {
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
         title={editingProduct ? 'Edit Produk' : 'Tambah Produk Baru'}
+        subtitle={
+          editingProduct
+            ? 'Perbarui harga, stok, atau detail informasi produk di katalog.'
+            : 'Lengkapi rincian produk, harga modal, harga jual, dan stok awal.'
+        }
       >
         <form onSubmit={handleSaveProduct} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Nama Produk *
               </label>
               <input
@@ -493,12 +525,12 @@ export const ProductsPage: React.FC = () => {
                 value={nama}
                 onChange={(e) => setNama(e.target.value)}
                 placeholder="Contoh: Kopi Susu Gula Aren 250ml"
-                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Kategori
               </label>
               <input
@@ -506,12 +538,12 @@ export const ProductsPage: React.FC = () => {
                 value={kategori}
                 onChange={(e) => setKategori(e.target.value)}
                 placeholder="Minuman / Camilan / Jasa"
-                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Kode SKU (Opsional)
               </label>
               <input
@@ -519,12 +551,12 @@ export const ProductsPage: React.FC = () => {
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
                 placeholder="Otomatis jika dikosongkan"
-                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Harga Modal (IDR) *
               </label>
               <input
@@ -534,12 +566,12 @@ export const ProductsPage: React.FC = () => {
                 value={hargaModal}
                 onChange={(e) => setHargaModal(e.target.value)}
                 placeholder="10000"
-                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Harga Jual (IDR) *
               </label>
               <input
@@ -549,12 +581,12 @@ export const ProductsPage: React.FC = () => {
                 value={hargaJual}
                 onChange={(e) => setHargaJual(e.target.value)}
                 placeholder="18000"
-                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Stok Saat Ini *
               </label>
               <input
@@ -563,12 +595,12 @@ export const ProductsPage: React.FC = () => {
                 required
                 value={stok}
                 onChange={(e) => setStok(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Batas Stok Menipis
               </label>
               <input
@@ -576,12 +608,12 @@ export const ProductsPage: React.FC = () => {
                 min={0}
                 value={stokMinimum}
                 onChange={(e) => setStokMinimum(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Satuan Unit
               </label>
               <input
@@ -589,22 +621,22 @@ export const ProductsPage: React.FC = () => {
                 value={satuan}
                 onChange={(e) => setSatuan(e.target.value)}
                 placeholder="pcs / botol / pouch / box / kg"
-                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#E8EBF2] flex items-center justify-end gap-2.5">
+          <div className="pt-4 border-t border-[#E6EBE8] flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setIsFormOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] hover:bg-slate-50 rounded-lg"
+              className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
+              className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
             >
               {editingProduct ? 'Simpan Perubahan' : 'Simpan Produk'}
             </button>
@@ -617,18 +649,19 @@ export const ProductsPage: React.FC = () => {
         isOpen={Boolean(adjustTarget)}
         onClose={() => setAdjustTarget(null)}
         title={`Sesuaikan Stok · ${adjustTarget?.nama || ''}`}
+        subtitle="Gunakan penyesuaian ini untuk stok opname atau koreksi fisik."
         maxWidthClass="max-w-md"
       >
         {adjustTarget && (
           <form onSubmit={handleConfirmAdjust} className="space-y-4">
-            <div className="text-xs text-[#5D677B] bg-slate-50 border border-[#E8EBF2] rounded-lg p-3">
-              Stok tercatat saat ini:{' '}
-              <span className="font-mono font-semibold text-[#182230]">
+            <div className="text-xs text-[#5D677B] py-2.5 border-b border-[#E6EBE8] flex items-center justify-between">
+              <span>Stok tercatat saat ini</span>
+              <span className="font-mono font-bold text-[#182230]">
                 {adjustTarget.stok} {adjustTarget.satuan}
               </span>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Stok Fisik Terbaru ({adjustTarget.satuan})
               </label>
               <input
@@ -637,11 +670,11 @@ export const ProductsPage: React.FC = () => {
                 required
                 value={adjustNewStock}
                 onChange={(e) => setAdjustNewStock(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Alasan Penyesuaian
               </label>
               <input
@@ -649,20 +682,20 @@ export const ProductsPage: React.FC = () => {
                 value={adjustNotes}
                 onChange={(e) => setAdjustNotes(e.target.value)}
                 placeholder="Contoh: Stok opname / barang rusak / bonus produksi"
-                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
-            <div className="flex justify-end gap-2.5 pt-2">
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-[#E6EBE8]">
               <button
                 type="button"
                 onClick={() => setAdjustTarget(null)}
-                className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-lg"
+                className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
+                className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
               >
                 Simpan Stok
               </button>
@@ -700,7 +733,7 @@ export const ProductsPage: React.FC = () => {
             className="space-y-4"
           >
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Catatan Pergerakan Stok
               </label>
               <input
@@ -708,20 +741,20 @@ export const ProductsPage: React.FC = () => {
                 value={editingHistoryNote}
                 onChange={(e) => setEditingHistoryNote(e.target.value)}
                 placeholder="Tambahkan keterangan catatan stok"
-                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
-            <div className="flex justify-end gap-2.5 pt-2">
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-[#E6EBE8]">
               <button
                 type="button"
                 onClick={() => setEditingHistory(null)}
-                className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-lg"
+                className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
+                className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
               >
                 Simpan Catatan
               </button>

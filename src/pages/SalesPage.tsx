@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Edit2, Eye, Plus, RotateCcw, Search, ShoppingBag, Trash2 } from 'lucide-react';
+import { CheckCircle2, Edit2, Eye, Plus, RotateCcw, Search, ShoppingBag, Trash2, TrendingUp } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { PaymentMethod, Sale } from '../types/business';
 import { formatDateTimeID, formatIDR, toISODateLocal } from '../utils/formatters';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
+import { SmartDateInput } from '../components/ui/SmartDateInput';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
 
 interface SalesPageProps {
   externalOpenNew?: boolean;
@@ -260,28 +262,43 @@ export const SalesPage: React.FC<SalesPageProps> = ({
 
       {/* Ringkasan */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
-          <p className="text-xs font-medium text-[#5D677B]">Transaksi Selesai</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-1">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[#5D677B]">Transaksi Selesai</p>
+            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] tracking-tight mt-2.5">
             {summaryStats.count}
           </p>
         </div>
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
-          <p className="text-xs font-medium text-[#5D677B]">Total Omzet</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-1">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[#5D677B]">Total Omzet</p>
+            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+              <ShoppingBag className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] tracking-tight mt-2.5">
             {formatIDR(summaryStats.omzet)}
           </p>
         </div>
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
-          <p className="text-xs font-medium text-[#5D677B]">Estimasi Laba Kotor</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#16A36A] mt-1">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-[#5D677B]">Estimasi Laba Kotor</p>
+            <span className="w-9 h-9 rounded-xl bg-[#DDF7EC] text-[#0E5A3C] flex items-center justify-center shrink-0">
+              <TrendingUp className="w-4 h-4" />
+            </span>
+          </div>
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#16A36A] tracking-tight mt-2.5">
             {formatIDR(summaryStats.profit)}
           </p>
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-4 shadow-[0_2px_10px_rgba(15,61,46,0.035)] flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-[#5D677B]/75 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -325,11 +342,11 @@ export const SalesPage: React.FC<SalesPageProps> = ({
           onAction={openNewModal}
         />
       ) : (
-        <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
+        <div className="bg-white border border-[#E6EBE8] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
+                <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
                   <th className="py-3 px-4">Invoice &amp; Tanggal</th>
                   <th className="py-3 px-4">Pelanggan</th>
                   <th className="py-3 px-4">Produk</th>
@@ -467,32 +484,39 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                 Tambah Produk ke Transaksi
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
-                <select
+                <SearchableSelect
+                  className="flex-1"
+                  ariaLabel="Pilih produk tersedia"
                   value={pickProductId}
-                  onChange={(e) => setPickProductId(e.target.value)}
-                  className="flex-1 px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
-                >
-                  <option value="">-- Pilih produk tersedia --</option>
-                  {availableProducts.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nama} ({formatIDR(p.hargaJual)} · Stok:{' '}
-                      {p.stok + (oldQtyByProdForEdit.get(p.id) || 0)} {p.satuan})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setPickProductId}
+                  placeholder="Pilih produk tersedia"
+                  searchPlaceholder="Cari nama produk atau SKU..."
+                  emptyText="Produk tidak ditemukan atau stok habis."
+                  options={[
+                    { value: '', label: 'Pilih produk tersedia' },
+                    ...availableProducts.map((p) => ({
+                      value: p.id,
+                      label: p.nama,
+                      sublabel: `${formatIDR(p.hargaJual)} · Stok: ${
+                        p.stok + (oldQtyByProdForEdit.get(p.id) || 0)
+                      } ${p.satuan}`,
+                      keywords: `${p.sku || ''} ${p.kategori || ''}`,
+                    })),
+                  ]}
+                />
                 <input
                   type="number"
                   min={1}
                   value={pickQty}
                   onChange={(e) => setPickQty(Math.max(1, Number(e.target.value)))}
-                  className="w-full sm:w-24 px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                  className="w-full sm:w-24 px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
                   aria-label="Jumlah produk"
                 />
                 <button
                   type="button"
                   onClick={handleAddToCart}
                   disabled={!pickProductId}
-                  className="px-4 py-2 text-sm font-medium text-[#15803D] bg-[#E8F8F0] border border-[#15803D]/20 hover:bg-[#D1FAE5] disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="px-4 py-2.5 text-sm font-semibold text-[#15803D] bg-[#E8F8F0] border border-[#15803D]/20 hover:bg-[#D1FAE5] disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap shrink-0"
                 >
                   + Tambah
                 </button>
@@ -500,7 +524,7 @@ export const SalesPage: React.FC<SalesPageProps> = ({
             </div>
 
             {/* Daftar Item */}
-            <div className="border border-[#E8EBF2] rounded-lg overflow-hidden">
+            <div className="border border-[#E6EBE8] rounded-xl overflow-hidden bg-[#FAFDFB]">
               {cartSummary.items.length === 0 ? (
                 <p className="text-xs text-[#5D677B] text-center py-6">
                   Belum ada produk yang dipilih. Pilih produk di atas lalu klik + Tambah.
@@ -550,47 +574,59 @@ export const SalesPage: React.FC<SalesPageProps> = ({
             {/* Pelanggan & Pembayaran */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1">
+                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                   Pelanggan
                 </label>
-                <select
+                <SearchableSelect
+                  ariaLabel="Pilih pelanggan"
                   value={selectedCustomerId}
-                  onChange={(e) => setSelectedCustomerId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
-                >
-                  <option value="">Pelanggan Umum (Non-Member)</option>
-                  {data.customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nama}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedCustomerId}
+                  placeholder="Pelanggan Umum (Non-Member)"
+                  searchPlaceholder="Cari nama atau kontak pelanggan..."
+                  emptyText="Pelanggan tidak ditemukan."
+                  options={[
+                    {
+                      value: '',
+                      label: 'Pelanggan Umum (Non-Member)',
+                      sublabel: 'Input manual atau pembeli umum',
+                    },
+                    ...data.customers.map((c) => ({
+                      value: c.id,
+                      label: c.nama,
+                      sublabel:
+                        c.kontak ||
+                        (c.totalUtang > 0
+                          ? `Utang: ${formatIDR(c.totalUtang)}`
+                          : 'Pelanggan terdaftar'),
+                      keywords: `${c.kontak || ''} ${c.alamat || ''}`,
+                    })),
+                  ]}
+                />
                 {!selectedCustomerId && (
                   <input
                     type="text"
                     value={manualCustomerName}
                     onChange={(e) => setManualCustomerName(e.target.value)}
                     placeholder="Nama pembeli (opsional)"
-                    className="mt-2 w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                    className="mt-2 w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
                   />
                 )}
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1">
+                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                   Metode Pembayaran
                 </label>
-                <select
+                <SearchableSelect
+                  ariaLabel="Metode Pembayaran"
                   value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                  className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
-                >
-                  {PAYMENT_METHODS.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setPaymentMethod(val as PaymentMethod)}
+                  searchPlaceholder="Cari metode pembayaran..."
+                  options={PAYMENT_METHODS.map((m) => ({
+                    value: m,
+                    label: m,
+                  }))}
+                />
                 {paymentMethod === 'Utang / Kasbon' && !selectedCustomerId && (
                   <p className="text-xs text-amber-700 mt-1.5">
                     Pilih pelanggan terdaftar di sebelah kiri untuk mencatat Kasbon / Utang.
@@ -599,20 +635,19 @@ export const SalesPage: React.FC<SalesPageProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1">
+                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                   Tanggal Transaksi
                 </label>
-                <input
-                  type="date"
-                  value={saleDate}
-                  onChange={(e) => setSaleDate(e.target.value)}
+                <SmartDateInput
+                  ariaLabel="Tanggal Transaksi"
                   required
-                  className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                  value={saleDate}
+                  onChange={setSaleDate}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1">
+                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                   Catatan (Opsional)
                 </label>
                 <input
@@ -620,13 +655,13 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Contoh: Pesanan COD atau tanpa gula"
-                  className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
                 />
               </div>
             </div>
 
             {/* Total Ringkasan */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-[#E8EBF2]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-[#E6EBE8]">
               <div>
                 <p className="text-xs text-[#5D677B]">Total Pembayaran</p>
                 <p className="text-2xl font-bold font-mono tabular-nums text-[#182230]">
@@ -640,14 +675,14 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                 <button
                   type="button"
                   onClick={closeNewModal}
-                  className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] hover:bg-slate-50 rounded-lg"
+                  className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={cartSummary.items.length === 0}
-                  className="px-5 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="px-5 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors whitespace-nowrap shrink-0"
                 >
                   {editingSale ? 'Simpan Perubahan' : 'Simpan Transaksi'}
                 </button>

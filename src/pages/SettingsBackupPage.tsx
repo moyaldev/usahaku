@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Cloud, Database, Download, LogOut, Save, Trash2, Upload } from 'lucide-react';
+import { Building2, Cloud, Database, Download, LogOut, Save, ShieldAlert, Trash2, Upload } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { exportToJSON, formatDateTimeID, toISODateLocal } from '../utils/formatters';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
@@ -91,18 +91,23 @@ export const SettingsBackupPage: React.FC = () => {
         {/* Form Profil Usaha & Pemilik */}
         <form
           onSubmit={handleSaveProfile}
-          className="lg:col-span-7 bg-white border border-[#E8EBF2] rounded-[14px] p-6 space-y-5"
+          className="lg:col-span-7 bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-5"
         >
-          <div className="pb-3 border-b border-[#E8EBF2]">
-            <h3 className="text-base font-semibold text-[#182230]">Profil Usaha &amp; Pemilik</h3>
-            <p className="text-xs text-[#5D677B] mt-0.5">
-              Informasi ini ditampilkan pada header aplikasi dan ringkasan usaha Anda.
-            </p>
+          <div className="flex items-start gap-3 pb-4 border-b border-[#E6EBE8]">
+            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+              <Building2 className="w-4 h-4" />
+            </span>
+            <div>
+              <h3 className="text-base font-bold text-[#182230]">Profil Usaha &amp; Pemilik</h3>
+              <p className="text-xs text-[#5D677B] mt-0.5">
+                Informasi ini ditampilkan pada header aplikasi dan ringkasan usaha Anda.
+              </p>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Nama Usaha *
               </label>
               <input
@@ -110,60 +115,60 @@ export const SettingsBackupPage: React.FC = () => {
                 required
                 value={namaUsaha}
                 onChange={(e) => setNamaUsaha(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Tagline / Deskripsi Singkat Usaha
               </label>
               <input
                 type="text"
                 value={taglineUsaha}
                 onChange={(e) => setTaglineUsaha(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Bidang / Kategori Usaha
               </label>
               <input
                 type="text"
                 value={kategoriUsaha}
                 onChange={(e) => setKategoriUsaha(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Nomor Telepon Usaha
               </label>
               <input
                 type="text"
                 value={telepon}
                 onChange={(e) => setTelepon(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Alamat Usaha
               </label>
               <input
                 type="text"
                 value={alamat}
                 onChange={(e) => setAlamat(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Nama Pemilik / Pengguna *
               </label>
               <input
@@ -171,36 +176,36 @@ export const SettingsBackupPage: React.FC = () => {
                 required
                 value={namaPemilik}
                 onChange={(e) => setNamaPemilik(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Email Pemilik
               </label>
               <input
                 type="email"
                 value={emailPemilik}
                 onChange={(e) => setEmailPemilik(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Mata Uang Utama
               </label>
               <input
                 type="text"
                 readOnly
                 value="Rupiah Indonesia (IDR)"
-                className="w-full px-3 py-2 text-sm bg-slate-50 text-[#5D677B] border border-[#E8EBF2] rounded-lg"
+                className="w-full px-3.5 py-2.5 text-sm bg-[#F4F8F5] text-[#5D677B] border border-[#E6EBE8] rounded-xl"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 Batas Default Stok Menipis
               </label>
               <input
@@ -208,15 +213,15 @@ export const SettingsBackupPage: React.FC = () => {
                 min={1}
                 value={batasStok}
                 onChange={(e) => setBatasStok(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#E8EBF2] flex justify-end">
+          <div className="pt-4 border-t border-[#E6EBE8] flex justify-end">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
             >
               <Save className="w-4 h-4" />
               <span>Simpan Pengaturan</span>
@@ -227,13 +232,15 @@ export const SettingsBackupPage: React.FC = () => {
         {/* Backup & Penyimpanan Cloud */}
         <div className="lg:col-span-5 space-y-6">
           {/* Akun Google & Sinkronisasi Cloud */}
-          <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-6 space-y-4">
-            <div className="flex items-center gap-2 pb-3 border-b border-[#E8EBF2]">
-              <Cloud className="w-4 h-4 text-[#16A36A]" />
-              <h3 className="text-base font-semibold text-[#182230]">Akun &amp; Sinkronisasi Cloud</h3>
+          <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-[#E6EBE8]">
+              <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+                <Cloud className="w-4 h-4" />
+              </span>
+              <h3 className="text-base font-bold text-[#182230]">Akun &amp; Sinkronisasi Cloud</h3>
             </div>
 
-            <div className="flex items-center justify-between gap-3 bg-slate-50 border border-[#E8EBF2] rounded-lg p-3">
+            <div className="flex items-center justify-between gap-3 py-2.5 border-b border-[#E6EBE8]">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[#182230] truncate">
                   {user?.displayName || data.profile.namaPemilik}
@@ -245,7 +252,7 @@ export const SettingsBackupPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#182230] bg-white hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] transition-colors shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#182230] bg-white hover:bg-[#F4F8F5] border border-[#DCE5DF] rounded-xl transition-colors shrink-0"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Keluar</span>
@@ -257,26 +264,28 @@ export const SettingsBackupPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-6 space-y-4">
-            <div className="flex items-center gap-2 pb-3 border-b border-[#E8EBF2]">
-              <Database className="w-4 h-4 text-[#16A36A]" />
-              <h3 className="text-base font-semibold text-[#182230]">Backup &amp; Restore JSON</h3>
+          <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-[#E6EBE8]">
+              <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+                <Database className="w-4 h-4" />
+              </span>
+              <h3 className="text-base font-bold text-[#182230]">Backup &amp; Restore JSON</h3>
             </div>
 
             <p className="text-xs text-[#5D677B] leading-relaxed">
               Selain tersimpan di cloud, Anda juga dapat mengunduh salinan cadangan (backup) berformat JSON secara berkala atau memulihkannya kapan saja.
             </p>
 
-            <div className="text-xs text-[#5D677B] bg-slate-50 border border-[#E8EBF2] rounded-lg p-3 space-y-1">
-              <p>
-                Terakhir diperbarui:{' '}
-                <span className="font-mono text-[#182230]">
+            <div className="text-xs text-[#5D677B] py-3 border-y border-[#E6EBE8] space-y-1.5">
+              <p className="flex justify-between gap-2">
+                <span>Terakhir diperbarui</span>
+                <span className="font-mono text-[#182230] font-medium">
                   {formatDateTimeID(data.lastUpdated)}
                 </span>
               </p>
-              <p>
-                Ringkasan data:{' '}
-                <span className="font-mono text-[#182230]">
+              <p className="flex justify-between gap-2">
+                <span>Ringkasan data</span>
+                <span className="font-mono text-[#182230] font-medium">
                   {data.products.length} produk · {data.sales.length} penjualan ·{' '}
                   {data.customers.length} pelanggan
                 </span>
@@ -287,7 +296,7 @@ export const SettingsBackupPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleExportJSON}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg transition-colors"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
               >
                 <Download className="w-4 h-4" />
                 <span>Ekspor JSON</span>
@@ -303,7 +312,7 @@ export const SettingsBackupPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] hover:bg-slate-50 rounded-lg transition-colors"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
               >
                 <Upload className="w-4 h-4" />
                 <span>Impor Backup</span>
@@ -312,10 +321,13 @@ export const SettingsBackupPage: React.FC = () => {
           </div>
 
           {/* Manajemen Data */}
-          <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-6 space-y-4">
-            <h3 className="text-base font-semibold text-[#182230] pb-3 border-b border-[#E8EBF2]">
-              Pengaturan Data
-            </h3>
+          <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-[#E6EBE8]">
+              <span className="w-9 h-9 rounded-xl bg-[#FEF2F2] text-[#EF5350] flex items-center justify-center shrink-0">
+                <ShieldAlert className="w-4 h-4" />
+              </span>
+              <h3 className="text-base font-bold text-[#182230]">Pengaturan Data</h3>
+            </div>
             <p className="text-xs text-[#5D677B] leading-relaxed">
               Gunakan opsi di bawah ini jika Anda ingin memulai ulang pencatatan usaha dari awal.
             </p>
@@ -323,7 +335,7 @@ export const SettingsBackupPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setConfirmClear(true)}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-[#EF5350] bg-[#FDECEC] border border-[#F8CACA] hover:bg-red-100 rounded-lg transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#DC2626] bg-white border border-[#FECACA] hover:bg-[#FEF2F2] rounded-xl transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
                 <span>Kosongkan Semua Data Transaksi</span>
