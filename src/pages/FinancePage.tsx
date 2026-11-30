@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Trash2, Wallet } from 'lucide-react';
+import { Edit2, Plus, Trash2, Wallet } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { FinanceEntry, FinanceType } from '../types/business';
 import { formatDateID, formatIDR, toISODateLocal } from '../utils/formatters';
@@ -26,11 +26,12 @@ const EXPENSE_CATEGORIES = [
 ];
 
 export const FinancePage: React.FC = () => {
-  const { data, addFinanceEntry, deleteFinanceEntry } = useStore();
+  const { data, addFinanceEntry, updateFinanceEntry, deleteFinanceEntry } = useStore();
 
   const [period, setPeriod] = useState<'7hari' | '30hari' | 'semua'>('30hari');
   const [typeFilter, setTypeFilter] = useState<'semua' | FinanceType>('semua');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<FinanceEntry | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<FinanceEntry | null>(null);
 
   // Form
@@ -120,6 +121,7 @@ export const FinancePage: React.FC = () => {
   }, [data.finance, period]);
 
   const handleOpenAdd = (initialType: FinanceType) => {
+    setEditingEntry(null);
     setTipe(initialType);
     setKategori(initialType === 'pemasukan' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[1]);
     setTanggal(toISODateLocal(new Date()));
@@ -129,25 +131,42 @@ export const FinancePage: React.FC = () => {
     setIsModalOpen(true);
   };
 
+  const handleOpenEdit = (entry: FinanceEntry) => {
+    setEditingEntry(entry);
+    setTipe(entry.tipe);
+    setKategori(entry.kategori);
+    setTanggal(entry.tanggal || toISODateLocal(new Date()));
+    setDeskripsi(entry.deskripsi);
+    setJumlah(String(entry.jumlah));
+    setMetode(entry.metode || 'Tunai');
+    setIsModalOpen(true);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const res = addFinanceEntry({
+    const payload = {
       tanggal,
       tipe,
       kategori,
       deskripsi,
       jumlah: Number(jumlah) || 0,
       metode,
-    });
-    if (res.ok) setIsModalOpen(false);
+    };
+    const res = editingEntry
+      ? updateFinanceEntry(editingEntry.id, payload)
+      : addFinanceEntry(payload);
+    if (res.ok) {
+      setIsModalOpen(false);
+      setEditingEntry(null);
+    }
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Manajemen Keuangan &amp; Arus Kas</h2>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <h2 className="text-xl font-bold text-[#182230]">Manajemen Keuangan &amp; Arus Kas</h2>
+          <p className="text-sm text-[#5D677B] mt-0.5">
             Pantau pemasukan, pengeluaran operasional, arus kas bersih, dan ringkasan laba rugi.
           </p>
         </div>
@@ -155,7 +174,7 @@ export const FinancePage: React.FC = () => {
           <button
             type="button"
             onClick={() => handleOpenAdd('pemasukan')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#15803D] bg-[#E8F8F0] border border-[#15803D]/20 hover:bg-[#D1FAE5] rounded-lg whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Pemasukan</span>
@@ -163,7 +182,7 @@ export const FinancePage: React.FC = () => {
           <button
             type="button"
             onClick={() => handleOpenAdd('pengeluaran')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Pengeluaran</span>
@@ -173,23 +192,23 @@ export const FinancePage: React.FC = () => {
 
       {/* Ringkasan Arus Kas */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Total Pemasukan</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-emerald-700 mt-1">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
+          <p className="text-xs font-medium text-[#5D677B]">Total Pemasukan</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#16A36A] mt-1">
             {formatIDR(summary.pemasukan)}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Total Pengeluaran</p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-red-700 mt-1">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
+          <p className="text-xs font-medium text-[#5D677B]">Total Pengeluaran</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#EF5350] mt-1">
             {formatIDR(summary.pengeluaran)}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Arus Kas Bersih</p>
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
+          <p className="text-xs font-medium text-[#5D677B]">Arus Kas Bersih</p>
           <p
             className={`text-2xl font-bold font-mono tabular-nums mt-1 ${
-              summary.arusKasBersih >= 0 ? 'text-slate-900' : 'text-red-700'
+              summary.arusKasBersih >= 0 ? 'text-[#182230]' : 'text-[#EF5350]'
             }`}
           >
             {formatIDR(summary.arusKasBersih)}
@@ -199,12 +218,12 @@ export const FinancePage: React.FC = () => {
 
       {/* Chart Arus Kas + Laba Rugi Sederhana */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="xl:col-span-2 bg-white border border-slate-200 rounded-xl p-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-            <h3 className="text-base font-semibold text-slate-900">
+        <div className="xl:col-span-2 bg-white border border-[#E8EBF2] rounded-[14px] p-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E8EBF2]">
+            <h3 className="text-base font-semibold text-[#182230]">
               Grafik Arus Kas Harian
             </h3>
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg self-start">
+            <div className="flex items-center gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] self-start">
               {(
                 [
                   { k: '7hari', label: '7 Hari' },
@@ -218,8 +237,8 @@ export const FinancePage: React.FC = () => {
                   onClick={() => setPeriod(opt.k)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     period === opt.k
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-[#15803D] font-semibold shadow-xs'
+                      : 'text-[#5D677B] hover:text-[#182230]'
                   }`}
                 >
                   {opt.label}
@@ -237,43 +256,43 @@ export const FinancePage: React.FC = () => {
         </div>
 
         {/* Laporan Laba Rugi Sederhana */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-5 flex flex-col justify-between">
           <div>
-            <h3 className="text-base font-semibold text-slate-900 pb-3 border-b border-slate-100">
+            <h3 className="text-base font-semibold text-[#182230] pb-3 border-b border-[#E8EBF2]">
               Laba &amp; Rugi Sederhana
             </h3>
-            <dl className="divide-y divide-slate-100 text-sm mt-2">
+            <dl className="divide-y divide-[#E8EBF2] text-sm mt-2">
               <div className="py-2.5 flex justify-between gap-2">
-                <dt className="text-slate-600">Pendapatan Penjualan</dt>
-                <dd className="font-mono tabular-nums font-medium text-slate-900">
+                <dt className="text-[#5D677B]">Pendapatan Penjualan</dt>
+                <dd className="font-mono tabular-nums font-medium text-[#182230]">
                   {formatIDR(profitLoss.pendapatanUsaha)}
                 </dd>
               </div>
               <div className="py-2.5 flex justify-between gap-2">
-                <dt className="text-slate-600">Harga Pokok Modal (HPP)</dt>
-                <dd className="font-mono tabular-nums text-red-700">
+                <dt className="text-[#5D677B]">Harga Pokok Modal (HPP)</dt>
+                <dd className="font-mono tabular-nums text-[#EF5350]">
                   -{formatIDR(profitLoss.hpp)}
                 </dd>
               </div>
               <div className="py-2.5 flex justify-between gap-2 font-semibold">
-                <dt className="text-slate-800">Laba Kotor</dt>
-                <dd className="font-mono tabular-nums text-slate-900">
+                <dt className="text-[#182230]">Laba Kotor</dt>
+                <dd className="font-mono tabular-nums text-[#182230]">
                   {formatIDR(profitLoss.labaKotor)}
                 </dd>
               </div>
               <div className="py-2.5 flex justify-between gap-2">
-                <dt className="text-slate-600">Beban Operasional</dt>
-                <dd className="font-mono tabular-nums text-red-700">
+                <dt className="text-[#5D677B]">Beban Operasional</dt>
+                <dd className="font-mono tabular-nums text-[#EF5350]">
                   -{formatIDR(profitLoss.bebanOperasional)}
                 </dd>
               </div>
             </dl>
           </div>
-          <div className="pt-4 mt-2 border-t border-slate-200 flex items-baseline justify-between">
-            <span className="text-sm font-bold text-slate-900">Estimasi Laba Bersih</span>
+          <div className="pt-4 mt-2 border-t border-[#E8EBF2] flex items-baseline justify-between">
+            <span className="text-sm font-bold text-[#182230]">Estimasi Laba Bersih</span>
             <span
               className={`text-xl font-bold font-mono tabular-nums ${
-                profitLoss.labaBersih >= 0 ? 'text-emerald-700' : 'text-red-700'
+                profitLoss.labaBersih >= 0 ? 'text-[#16A36A]' : 'text-[#EF5350]'
               }`}
             >
               {formatIDR(profitLoss.labaBersih)}
@@ -283,10 +302,10 @@ export const FinancePage: React.FC = () => {
       </div>
 
       {/* Filter & Tabel Buku Kas */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h3 className="text-base font-semibold text-slate-900">Buku Kas Transaksi</h3>
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg self-start">
+      <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
+        <div className="p-4 border-b border-[#E8EBF2] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h3 className="text-base font-semibold text-[#182230]">Buku Kas Transaksi</h3>
+          <div className="flex items-center gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] self-start">
             {(
               [
                 { k: 'semua', label: 'Semua' },
@@ -300,8 +319,8 @@ export const FinancePage: React.FC = () => {
                 onClick={() => setTypeFilter(t.k)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   typeFilter === t.k
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-[#15803D] font-semibold shadow-xs'
+                    : 'text-[#5D677B] hover:text-[#182230]'
                 }`}
               >
                 {t.label}
@@ -324,7 +343,7 @@ export const FinancePage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
                   <th className="py-3 px-4">Tanggal</th>
                   <th className="py-3 px-4">Kategori</th>
                   <th className="py-3 px-4">Deskripsi</th>
@@ -333,42 +352,54 @@ export const FinancePage: React.FC = () => {
                   <th className="py-3 px-4 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-[#E8EBF2] text-sm">
                 {filteredEntries.map((entry) => (
-                  <tr key={entry.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono text-xs text-slate-500 whitespace-nowrap">
+                  <tr key={entry.id} className="hover:bg-[#F7F8FC]">
+                    <td className="py-3 px-4 font-mono text-xs text-[#5D677B] whitespace-nowrap">
                       {formatDateID(entry.tanggal)}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
                       <span
                         className={`text-xs font-semibold ${
-                          entry.tipe === 'pemasukan' ? 'text-emerald-700' : 'text-red-700'
+                          entry.tipe === 'pemasukan' ? 'text-[#16A36A]' : 'text-[#EF5350]'
                         }`}
                       >
                         {entry.kategori}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-slate-800">{entry.deskripsi}</td>
-                    <td className="py-3 px-4 text-slate-600 whitespace-nowrap">{entry.metode}</td>
+                    <td className="py-3 px-4 text-[#182230]">{entry.deskripsi}</td>
+                    <td className="py-3 px-4 text-[#5D677B] whitespace-nowrap">{entry.metode}</td>
                     <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold whitespace-nowrap">
                       <span
                         className={
-                          entry.tipe === 'pemasukan' ? 'text-emerald-700' : 'text-red-700'
+                          entry.tipe === 'pemasukan' ? 'text-[#16A36A]' : 'text-[#EF5350]'
                         }
                       >
                         {entry.tipe === 'pemasukan' ? '+' : '-'}
                         {formatIDR(entry.jumlah)}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(entry)}
-                        aria-label={`Hapus catatan ${entry.deskripsi}`}
-                        className="p-2 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(entry)}
+                          title="Edit catatan"
+                          aria-label={`Edit catatan ${entry.deskripsi}`}
+                          className="p-2 text-[#5D677B]/75 hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px]"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(entry)}
+                          title="Hapus catatan"
+                          aria-label={`Hapus catatan ${entry.deskripsi}`}
+                          className="p-2 text-[#5D677B]/75 hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -378,14 +409,23 @@ export const FinancePage: React.FC = () => {
         )}
       </div>
 
-      {/* Modal Tambah Catatan Keuangan */}
+      {/* Modal Tambah / Edit Catatan Keuangan */}
       <Modal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title={tipe === 'pemasukan' ? 'Catat Pemasukan' : 'Catat Pengeluaran'}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingEntry(null);
+        }}
+        title={
+          editingEntry
+            ? 'Edit Catatan Keuangan'
+            : tipe === 'pemasukan'
+            ? 'Catat Pemasukan'
+            : 'Catat Pengeluaran'
+        }
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px]">
             <button
               type="button"
               onClick={() => {
@@ -393,7 +433,7 @@ export const FinancePage: React.FC = () => {
                 setKategori(INCOME_CATEGORIES[0]);
               }}
               className={`flex-1 py-1.5 text-xs font-medium rounded-md ${
-                tipe === 'pemasukan' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                tipe === 'pemasukan' ? 'bg-white text-[#15803D] font-semibold shadow-xs' : 'text-[#5D677B]'
               }`}
             >
               Pemasukan
@@ -405,7 +445,7 @@ export const FinancePage: React.FC = () => {
                 setKategori(EXPENSE_CATEGORIES[1]);
               }}
               className={`flex-1 py-1.5 text-xs font-medium rounded-md ${
-                tipe === 'pengeluaran' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                tipe === 'pengeluaran' ? 'bg-white text-[#15803D] font-semibold shadow-xs' : 'text-[#5D677B]'
               }`}
             >
               Pengeluaran
@@ -414,23 +454,28 @@ export const FinancePage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Tanggal</label>
+              <label className="block text-xs font-semibold text-[#182230] mb-1">Tanggal</label>
               <input
                 type="date"
                 required
                 value={tanggal}
                 onChange={(e) => setTanggal(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
+              <label className="block text-xs font-semibold text-[#182230] mb-1">Kategori</label>
               <select
                 value={kategori}
                 onChange={(e) => setKategori(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white"
               >
-                {(tipe === 'pemasukan' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((k) => (
+                {Array.from(
+                  new Set([
+                    ...(tipe === 'pemasukan' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES),
+                    ...(kategori ? [kategori] : []),
+                  ])
+                ).map((k) => (
                   <option key={k} value={k}>
                     {k}
                   </option>
@@ -440,7 +485,7 @@ export const FinancePage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-[#182230] mb-1">
               Deskripsi Transaksi *
             </label>
             <input
@@ -449,13 +494,13 @@ export const FinancePage: React.FC = () => {
               value={deskripsi}
               onChange={(e) => setDeskripsi(e.target.value)}
               placeholder="Contoh: Beli kemasan plastik & stiker"
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+              className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
                 Nominal (IDR) *
               </label>
               <input
@@ -464,15 +509,15 @@ export const FinancePage: React.FC = () => {
                 required
                 value={jumlah}
                 onChange={(e) => setJumlah(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Metode</label>
+              <label className="block text-xs font-semibold text-[#182230] mb-1">Metode</label>
               <select
                 value={metode}
                 onChange={(e) => setMetode(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white"
               >
                 <option value="Tunai">Tunai</option>
                 <option value="Transfer Bank">Transfer Bank</option>
@@ -482,19 +527,22 @@ export const FinancePage: React.FC = () => {
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-200 flex justify-end gap-2.5">
+          <div className="pt-3 border-t border-[#E8EBF2] flex justify-end gap-2.5">
             <button
               type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg"
+              onClick={() => {
+                setIsModalOpen(false);
+                setEditingEntry(null);
+              }}
+              className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-lg"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg"
+              className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
             >
-              Simpan Catatan
+              {editingEntry ? 'Simpan Perubahan' : 'Simpan Catatan'}
             </button>
           </div>
         </form>

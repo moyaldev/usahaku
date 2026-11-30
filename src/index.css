@@ -2,14 +2,29 @@
 
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: "Poppins", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-poppins: "Poppins", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-primary: #15803D;
+  --color-primary-hover: #166534;
+  --color-deep-navy: #0F3D2E;
+  --color-soft-indigo: #E8F8F0;
+  --color-mint-green: #DDF7EC;
+  --color-on-mint: #0E5A3C;
+  --color-emerald-accent: #16A34A;
+  --color-warm-cream: #FAF9F6;
+  --color-canvas: #F7F8FC;
+  --color-surface-subtle: #F2F4FA;
+  --color-ink: #182230;
+  --color-ink-secondary: #5D677B;
+  --color-hairline: #E8EBF2;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: #172b43;
-    background-color: #f6f8fb;
+    color: #182230;
+    background-color: #F7F8FC;
   }
 
   button,
@@ -17,7 +32,7 @@
   select,
   input,
   textarea {
-    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
@@ -25,17 +40,41 @@
   font-variant-numeric: tabular-nums;
 }
 
-.sidebar-scroll::-webkit-scrollbar {
-  width: 4px;
+.sidebar-scroll::-webkit-scrollbar,
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
 
-.sidebar-scroll::-webkit-scrollbar-track {
+.sidebar-scroll::-webkit-scrollbar-track,
+::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.sidebar-scroll::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
-  border-radius: 4px;
+.sidebar-scroll::-webkit-scrollbar-thumb,
+::-webkit-scrollbar-thumb {
+  background: #D5DCE8;
+  border-radius: 999px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:hover {
+  background: #B8C2D4;
+}
+
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-modal-in {
+  animation: modalEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

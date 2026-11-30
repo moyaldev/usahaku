@@ -312,7 +312,11 @@ service cloud.firestore {
           && isValidStockHistory(incoming())
           && incoming().createdAt == request.time
           && existsAfter(/databases/$(database)/documents/users/$(userId)/products/$(incoming().productId));
-        allow update: if false;
+        allow update: if isVerifiedOwner(userId) && isValidId(historyId)
+          && isValidStockHistory(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['catatan']);
         allow delete: if isVerifiedOwner(userId) && isValidId(historyId);
       }
 
@@ -327,11 +331,24 @@ service cloud.firestore {
         allow update: if isVerifiedOwner(userId) && isValidId(saleId)
           && isValidSale(incoming())
           && existing().status == 'selesai'
-          && incoming().status == 'dibatalkan'
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+          && (
+            (
+              incoming().status == 'dibatalkan'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            )
+            || (
+              incoming().status == 'selesai'
+              && (incoming().customerId == '' || existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId)))
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'tanggal', 'customerId', 'customerName', 'items',
+                'totalHarga', 'totalModal', 'totalKeuntungan',
+                'metodePembayaran', 'catatan', 'updatedAt'
+              ])
+            )
+          );
         allow delete: if isVerifiedOwner(userId) && isValidId(saleId);
       }
 
@@ -362,7 +379,12 @@ service cloud.firestore {
           && isValidDebtRecord(incoming())
           && incoming().createdAt == request.time
           && existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId));
-        allow update: if false;
+        allow update: if isVerifiedOwner(userId) && isValidId(recordId)
+          && isValidDebtRecord(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().customerId == existing().customerId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['jumlah', 'metode', 'catatan', 'tanggal']);
         allow delete: if isVerifiedOwner(userId) && isValidId(recordId);
       }
 
@@ -391,7 +413,15 @@ service cloud.firestore {
           && isValidPurchase(incoming())
           && incoming().createdAt == request.time
           && existsAfter(/databases/$(database)/documents/users/$(userId)/suppliers/$(incoming().supplierId));
-        allow update: if false;
+        allow update: if isVerifiedOwner(userId) && isValidId(purchaseId)
+          && isValidPurchase(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/suppliers/$(incoming().supplierId))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'tanggal', 'supplierId', 'supplierName', 'items',
+            'totalBiaya', 'metodePembayaran', 'catatan'
+          ]);
         allow delete: if isVerifiedOwner(userId) && isValidId(purchaseId);
       }
 
@@ -401,7 +431,13 @@ service cloud.firestore {
         allow create: if isVerifiedOwner(userId) && isValidId(entryId)
           && isValidFinanceEntry(incoming())
           && incoming().createdAt == request.time;
-        allow update: if false;
+        allow update: if isVerifiedOwner(userId) && isValidId(entryId)
+          && isValidFinanceEntry(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'tanggal', 'tipe', 'kategori', 'deskripsi', 'jumlah', 'metode'
+          ]);
         allow delete: if isVerifiedOwner(userId) && isValidId(entryId);
       }
 

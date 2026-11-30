@@ -10,15 +10,24 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { Product } from '../types/business';
+import { Product, StockHistory } from '../types/business';
 import { formatDateTimeID, formatIDR } from '../utils/formatters';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
 
 export const ProductsPage: React.FC = () => {
-  const { data, lowStockProducts, addProduct, updateProduct, deleteProduct, adjustStock } =
-    useStore();
+  const {
+    data,
+    lowStockProducts,
+    addProduct,
+    updateProduct,
+    deleteProduct,
+    adjustStock,
+    updateStockHistoryNote,
+    deleteStockHistory,
+    clearStockHistory,
+  } = useStore();
 
   const [activeTab, setActiveTab] = useState<'katalog' | 'riwayat'>('katalog');
   const [search, setSearch] = useState('');
@@ -42,8 +51,12 @@ export const ProductsPage: React.FC = () => {
   const [adjustNewStock, setAdjustNewStock] = useState('');
   const [adjustNotes, setAdjustNotes] = useState('');
 
-  // Modal Hapus
+  // Modal Hapus Produk & Riwayat Stok
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [editingHistory, setEditingHistory] = useState<StockHistory | null>(null);
+  const [editingHistoryNote, setEditingHistoryNote] = useState('');
+  const [deleteHistoryTarget, setDeleteHistoryTarget] = useState<StockHistory | null>(null);
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
 
   const categories = useMemo(() => {
     const set = new Set<string>(['Semua']);
@@ -139,15 +152,15 @@ export const ProductsPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Manajemen Produk &amp; Stok</h2>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <h2 className="text-xl font-bold text-[#182230]">Manajemen Produk &amp; Stok</h2>
+          <p className="text-sm text-[#5D677B] mt-0.5">
             Pantau harga modal, harga jual, batas stok minimum, dan riwayat keluar-masuk barang.
           </p>
         </div>
         <button
           type="button"
           onClick={openAddModal}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Tambah Produk</span>
@@ -156,7 +169,7 @@ export const ProductsPage: React.FC = () => {
 
       {/* Low Stock Alert Strip */}
       {lowStockProducts.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="bg-[#FEF5E7] border border-[#F9DFB5] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
             <div>
@@ -186,50 +199,50 @@ export const ProductsPage: React.FC = () => {
       )}
 
       {/* Tabs + Search */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg self-start">
+      <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] self-start">
           <button
             type="button"
             onClick={() => setActiveTab('katalog')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-              activeTab === 'katalog'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Package className="w-3.5 h-3.5" />
-            <span>Daftar Produk ({data.products.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('riwayat')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-              activeTab === 'riwayat'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <History className="w-3.5 h-3.5" />
-            <span>Riwayat Perubahan Stok ({data.stockHistory.length})</span>
-          </button>
-        </div>
+                activeTab === 'katalog'
+                  ? 'bg-white text-[#15803D] font-semibold shadow-xs'
+                  : 'text-[#5D677B] hover:text-[#182230]'
+              }`}
+            >
+              <Package className="w-3.5 h-3.5" />
+              <span>Daftar Produk ({data.products.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('riwayat')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                activeTab === 'riwayat'
+                  ? 'bg-white text-[#15803D] font-semibold shadow-xs'
+                  : 'text-[#5D677B] hover:text-[#182230]'
+              }`}
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>Riwayat Perubahan Stok ({data.stockHistory.length})</span>
+            </button>
+          </div>
 
-        {activeTab === 'katalog' && (
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 lg:justify-end">
-            <div className="relative flex-1 max-w-xs">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama produk atau SKU..."
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              />
-            </div>
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          {activeTab === 'katalog' ? (
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 lg:justify-end">
+              <div className="relative flex-1 max-w-xs">
+                <Search className="w-4 h-4 text-[#5D677B]/75 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari nama produk atau SKU..."
+                  className="w-full pl-9 pr-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                />
+              </div>
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
             >
               {categories.map((cat) => (
                 <option key={cat} value={cat}>
@@ -238,6 +251,17 @@ export const ProductsPage: React.FC = () => {
               ))}
             </select>
           </div>
+        ) : (
+          data.stockHistory.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setConfirmClearHistory(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#EF5350] bg-[#FDECEC] border border-[#F8CACA] hover:bg-red-100 rounded-lg transition-colors self-start lg:self-auto whitespace-nowrap shrink-0"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Bersihkan Semua Riwayat</span>
+            </button>
+          )
         )}
       </div>
 
@@ -256,11 +280,11 @@ export const ProductsPage: React.FC = () => {
             onAction={openAddModal}
           />
         ) : (
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
+                  <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
                     <th className="py-3 px-4">Produk &amp; SKU</th>
                     <th className="py-3 px-4">Kategori</th>
                     <th className="py-3 px-4 text-right">Harga Modal</th>
@@ -270,7 +294,7 @@ export const ProductsPage: React.FC = () => {
                     <th className="py-3 px-4 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
+                <tbody className="divide-y divide-[#E8EBF2] text-sm">
                   {filteredProducts.map((prod) => {
                     const profitUnit = prod.hargaJual - prod.hargaModal;
                     const marginPct =
@@ -279,41 +303,41 @@ export const ProductsPage: React.FC = () => {
                     const isLow = prod.stok > 0 && prod.stok <= prod.stokMinimum;
 
                     return (
-                      <tr key={prod.id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={prod.id} className="hover:bg-[#F7F8FC] transition-colors">
                         <td className="py-3 px-4">
-                          <p className="font-semibold text-slate-900">{prod.nama}</p>
-                          <p className="text-xs text-slate-500 font-mono">
+                          <p className="font-semibold text-[#182230]">{prod.nama}</p>
+                          <p className="text-xs text-[#5D677B] font-mono">
                             {prod.sku} · Satuan {prod.satuan}
                           </p>
                         </td>
-                        <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                        <td className="py-3 px-4 text-[#5D677B] whitespace-nowrap">
                           {prod.kategori}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-[#5D677B] whitespace-nowrap">
                           {formatIDR(prod.hargaModal)}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 whitespace-nowrap">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#182230] whitespace-nowrap">
                           {formatIDR(prod.hargaJual)}
                         </td>
                         <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap">
-                          <span className={profitUnit >= 0 ? 'text-emerald-700' : 'text-red-600'}>
+                          <span className={profitUnit >= 0 ? 'text-[#16A36A]' : 'text-[#EF5350]'}>
                             {formatIDR(profitUnit)}
                           </span>
-                          <span className="text-xs text-slate-400 ml-1">({marginPct}%)</span>
+                          <span className="text-xs text-[#5D677B]/75 ml-1">({marginPct}%)</span>
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
                           <p
                             className={`font-mono tabular-nums font-semibold ${
                               isOut
-                                ? 'text-red-700'
+                                ? 'text-[#EF5350]'
                                 : isLow
                                 ? 'text-amber-700'
-                                : 'text-slate-900'
+                                : 'text-[#182230]'
                             }`}
                           >
                             {prod.stok} {prod.satuan}
                           </p>
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-[11px] text-[#5D677B]">
                             {isOut
                               ? 'Stok habis'
                               : isLow
@@ -328,7 +352,7 @@ export const ProductsPage: React.FC = () => {
                               onClick={() => openAdjustModal(prod)}
                               title="Sesuaikan stok manual"
                               aria-label={`Sesuaikan stok ${prod.nama}`}
-                              className="p-2 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors"
+                              className="p-2 text-[#5D677B] hover:text-[#15803D] hover:bg-[#E8F8F0] rounded-lg transition-colors"
                             >
                               <ArrowUpDown className="w-4 h-4" />
                             </button>
@@ -336,7 +360,7 @@ export const ProductsPage: React.FC = () => {
                               type="button"
                               onClick={() => openEditModal(prod)}
                               aria-label={`Edit ${prod.nama}`}
-                              className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+                              className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] transition-colors"
                             >
                               <Edit2 className="w-4 h-4" />
                             </button>
@@ -344,7 +368,7 @@ export const ProductsPage: React.FC = () => {
                               type="button"
                               onClick={() => setDeleteTarget(prod)}
                               aria-label={`Hapus ${prod.nama}`}
-                              className="p-2 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                              className="p-2 text-[#5D677B] hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg transition-colors"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -365,20 +389,21 @@ export const ProductsPage: React.FC = () => {
           description="Riwayat stok tercatat otomatis saat ada penjualan, pembelian, atau penyesuaian manual."
         />
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
                   <th className="py-3 px-4">Waktu</th>
                   <th className="py-3 px-4">Produk</th>
                   <th className="py-3 px-4">Jenis</th>
                   <th className="py-3 px-4 text-right">Perubahan</th>
                   <th className="py-3 px-4 text-right">Stok Akhir</th>
                   <th className="py-3 px-4">Referensi &amp; Catatan</th>
+                  <th className="py-3 px-4 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-[#E8EBF2] text-sm">
                 {data.stockHistory.map((h) => {
                   const tipeLabel =
                     h.tipe === 'masuk'
@@ -390,31 +415,56 @@ export const ProductsPage: React.FC = () => {
                       : 'Penyesuaian';
                   const delta = h.stokSesudah - h.stokSebelum;
                   return (
-                    <tr key={h.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap font-mono">
+                    <tr key={h.id} className="hover:bg-[#F7F8FC]">
+                      <td className="py-3 px-4 text-xs text-[#5D677B] whitespace-nowrap font-mono">
                         {formatDateTimeID(h.tanggal)}
                       </td>
-                      <td className="py-3 px-4 font-medium text-slate-900">{h.productName}</td>
+                      <td className="py-3 px-4 font-medium text-[#182230]">{h.productName}</td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <span
                           className={`text-xs font-semibold ${
-                            delta >= 0 ? 'text-emerald-700' : 'text-red-700'
+                            delta >= 0 ? 'text-[#16A36A]' : 'text-[#EF5350]'
                           }`}
                         >
                           {tipeLabel}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold whitespace-nowrap">
-                        <span className={delta >= 0 ? 'text-emerald-700' : 'text-red-700'}>
+                        <span className={delta >= 0 ? 'text-[#16A36A]' : 'text-[#EF5350]'}>
                           {delta >= 0 ? `+${delta}` : delta}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap">
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[#182230] whitespace-nowrap">
                         {h.stokSesudah}
                       </td>
-                      <td className="py-3 px-4 text-xs text-slate-600">
-                        <span className="font-mono font-medium text-slate-800">{h.referensi}</span> ·{' '}
+                      <td className="py-3 px-4 text-xs text-[#5D677B]">
+                        <span className="font-mono font-medium text-[#182230]">{h.referensi}</span> ·{' '}
                         {h.catatan}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingHistory(h);
+                              setEditingHistoryNote(h.catatan);
+                            }}
+                            title="Edit catatan"
+                            aria-label={`Edit catatan riwayat ${h.productName}`}
+                            className="p-1.5 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] transition-colors"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteHistoryTarget(h)}
+                            title="Hapus riwayat ini"
+                            aria-label={`Hapus riwayat ${h.productName}`}
+                            className="p-1.5 text-[#5D677B] hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -434,7 +484,7 @@ export const ProductsPage: React.FC = () => {
         <form onSubmit={handleSaveProduct} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
                 Nama Produk *
               </label>
               <input
@@ -443,12 +493,12 @@ export const ProductsPage: React.FC = () => {
                 value={nama}
                 onChange={(e) => setNama(e.target.value)}
                 placeholder="Contoh: Kopi Susu Gula Aren 250ml"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
                 Kategori
               </label>
               <input
@@ -456,12 +506,12 @@ export const ProductsPage: React.FC = () => {
                 value={kategori}
                 onChange={(e) => setKategori(e.target.value)}
                 placeholder="Minuman / Camilan / Jasa"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
                 Kode SKU (Opsional)
               </label>
               <input
@@ -469,12 +519,12 @@ export const ProductsPage: React.FC = () => {
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
                 placeholder="Otomatis jika dikosongkan"
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
                 Harga Modal (IDR) *
               </label>
               <input
@@ -484,12 +534,12 @@ export const ProductsPage: React.FC = () => {
                 value={hargaModal}
                 onChange={(e) => setHargaModal(e.target.value)}
                 placeholder="10000"
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
                 Harga Jual (IDR) *
               </label>
               <input
@@ -499,12 +549,12 @@ export const ProductsPage: React.FC = () => {
                 value={hargaJual}
                 onChange={(e) => setHargaJual(e.target.value)}
                 placeholder="18000"
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
                 Stok Saat Ini *
               </label>
               <input
@@ -513,12 +563,12 @@ export const ProductsPage: React.FC = () => {
                 required
                 value={stok}
                 onChange={(e) => setStok(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
                 Batas Stok Menipis
               </label>
               <input
@@ -526,12 +576,12 @@ export const ProductsPage: React.FC = () => {
                 min={0}
                 value={stokMinimum}
                 onChange={(e) => setStokMinimum(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
                 Satuan Unit
               </label>
               <input
@@ -539,22 +589,22 @@ export const ProductsPage: React.FC = () => {
                 value={satuan}
                 onChange={(e) => setSatuan(e.target.value)}
                 placeholder="pcs / botol / pouch / box / kg"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
               />
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2.5">
+          <div className="pt-3 border-t border-[#E8EBF2] flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setIsFormOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg"
+              className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] hover:bg-slate-50 rounded-lg"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg"
+              className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
             >
               {editingProduct ? 'Simpan Perubahan' : 'Simpan Produk'}
             </button>
@@ -571,14 +621,14 @@ export const ProductsPage: React.FC = () => {
       >
         {adjustTarget && (
           <form onSubmit={handleConfirmAdjust} className="space-y-4">
-            <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3">
+            <div className="text-xs text-[#5D677B] bg-slate-50 border border-[#E8EBF2] rounded-lg p-3">
               Stok tercatat saat ini:{' '}
-              <span className="font-mono font-semibold text-slate-900">
+              <span className="font-mono font-semibold text-[#182230]">
                 {adjustTarget.stok} {adjustTarget.satuan}
               </span>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
                 Stok Fisik Terbaru ({adjustTarget.satuan})
               </label>
               <input
@@ -587,11 +637,11 @@ export const ProductsPage: React.FC = () => {
                 required
                 value={adjustNewStock}
                 onChange={(e) => setAdjustNewStock(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
                 Alasan Penyesuaian
               </label>
               <input
@@ -599,20 +649,20 @@ export const ProductsPage: React.FC = () => {
                 value={adjustNotes}
                 onChange={(e) => setAdjustNotes(e.target.value)}
                 placeholder="Contoh: Stok opname / barang rusak / bonus produksi"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
               />
             </div>
             <div className="flex justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setAdjustTarget(null)}
-                className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg"
+                className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-lg"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg"
+                className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
               >
                 Simpan Stok
               </button>
@@ -631,6 +681,75 @@ export const ProductsPage: React.FC = () => {
         title="Hapus Produk?"
         description={`Produk "${deleteTarget?.nama || ''}" akan dihapus dari katalog aktif. Riwayat transaksi penjualan lama tetap tersimpan.`}
         confirmLabel="Hapus Produk"
+      />
+
+      {/* Modal Edit Catatan Riwayat Stok */}
+      <Modal
+        isOpen={Boolean(editingHistory)}
+        onClose={() => setEditingHistory(null)}
+        title={`Edit Catatan Riwayat · ${editingHistory?.productName || ''}`}
+        maxWidthClass="max-w-md"
+      >
+        {editingHistory && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const res = updateStockHistoryNote(editingHistory.id, editingHistoryNote);
+              if (res.ok) setEditingHistory(null);
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
+                Catatan Pergerakan Stok
+              </label>
+              <input
+                type="text"
+                value={editingHistoryNote}
+                onChange={(e) => setEditingHistoryNote(e.target.value)}
+                placeholder="Tambahkan keterangan catatan stok"
+                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+              />
+            </div>
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingHistory(null)}
+                className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-lg"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
+              >
+                Simpan Catatan
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Konfirmasi Hapus Baris Riwayat Stok */}
+      <ConfirmModal
+        isOpen={Boolean(deleteHistoryTarget)}
+        onClose={() => setDeleteHistoryTarget(null)}
+        onConfirm={() => {
+          if (deleteHistoryTarget) deleteStockHistory(deleteHistoryTarget.id);
+        }}
+        title="Hapus Riwayat Stok?"
+        description={`Catatan pergerakan stok "${deleteHistoryTarget?.productName || ''}" (${deleteHistoryTarget?.referensi || '-'}) akan dihapus tanpa mengubah stok produk saat ini.`}
+        confirmLabel="Hapus Riwayat"
+      />
+
+      {/* Konfirmasi Bersihkan Semua Riwayat Stok */}
+      <ConfirmModal
+        isOpen={confirmClearHistory}
+        onClose={() => setConfirmClearHistory(false)}
+        onConfirm={() => clearStockHistory()}
+        title="Bersihkan Semua Riwayat Stok?"
+        description={`Seluruh ${data.stockHistory.length} catatan riwayat pergerakan stok akan dihapus permanen untuk menghemat memori. Jumlah stok produk di katalog tidak akan berubah.`}
+        confirmLabel="Bersihkan Semua"
       />
     </div>
   );

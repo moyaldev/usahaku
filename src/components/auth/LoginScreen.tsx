@@ -1,5 +1,5 @@
 import React from 'react';
-import { Cloud, CheckCircle2, ShieldCheck, Smartphone } from 'lucide-react';
+import { Cloud, CheckCircle2, ShieldCheck, Smartphone, Store } from 'lucide-react';
 
 interface LoginScreenProps {
   onLogin: () => Promise<void>;
@@ -13,32 +13,20 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   errorMessage,
 }) => {
   return (
-    <div className="min-h-screen bg-[#F6F8FB] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#F7F8FC] flex flex-col lg:flex-row">
       {/* Left Brand Panel */}
-      <div className="lg:w-[46%] bg-[#10243B] text-white p-8 sm:p-12 flex flex-col justify-between">
+      <div className="lg:w-[46%] bg-gradient-to-br from-[#0F3D2E] via-[#14532D] to-[#15803D] text-white p-8 sm:p-12 flex flex-col justify-between">
         <div>
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-[#10B981] text-white flex items-center justify-center shrink-0 shadow-[0_6px_16px_rgba(16,185,129,0.3)]">
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M4 6.5C4 5.11929 5.11929 4 6.5 4H14.5C15.8807 4 17 5.11929 17 6.5V17.5C17 18.8807 15.8807 20 14.5 20H6.5C5.11929 20 4 18.8807 4 17.5V6.5Z"
-                  stroke="currentColor"
-                  strokeWidth="2.1"
-                />
-                <path
-                  d="M8 9H13M8 13H13M17 9H19.5C20.3284 9 21 9.67157 21 10.5V17.5C21 18.8807 19.8807 20 18.5 20H14.5"
-                  stroke="currentColor"
-                  strokeWidth="2.1"
-                  strokeLinecap="round"
-                />
-              </svg>
+            <span className="w-10 h-10 rounded-[12px] bg-white/15 backdrop-blur-xs border border-white/20 text-white flex items-center justify-center shrink-0">
+              <Store className="w-5 h-5" />
             </span>
             <div>
               <span className="block text-xl font-bold tracking-tight text-white leading-none">
                 UsahaKu
               </span>
-              <span className="block text-xs text-[#8EA5BC] mt-1">
-                Platform Manajemen UMKM
+              <span className="block text-xs text-white/75 mt-1">
+                Kelola Usaha Lebih Mudah
               </span>
             </div>
           </div>
@@ -47,38 +35,38 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-snug text-white">
               Catatan usaha tersimpan aman dan bisa dibuka dari mana saja.
             </h1>
-            <p className="text-sm text-[#AEBFD0] leading-relaxed">
+            <p className="text-sm text-white/80 leading-relaxed">
               Masuk dengan akun Google untuk menyinkronkan penjualan, stok produk, piutang pelanggan, dan arus kas secara otomatis ke cloud.
             </p>
           </div>
         </div>
 
         <div className="mt-10 grid grid-cols-1 gap-3.5 max-w-md">
-          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-[#1B3551]/70 border border-[#2B4661]">
-            <Cloud className="w-5 h-5 text-[#5BE0B0] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-3 p-3.5 rounded-[14px] bg-white/10 border border-white/15 backdrop-blur-xs">
+            <Cloud className="w-5 h-5 text-[#DDF7EC] shrink-0 mt-0.5" />
             <div>
               <p className="text-xs font-semibold text-white">Tersimpan Otomatis di Cloud</p>
-              <p className="text-xs text-[#91A7BD] mt-0.5">
+              <p className="text-xs text-white/75 mt-0.5">
                 Riwayat transaksi dan stok tidak hilang saat browser dibersihkan atau berganti perangkat.
               </p>
             </div>
           </div>
 
-          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-[#1B3551]/70 border border-[#2B4661]">
-            <Smartphone className="w-5 h-5 text-[#5BE0B0] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-3 p-3.5 rounded-[14px] bg-white/10 border border-white/15 backdrop-blur-xs">
+            <Smartphone className="w-5 h-5 text-[#DDF7EC] shrink-0 mt-0.5" />
             <div>
               <p className="text-xs font-semibold text-white">Akses Multi-Perangkat Real-Time</p>
-              <p className="text-xs text-[#91A7BD] mt-0.5">
+              <p className="text-xs text-white/75 mt-0.5">
                 Buka pencatatan usaha yang sama dari laptop toko, tablet kasir, maupun ponsel Anda.
               </p>
             </div>
           </div>
 
-          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-[#1B3551]/70 border border-[#2B4661]">
-            <ShieldCheck className="w-5 h-5 text-[#5BE0B0] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-3 p-3.5 rounded-[14px] bg-white/10 border border-white/15 backdrop-blur-xs">
+            <ShieldCheck className="w-5 h-5 text-[#DDF7EC] shrink-0 mt-0.5" />
             <div>
               <p className="text-xs font-semibold text-white">Data Terpisah Per Akun</p>
-              <p className="text-xs text-[#91A7BD] mt-0.5">
+              <p className="text-xs text-white/75 mt-0.5">
                 Setiap akun Google hanya dapat mengakses catatan usaha miliknya sendiri.
               </p>
             </div>
@@ -88,16 +76,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
       {/* Right Sign-In Card */}
       <div className="flex-1 flex items-center justify-center p-6 sm:p-12">
-        <div className="w-full max-w-md bg-white border border-[#E8EDF3] rounded-2xl p-7 sm:p-9 shadow-[0_10px_30px_rgba(16,36,59,0.05)] space-y-6">
+        <div className="w-full max-w-md bg-white border border-[#E8EBF2] rounded-[18px] p-7 sm:p-9 shadow-[0_8px_28px_rgba(15,61,46,0.08)] space-y-6">
           <div className="space-y-1.5">
-            <h2 className="text-xl font-bold text-[#10243B]">Masuk ke UsahaKu</h2>
-            <p className="text-sm text-[#52677E]">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-[8px] bg-[#E8F8F0] text-[#15803D] text-xs font-semibold">
+              Manajemen UMKM · Cloud Sync
+            </span>
+            <h2 className="text-xl font-bold text-[#182230] pt-1">Masuk ke UsahaKu</h2>
+            <p className="text-sm text-[#5D677B]">
               Gunakan akun Google Anda untuk mulai mencatat atau melanjutkan riwayat usaha Anda.
             </p>
           </div>
 
           {errorMessage && (
-            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed">
+            <div className="p-3.5 rounded-[12px] bg-[#FDECEC] border border-[#F8CACA] text-xs text-[#B91C1C] leading-relaxed">
               {errorMessage}
             </div>
           )}
@@ -106,7 +97,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             type="button"
             onClick={onLogin}
             disabled={isLoading}
-            className="w-full flex items-center justify-center gap-3 px-5 py-3 text-sm font-semibold text-[#10243B] bg-white border border-[#CBD5E1] hover:border-[#94A3B8] hover:bg-slate-50 rounded-xl transition-colors shadow-xs disabled:opacity-60 disabled:cursor-not-allowed min-h-[48px]"
+            className="w-full flex items-center justify-center gap-3 px-5 py-3 text-sm font-semibold text-[#182230] bg-white border border-[#E8EBF2] hover:border-[#15803D]/50 hover:bg-[#F7F8FC] rounded-[12px] transition-colors shadow-xs disabled:opacity-60 disabled:cursor-not-allowed min-h-[48px]"
           >
             <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -129,13 +120,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <span>{isLoading ? 'Menghubungkan ke Google...' : 'Masuk dengan Google'}</span>
           </button>
 
-          <div className="pt-4 border-t border-[#E8EDF3] space-y-2 text-xs text-[#64748B]">
+          <div className="pt-4 border-t border-[#E8EBF2] space-y-2 text-xs text-[#5D677B]">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#16A36A] shrink-0" />
               <span>Mendukung ekspor &amp; impor backup JSON kapan saja</span>
             </div>
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#16A36A] shrink-0" />
               <span>Data lokal yang pernah diisi otomatis tersinkron saat login pertama</span>
             </div>
           </div>

@@ -1,18 +1,21 @@
 import React, { useMemo, useState } from 'react';
-import { ClipboardList, Eye, Plus, Search, Trash2 } from 'lucide-react';
+import { ClipboardList, Edit2, Eye, Plus, Search, Trash2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Purchase } from '../types/business';
 import { formatDateTimeID, formatIDR, toISODateLocal } from '../utils/formatters';
 import { Modal } from '../components/ui/Modal';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
 
 export const PurchasesPage: React.FC = () => {
-  const { data, createPurchase, setActivePage } = useStore();
+  const { data, createPurchase, updatePurchase, deletePurchase, setActivePage } = useStore();
   const [search, setSearch] = useState('');
   const [isNewOpen, setIsNewOpen] = useState(false);
+  const [editingPurchase, setEditingPurchase] = useState<Purchase | null>(null);
   const [detailPurchase, setDetailPurchase] = useState<Purchase | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Purchase | null>(null);
 
-  // Form pembelian baru
+  // Form pembelian baru / edit
   const [supplierId, setSupplierId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('Transfer Bank');
   const [purchaseDate, setPurchaseDate] = useState(() => toISODateLocal(new Date()));
@@ -24,6 +27,40 @@ export const PurchasesPage: React.FC = () => {
   const [pickProductId, setPickProductId] = useState('');
   const [pickQty, setPickQty] = useState(10);
   const [pickCost, setPickCost] = useState(0);
+
+  const openAdd = () => {
+    setEditingPurchase(null);
+    setSupplierId('');
+    setPaymentMethod('Transfer Bank');
+    setPurchaseDate(toISODateLocal(new Date()));
+    setUpdateHargaModal(true);
+    setCatatan('');
+    setItems([]);
+    setPickProductId('');
+    setPickQty(10);
+    setPickCost(0);
+    setIsNewOpen(true);
+  };
+
+  const openEdit = (po: Purchase) => {
+    setEditingPurchase(po);
+    setSupplierId(po.supplierId);
+    setPaymentMethod(po.metodePembayaran || 'Transfer Bank');
+    setPurchaseDate(po.tanggal ? po.tanggal.slice(0, 10) : toISODateLocal(new Date()));
+    setUpdateHargaModal(true);
+    setCatatan(po.catatan || '');
+    setItems(
+      po.items.map((i) => ({
+        productId: i.productId,
+        qty: i.qty,
+        hargaBeliSatuan: i.hargaBeliSatuan,
+      }))
+    );
+    setPickProductId('');
+    setPickQty(10);
+    setPickCost(0);
+    setIsNewOpen(true);
+  };
 
   const handleSelectPickProduct = (productId: string) => {
     setPickProductId(productId);
@@ -56,16 +93,21 @@ export const PurchasesPage: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const res = createPurchase({
+    const suffix = editingPurchase?.tanggal?.slice(10) || `T${new Date().toTimeString().slice(0, 8)}`;
+    const payload = {
       supplierId,
       metodePembayaran: paymentMethod,
       catatan,
-      tanggal: `${purchaseDate}T${new Date().toTimeString().slice(0, 8)}`,
+      tanggal: `${purchaseDate}${suffix.startsWith('T') ? suffix : `T${new Date().toTimeString().slice(0, 8)}`}`,
       updateHargaModal,
       items,
-    });
+    };
+    const res = editingPurchase
+      ? updatePurchase(editingPurchase.id, payload)
+      : createPurchase(payload);
     if (res.ok) {
       setIsNewOpen(false);
+      setEditingPurchase(null);
       setSupplierId('');
       setItems([]);
       setCatatan('');
@@ -92,15 +134,15 @@ export const PurchasesPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Manajemen Pembelian Stok</h2>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <h2 className="text-xl font-bold text-[#182230]">Manajemen Pembelian Stok</h2>
+          <p className="text-sm text-[#5D677B] mt-0.5">
             Catat kulakan barang dari pemasok. Stok produk bertambah dan pengeluaran keuangan tercatat otomatis.
           </p>
         </div>
         <button
           type="button"
-          onClick={() => setIsNewOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
+          onClick={openAdd}
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Catat Pembelian</span>
@@ -109,30 +151,30 @@ export const PurchasesPage: React.FC = () => {
 
       {/* Ringkasan */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Total Order Pembelian</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-slate-900 mt-1">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
+          <p className="text-xs font-medium text-[#5D677B]">Total Order Pembelian</p>
+          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-1">
             {data.purchases.length} PO
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Total Biaya Pembelian Stok</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-slate-900 mt-1">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
+          <p className="text-xs font-medium text-[#5D677B]">Total Biaya Pembelian Stok</p>
+          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-1">
             {formatIDR(totalPengeluaranPembelian)}
           </p>
         </div>
       </div>
 
       {/* Search */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4">
+      <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
         <div className="relative max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#5D677B]/75 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nomor PO, pemasok, atau nama barang..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
           />
         </div>
       </div>
@@ -143,48 +185,69 @@ export const PurchasesPage: React.FC = () => {
           title="Belum ada riwayat pembelian"
           description="Catat pembelian barang dari pemasok untuk menambah stok produk Anda secara otomatis."
           actionLabel="Catat Pembelian"
-          onAction={() => setIsNewOpen(true)}
+          onAction={openAdd}
         />
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
                   <th className="py-3 px-4">Nomor PO &amp; Tanggal</th>
                   <th className="py-3 px-4">Pemasok</th>
                   <th className="py-3 px-4">Barang Dibeli</th>
                   <th className="py-3 px-4">Pembayaran</th>
                   <th className="py-3 px-4 text-right">Total Biaya</th>
-                  <th className="py-3 px-4 text-right">Detail</th>
+                  <th className="py-3 px-4 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-[#E8EBF2] text-sm">
                 {filtered.map((po) => (
-                  <tr key={po.id} className="hover:bg-slate-50/70">
+                  <tr key={po.id} className="hover:bg-[#F7F8FC]">
                     <td className="py-3 px-4 whitespace-nowrap">
-                      <p className="font-mono text-xs font-semibold text-slate-900">{po.nomorPO}</p>
-                      <p className="text-xs text-slate-500">{formatDateTimeID(po.tanggal)}</p>
+                      <p className="font-mono text-xs font-semibold text-[#182230]">{po.nomorPO}</p>
+                      <p className="text-xs text-[#5D677B]">{formatDateTimeID(po.tanggal)}</p>
                     </td>
-                    <td className="py-3 px-4 font-medium text-slate-900">{po.supplierName}</td>
-                    <td className="py-3 px-4 max-w-xs truncate text-slate-700">
+                    <td className="py-3 px-4 font-medium text-[#182230]">{po.supplierName}</td>
+                    <td className="py-3 px-4 max-w-xs truncate text-[#182230]">
                       {po.items.map((i) => `${i.qty}x ${i.productName}`).join(', ')}
                     </td>
-                    <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                    <td className="py-3 px-4 text-[#5D677B] whitespace-nowrap">
                       {po.metodePembayaran}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 whitespace-nowrap">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#182230] whitespace-nowrap">
                       {formatIDR(po.totalBiaya)}
                     </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setDetailPurchase(po)}
-                        aria-label={`Lihat detail ${po.nomorPO}`}
-                        className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
-                      >
-                        <Eye className="w-4 h-4" />
-                      </button>
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setDetailPurchase(po)}
+                          title="Lihat detail"
+                          aria-label={`Lihat detail ${po.nomorPO}`}
+                          className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px]"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEdit(po)}
+                          title="Edit pembelian"
+                          aria-label={`Edit ${po.nomorPO}`}
+                          className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px]"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(po)}
+                          title="Hapus pembelian"
+                          aria-label={`Hapus ${po.nomorPO}`}
+                          className="p-2 text-[#5D677B] hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -194,17 +257,28 @@ export const PurchasesPage: React.FC = () => {
         </div>
       )}
 
-      {/* Modal Pembelian Baru */}
+      {/* Modal Tambah / Edit Pembelian */}
       <Modal
         isOpen={isNewOpen}
-        onClose={() => setIsNewOpen(false)}
-        title="Catat Pembelian Barang"
-        subtitle="Stok barang akan bertambah dan pengeluaran otomatis masuk ke buku kas."
+        onClose={() => {
+          setIsNewOpen(false);
+          setEditingPurchase(null);
+        }}
+        title={
+          editingPurchase
+            ? `Edit Pembelian ${editingPurchase.nomorPO}`
+            : 'Catat Pembelian Barang'
+        }
+        subtitle={
+          editingPurchase
+            ? 'Stok barang dan catatan pengeluaran di buku kas akan otomatis disesuaikan.'
+            : 'Stok barang akan bertambah dan pengeluaran otomatis masuk ke buku kas.'
+        }
         maxWidthClass="max-w-2xl"
       >
-        {data.suppliers.length === 0 || data.products.length === 0 ? (
+        {(data.suppliers.length === 0 || data.products.length === 0) && !editingPurchase ? (
           <div className="text-center py-6 space-y-3">
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[#5D677B]">
               Pastikan minimal ada 1 data pemasok dan 1 produk di katalog sebelum mencatat pembelian stok.
             </p>
             <div className="flex justify-center gap-2">
@@ -215,7 +289,7 @@ export const PurchasesPage: React.FC = () => {
                     setIsNewOpen(false);
                     setActivePage('pemasok');
                   }}
-                  className="px-4 py-2 text-sm font-medium text-white bg-emerald-700 rounded-lg"
+                  className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] rounded-lg"
                 >
                   Tambah Pemasok
                 </button>
@@ -227,7 +301,7 @@ export const PurchasesPage: React.FC = () => {
                     setIsNewOpen(false);
                     setActivePage('produk');
                   }}
-                  className="px-4 py-2 text-sm font-medium text-white bg-emerald-700 rounded-lg"
+                  className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] rounded-lg"
                 >
                   Tambah Produk
                 </button>
@@ -238,14 +312,14 @@ export const PurchasesPage: React.FC = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-[#182230] mb-1">
                   Pilih Pemasok *
                 </label>
                 <select
                   required
                   value={supplierId}
                   onChange={(e) => setSupplierId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
                 >
                   <option value="">-- Pilih pemasok --</option>
                   {data.suppliers.map((s) => (
@@ -256,7 +330,7 @@ export const PurchasesPage: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-[#182230] mb-1">
                   Tanggal Pembelian
                 </label>
                 <input
@@ -264,21 +338,21 @@ export const PurchasesPage: React.FC = () => {
                   required
                   value={purchaseDate}
                   onChange={(e) => setPurchaseDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
                 />
               </div>
             </div>
 
             {/* Pilih Barang */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-[#182230]">
                 Tambah Barang yang Dibeli
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <select
                   value={pickProductId}
                   onChange={(e) => handleSelectPickProduct(e.target.value)}
-                  className="sm:col-span-5 px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+                  className="sm:col-span-5 px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white"
                 >
                   <option value="">-- Pilih produk --</option>
                   {data.products.map((p) => (
@@ -293,7 +367,7 @@ export const PurchasesPage: React.FC = () => {
                   value={pickQty}
                   onChange={(e) => setPickQty(Math.max(1, Number(e.target.value)))}
                   placeholder="Qty"
-                  className="sm:col-span-2 px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                  className="sm:col-span-2 px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
                 />
                 <input
                   type="number"
@@ -301,13 +375,13 @@ export const PurchasesPage: React.FC = () => {
                   value={pickCost}
                   onChange={(e) => setPickCost(Math.max(0, Number(e.target.value)))}
                   placeholder="Harga Beli"
-                  className="sm:col-span-3 px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                  className="sm:col-span-3 px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
                 />
                 <button
                   type="button"
                   onClick={handleAddItem}
                   disabled={!pickProductId}
-                  className="sm:col-span-2 px-3 py-2 text-sm font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 disabled:opacity-50 rounded-lg"
+                  className="sm:col-span-2 px-3 py-2 text-sm font-medium text-[#15803D] bg-[#E8F8F0] border border-[#15803D]/20 hover:bg-[#D1FAE5] disabled:opacity-50 rounded-lg"
                 >
                   + Item
                 </button>
@@ -315,28 +389,46 @@ export const PurchasesPage: React.FC = () => {
             </div>
 
             {/* Daftar Item Pembelian */}
-            <div className="border border-slate-200 rounded-lg overflow-hidden">
+            <div className="border border-[#E8EBF2] rounded-lg overflow-hidden">
               {items.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-5">
+                <p className="text-xs text-[#5D677B] text-center py-5">
                   Belum ada barang ditambahkan ke daftar pembelian.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-[#E8EBF2]">
                   {items.map((item) => {
                     const prod = data.products.find((p) => p.id === item.productId);
+                    const oldIt = editingPurchase?.items.find((i) => i.productId === item.productId);
+                    const nama = prod?.nama || oldIt?.productName || 'Produk';
+                    const satuan = prod?.satuan || oldIt?.satuan || 'pcs';
                     return (
                       <div
                         key={item.productId}
-                        className="flex items-center justify-between px-4 py-2.5 text-sm"
+                        className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm"
                       >
-                        <div>
-                          <p className="font-medium text-slate-900">{prod?.nama}</p>
-                          <p className="text-xs text-slate-500 font-mono">
-                            {item.qty} {prod?.satuan} × {formatIDR(item.hargaBeliSatuan)}
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-[#182230] truncate">{nama}</p>
+                          <p className="text-xs text-[#5D677B] font-mono">
+                            {item.qty} {satuan} × {formatIDR(item.hargaBeliSatuan)}
                           </p>
                         </div>
-                        <div className="flex items-center gap-3">
-                          <span className="font-mono font-semibold text-slate-900">
+                        <div className="flex items-center gap-2 shrink-0">
+                          <input
+                            type="number"
+                            min={1}
+                            value={item.qty}
+                            onChange={(e) => {
+                              const nextQty = Math.max(1, Number(e.target.value) || 1);
+                              setItems((prev) =>
+                                prev.map((i) =>
+                                  i.productId === item.productId ? { ...i, qty: nextQty } : i
+                                )
+                              );
+                            }}
+                            className="w-16 px-2 py-1 text-xs text-center font-mono border border-[#E8EBF2] rounded-md"
+                            aria-label={`Qty ${nama}`}
+                          />
+                          <span className="font-mono font-semibold text-[#182230] w-24 text-right">
                             {formatIDR(item.qty * item.hargaBeliSatuan)}
                           </span>
                           <button
@@ -346,7 +438,8 @@ export const PurchasesPage: React.FC = () => {
                                 prev.filter((i) => i.productId !== item.productId)
                               )
                             }
-                            className="p-1 text-slate-400 hover:text-red-600"
+                            aria-label={`Hapus ${nama}`}
+                            className="p-1 text-[#5D677B]/75 hover:text-[#EF5350]"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -360,13 +453,13 @@ export const PurchasesPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-[#182230] mb-1">
                   Metode Pembayaran
                 </label>
                 <select
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+                  className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white"
                 >
                   <option value="Transfer Bank">Transfer Bank</option>
                   <option value="Tunai">Tunai</option>
@@ -374,7 +467,7 @@ export const PurchasesPage: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-[#182230] mb-1">
                   Catatan
                 </label>
                 <input
@@ -382,42 +475,45 @@ export const PurchasesPage: React.FC = () => {
                   value={catatan}
                   onChange={(e) => setCatatan(e.target.value)}
                   placeholder="Contoh: Restok akhir pekan"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg"
                 />
               </div>
             </div>
 
-            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <label className="flex items-center gap-2 text-xs text-[#182230] cursor-pointer">
               <input
                 type="checkbox"
                 checked={updateHargaModal}
                 onChange={(e) => setUpdateHargaModal(e.target.checked)}
-                className="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                className="rounded border-slate-300 text-[#16A36A] focus:ring-[#15803D]/25 focus:border-[#15803D]"
               />
               <span>Perbarui harga modal produk sesuai harga beli terbaru di atas</span>
             </label>
 
-            <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
+            <div className="pt-4 border-t border-[#E8EBF2] flex items-center justify-between">
               <div>
-                <p className="text-xs text-slate-500">Total Biaya Pembelian</p>
-                <p className="text-xl font-bold font-mono tabular-nums text-slate-900">
+                <p className="text-xs text-[#5D677B]">Total Biaya Pembelian</p>
+                <p className="text-xl font-bold font-mono tabular-nums text-[#182230]">
                   {formatIDR(totalBiayaForm)}
                 </p>
               </div>
               <div className="flex gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setIsNewOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg"
+                  onClick={() => {
+                    setIsNewOpen(false);
+                    setEditingPurchase(null);
+                  }}
+                  className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-lg"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={items.length === 0 || !supplierId}
-                  className="px-4 py-2 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-lg"
+                  className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 rounded-lg"
                 >
-                  Simpan Pembelian
+                  {editingPurchase ? 'Simpan Perubahan' : 'Simpan Pembelian'}
                 </button>
               </div>
             </div>
@@ -434,29 +530,35 @@ export const PurchasesPage: React.FC = () => {
       >
         {detailPurchase && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 text-sm pb-3 border-b border-slate-100">
+            <div className="grid grid-cols-2 gap-3 text-sm pb-3 border-b border-[#E8EBF2]">
               <div>
-                <p className="text-xs text-slate-500">Pemasok</p>
-                <p className="font-semibold text-slate-900">{detailPurchase.supplierName}</p>
+                <p className="text-xs text-[#5D677B]">Pemasok</p>
+                <p className="font-semibold text-[#182230]">{detailPurchase.supplierName}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Metode Pembayaran</p>
-                <p className="font-semibold text-slate-900">{detailPurchase.metodePembayaran}</p>
+                <p className="text-xs text-[#5D677B]">Metode Pembayaran</p>
+                <p className="font-semibold text-[#182230]">{detailPurchase.metodePembayaran}</p>
               </div>
+              {detailPurchase.catatan && (
+                <div className="col-span-2">
+                  <p className="text-xs text-[#5D677B]">Catatan</p>
+                  <p className="text-[#182230]">{detailPurchase.catatan}</p>
+                </div>
+              )}
             </div>
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-xs text-slate-500 border-b border-slate-200">
+                <tr className="text-xs text-[#5D677B] border-b border-[#E8EBF2]">
                   <th className="py-2 text-left">Barang</th>
                   <th className="py-2 text-right">Qty</th>
                   <th className="py-2 text-right">Harga Beli</th>
                   <th className="py-2 text-right">Subtotal</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E8EBF2]">
                 {detailPurchase.items.map((i, idx) => (
                   <tr key={`${i.productId}_${idx}`}>
-                    <td className="py-2 text-slate-900">{i.productName}</td>
+                    <td className="py-2 text-[#182230]">{i.productName}</td>
                     <td className="py-2 text-right font-mono">
                       {i.qty} {i.satuan}
                     </td>
@@ -468,15 +570,30 @@ export const PurchasesPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
-            <div className="pt-3 border-t border-slate-200 flex justify-between text-sm">
-              <span className="text-slate-600">Total Biaya</span>
-              <span className="font-mono font-bold text-slate-900">
+            <div className="pt-3 border-t border-[#E8EBF2] flex justify-between text-sm">
+              <span className="text-[#5D677B]">Total Biaya</span>
+              <span className="font-mono font-bold text-[#182230]">
                 {formatIDR(detailPurchase.totalBiaya)}
               </span>
             </div>
           </div>
         )}
       </Modal>
+
+      {/* Konfirmasi Hapus Pembelian */}
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) deletePurchase(deleteTarget.id);
+        }}
+        title="Hapus Riwayat Pembelian?"
+        description={`Pembelian ${deleteTarget?.nomorPO || ''} senilai ${formatIDR(
+          deleteTarget?.totalBiaya || 0
+        )} akan dihapus. Tambahan stok dari PO ini akan dikurangi kembali dan catatan pengeluaran di buku kas akan dihapus.`}
+        confirmLabel="Hapus Pembelian"
+      />
     </div>
   );
 };
+

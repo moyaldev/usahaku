@@ -94,10 +94,16 @@ interface StoreContextValue {
   updateProduct: (id: string, input: Partial<Omit<Product, 'id' | 'createdAt'>>) => ActionResult;
   deleteProduct: (id: string) => ActionResult;
   adjustStock: (productId: string, newStock: number, catatan: string) => ActionResult;
+  updateStockHistoryNote: (id: string, catatan: string) => ActionResult;
+  deleteStockHistory: (id: string) => ActionResult;
+  clearStockHistory: () => ActionResult;
 
   // Penjualan
   createSale: (input: CreateSaleInput) => ActionResult;
+  updateSale: (saleId: string, input: CreateSaleInput) => ActionResult;
   cancelSale: (saleId: string) => ActionResult;
+  deleteSale: (saleId: string) => ActionResult;
+  deleteCancelledSales: () => ActionResult;
 
   // Pelanggan & Utang
   addCustomer: (input: Omit<Customer, 'id' | 'totalPembelian' | 'jumlahTransaksi' | 'totalUtang' | 'createdAt'>) => ActionResult;
@@ -110,6 +116,11 @@ interface StoreContextValue {
     metode: string,
     catatan: string
   ) => ActionResult;
+  updateDebtRecord: (
+    id: string,
+    input: { jumlah: number; metode: string; catatan: string; tanggal: string }
+  ) => ActionResult;
+  deleteDebtRecord: (id: string) => ActionResult;
 
   // Pemasok
   addSupplier: (input: Omit<Supplier, 'id' | 'createdAt'>) => ActionResult;
@@ -118,9 +129,12 @@ interface StoreContextValue {
 
   // Pembelian
   createPurchase: (input: CreatePurchaseInput) => ActionResult;
+  updatePurchase: (purchaseId: string, input: CreatePurchaseInput) => ActionResult;
+  deletePurchase: (purchaseId: string) => ActionResult;
 
   // Keuangan
   addFinanceEntry: (input: Omit<FinanceEntry, 'id'>) => ActionResult;
+  updateFinanceEntry: (id: string, input: Partial<Omit<FinanceEntry, 'id'>>) => ActionResult;
   deleteFinanceEntry: (id: string) => ActionResult;
 
   // Pesanan & Agenda
@@ -943,6 +957,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setAuthError('Proses masuk dibatalkan. Silakan klik tombol di bawah untuk mencoba kembali.');
       } else if (code === 'auth/popup-blocked') {
         setAuthError('Popup login diblokir oleh browser Anda. Izinkan popup untuk melanjutkan.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          `Domain "${window.location.hostname}" belum diizinkan di Firebase Authentication. Tambahkan domain ini di Firebase Console → Authentication → Settings → Authorized domains.`
+        );
       } else {
         setAuthError('Gagal masuk dengan Google. Periksa koneksi internet Anda dan coba lagi.');
       }
@@ -1153,6 +1171,59 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     },
     [data.products, notify, runAsyncWrite, user]
   );
+
+  const updateStockHistoryNote = useCallback(
+    (id: string, catatan: string): ActionResult => {
+      if (!user) return { ok: false };
+      const target = data.stockHistory.find((h) => h.id === id);
+      if (!target) return { ok: false };
+      const uid = user.uid;
+
+      runAsyncWrite(OperationType.UPDATE, `users/${uid}/stockHistory/${id}`, async () => {
+        await updateDoc(doc(db, 'users', uid, 'stockHistory', id), {
+          catatan: clip(catatan, 300, ''),
+        });
+      });
+
+      notify('success', 'Catatan riwayat stok diperbarui');
+      return { ok: true };
+    },
+    [data.stockHistory, notify, runAsyncWrite, user]
+  );
+
+  const deleteStockHistory = useCallback(
+    (id: string): ActionResult => {
+      if (!user) return { ok: false };
+      const target = data.stockHistory.find((h) => h.id === id);
+      if (!target) return { ok: false };
+      const uid = user.uid;
+
+      runAsyncWrite(OperationType.DELETE, `users/${uid}/stockHistory/${id}`, async () => {
+        await deleteDoc(doc(db, 'users', uid, 'stockHistory', id));
+      });
+
+      notify('success', 'Riwayat stok dihapus');
+      return { ok: true };
+    },
+    [data.stockHistory, notify, runAsyncWrite, user]
+  );
+
+  const clearStockHistory = useCallback((): ActionResult => {
+    if (!user) return { ok: false };
+    if (data.stockHistory.length === 0) return { ok: true };
+    const uid = user.uid;
+    const ops: BatchOp[] = data.stockHistory.map((h) => ({
+      type: 'delete',
+      ref: doc(db, 'users', uid, 'stockHistory', h.id),
+    }));
+
+    runAsyncWrite(OperationType.DELETE, `users/${uid}/stockHistory`, async () => {
+      await commitInChunks(ops);
+    });
+
+    notify('success', 'Semua riwayat pergerakan stok dibersihkan');
+    return { ok: true };
+  }, [data.stockHistory, notify, runAsyncWrite, user]);
 
   // --- PENJUALAN ---
   const createSale = useCallback(
@@ -1418,6 +1489,386 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [data.customers, data.finance, data.products, data.sales, notify, runAsyncWrite, user]
   );
 
+  const updateSale = useCallback(
+    (saleId: string, input: CreateSaleInput): ActionResult => {
+      if (!user) return { ok: false };
+      const target = data.sales.find((s) => s.id === saleId);
+      if (!target) {
+        notify('error', 'Transaksi tidak ditemukan');
+        return { ok: false };
+      }
+      if (target.status === 'dibatalkan') {
+        notify('error', 'Transaksi yang sudah dibatalkan tidak dapat diubah');
+        return { ok: false };
+      }
+      if (input.items.length === 0) {
+        notify('error', 'Pilih minimal 1 produk untuk dijual');
+        return { ok: false };
+      }
+      if (input.items.length > 50) {
+        notify('error', 'Maksimal 50 jenis produk dalam satu transaksi');
+        return { ok: false };
+      }
+      if (input.metodePembayaran === 'Utang / Kasbon' && !input.customerId) {
+        notify('error', 'Pilih pelanggan untuk transaksi Kasbon / Utang');
+        return { ok: false };
+      }
+
+      // Hitung qty lama per produk
+      const oldQtyByProd = new Map<string, number>();
+      const oldItemByProd = new Map<string, SaleItem>();
+      for (const oldItem of target.items) {
+        oldQtyByProd.set(oldItem.productId, (oldQtyByProd.get(oldItem.productId) || 0) + oldItem.qty);
+        if (!oldItemByProd.has(oldItem.productId)) {
+          oldItemByProd.set(oldItem.productId, oldItem);
+        }
+      }
+
+      const newQtyByProd = new Map<string, number>();
+      for (const req of input.items) {
+        newQtyByProd.set(req.productId, (newQtyByProd.get(req.productId) || 0) + req.qty);
+      }
+
+      const nextSaleItems: SaleItem[] = [];
+      for (const reqItem of input.items) {
+        if (reqItem.qty <= 0) {
+          notify('error', 'Jumlah produk harus lebih dari 0');
+          return { ok: false };
+        }
+        const prod = data.products.find((p) => p.id === reqItem.productId);
+        const oldItem = oldItemByProd.get(reqItem.productId);
+        if (prod) {
+          const oldQty = oldQtyByProd.get(prod.id) || 0;
+          const maxAvailable = prod.stok + oldQty;
+          const totalRequestedForProd = newQtyByProd.get(prod.id) || 0;
+          if (totalRequestedForProd > maxAvailable) {
+            notify(
+              'error',
+              `Stok ${prod.nama} tidak mencukupi`,
+              `Tersedia ${maxAvailable} ${prod.satuan}, diminta ${totalRequestedForProd}.`
+            );
+            return { ok: false };
+          }
+          // Gunakan harga item sebelumnya jika produk sama & qty tidak mengubah identitas harga, atau gunakan harga produk saat ini jika item baru
+          const unitPrice = oldItem ? oldItem.hargaJual : prod.hargaJual;
+          const unitModal = oldItem ? oldItem.hargaModal : prod.hargaModal;
+          const subtotal = unitPrice * reqItem.qty;
+          const modalTotal = unitModal * reqItem.qty;
+          nextSaleItems.push({
+            productId: prod.id,
+            productName: clip(prod.nama, 150),
+            satuan: clip(prod.satuan, 30),
+            qty: reqItem.qty,
+            hargaJual: unitPrice,
+            hargaModal: unitModal,
+            subtotal,
+            profit: subtotal - modalTotal,
+          });
+        } else if (oldItem) {
+          const subtotal = oldItem.hargaJual * reqItem.qty;
+          const modalTotal = oldItem.hargaModal * reqItem.qty;
+          nextSaleItems.push({
+            ...oldItem,
+            qty: reqItem.qty,
+            subtotal,
+            profit: subtotal - modalTotal,
+          });
+        } else {
+          notify('error', 'Salah satu produk tidak ditemukan');
+          return { ok: false };
+        }
+      }
+
+      const newTotalHarga = nextSaleItems.reduce((sum, i) => sum + i.subtotal, 0);
+      const newTotalModal = nextSaleItems.reduce((sum, i) => sum + i.hargaModal * i.qty, 0);
+      const newTotalKeuntungan = newTotalHarga - newTotalModal;
+
+      const customer = input.customerId
+        ? data.customers.find((c) => c.id === input.customerId)
+        : undefined;
+      const newCustomerName = clip(
+        customer ? customer.nama : input.customerName?.trim() || 'Pelanggan Umum',
+        120,
+        'Pelanggan Umum'
+      );
+      const nowIso = input.tanggal ? new Date(input.tanggal).toISOString() : target.tanggal;
+      const dateOnly = nowIso.slice(0, 10);
+      const uid = user.uid;
+
+      const ops: BatchOp[] = [
+        {
+          type: 'set',
+          ref: doc(db, 'users', uid, 'sales', saleId),
+          mergeUpdate: true,
+          data: {
+            tanggal: clip(nowIso, 40, target.tanggal),
+            customerId: customer?.id || '',
+            customerName: newCustomerName,
+            items: nextSaleItems,
+            totalHarga: newTotalHarga,
+            totalModal: newTotalModal,
+            totalKeuntungan: newTotalKeuntungan,
+            metodePembayaran: input.metodePembayaran,
+            catatan: clip(input.catatan, 300),
+            updatedAt: serverTimestamp(),
+          },
+        },
+      ];
+
+      // Sinkronkan delta stok untuk seluruh produk terdampak
+      const affectedProductIds = new Set<string>([
+        ...Array.from(oldQtyByProd.keys()),
+        ...Array.from(newQtyByProd.keys()),
+      ]);
+      for (const prodId of affectedProductIds) {
+        const prod = data.products.find((p) => p.id === prodId);
+        if (!prod) continue;
+        const oldQ = oldQtyByProd.get(prodId) || 0;
+        const newQ = newQtyByProd.get(prodId) || 0;
+        if (oldQ === newQ) continue;
+        const nextStok = Math.max(0, prod.stok + oldQ - newQ);
+        ops.push({
+          type: 'set',
+          ref: doc(db, 'users', uid, 'products', prod.id),
+          mergeUpdate: true,
+          data: {
+            stok: nextStok,
+            updatedAt: serverTimestamp(),
+          },
+        });
+        ops.push({
+          type: 'set',
+          ref: doc(db, 'users', uid, 'stockHistory', generateId('stk')),
+          data: {
+            ownerId: uid,
+            productId: prod.id,
+            productName: clip(prod.nama, 150),
+            tipe: 'penyesuaian',
+            jumlah: Math.abs(nextStok - prod.stok),
+            stokSebelum: prod.stok,
+            stokSesudah: nextStok,
+            referensi: clip(target.nomorInvoice, 100),
+            catatan: clip(`Edit penjualan ${target.nomorInvoice}`, 300),
+            tanggal: new Date().toISOString(),
+            createdAt: serverTimestamp(),
+          },
+        });
+      }
+
+      // Sinkronkan statistik & utang pelanggan
+      const custDeltas = new Map<string, { pembelian: number; transaksi: number; utang: number }>();
+      if (target.customerId) {
+        custDeltas.set(target.customerId, {
+          pembelian: -target.totalHarga,
+          transaksi: -1,
+          utang: target.metodePembayaran === 'Utang / Kasbon' ? -target.totalHarga : 0,
+        });
+      }
+      if (customer) {
+        const curr = custDeltas.get(customer.id) || { pembelian: 0, transaksi: 0, utang: 0 };
+        custDeltas.set(customer.id, {
+          pembelian: curr.pembelian + newTotalHarga,
+          transaksi: curr.transaksi + 1,
+          utang: curr.utang + (input.metodePembayaran === 'Utang / Kasbon' ? newTotalHarga : 0),
+        });
+      }
+      for (const [cId, delta] of custDeltas.entries()) {
+        const cust = data.customers.find((c) => c.id === cId);
+        if (!cust) continue;
+        ops.push({
+          type: 'set',
+          ref: doc(db, 'users', uid, 'customers', cust.id),
+          mergeUpdate: true,
+          data: {
+            totalPembelian: Math.max(0, cust.totalPembelian + delta.pembelian),
+            jumlahTransaksi: Math.max(0, cust.jumlahTransaksi + delta.transaksi),
+            totalUtang: Math.max(0, cust.totalUtang + delta.utang),
+            updatedAt: serverTimestamp(),
+          },
+        });
+      }
+
+      // Sinkronkan debtRecords terkait saleId
+      const linkedDebts = data.debtRecords.filter((d) => d.saleId === saleId);
+      for (const d of linkedDebts) {
+        ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'debtRecords', d.id) });
+      }
+      if (customer && input.metodePembayaran === 'Utang / Kasbon' && newTotalHarga > 0) {
+        ops.push({
+          type: 'set',
+          ref: doc(db, 'users', uid, 'debtRecords', generateId('debt')),
+          data: {
+            ownerId: uid,
+            customerId: customer.id,
+            customerName: clip(customer.nama, 120),
+            tipe: 'tambah_utang',
+            jumlah: newTotalHarga,
+            metode: 'Utang / Kasbon',
+            catatan: clip(`Transaksi penjualan ${target.nomorInvoice}`, 300),
+            tanggal: nowIso,
+            saleId,
+            createdAt: serverTimestamp(),
+          },
+        });
+      }
+
+      // Sinkronkan finance terkait saleId
+      const linkedFinance = data.finance.filter((f) => f.referensiId === saleId);
+      if (input.metodePembayaran !== 'Utang / Kasbon' && newTotalHarga > 0) {
+        if (linkedFinance.length > 0) {
+          ops.push({
+            type: 'set',
+            ref: doc(db, 'users', uid, 'finance', linkedFinance[0].id),
+            mergeUpdate: true,
+            data: {
+              tanggal: dateOnly,
+              tipe: 'pemasukan',
+              kategori: 'Penjualan Produk',
+              deskripsi: clip(`Penjualan ${target.nomorInvoice} (${newCustomerName})`, 300),
+              jumlah: newTotalHarga,
+              metode: input.metodePembayaran,
+            },
+          });
+          for (let i = 1; i < linkedFinance.length; i++) {
+            ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', linkedFinance[i].id) });
+          }
+        } else {
+          ops.push({
+            type: 'set',
+            ref: doc(db, 'users', uid, 'finance', generateId('fin')),
+            data: {
+              ownerId: uid,
+              tanggal: dateOnly,
+              tipe: 'pemasukan',
+              kategori: 'Penjualan Produk',
+              deskripsi: clip(`Penjualan ${target.nomorInvoice} (${newCustomerName})`, 300),
+              jumlah: newTotalHarga,
+              metode: input.metodePembayaran,
+              referensiId: saleId,
+              createdAt: serverTimestamp(),
+            },
+          });
+        }
+      } else {
+        for (const fin of linkedFinance) {
+          ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', fin.id) });
+        }
+      }
+
+      runAsyncWrite(OperationType.UPDATE, `users/${uid}/sales/${saleId}`, async () => {
+        await commitInChunks(ops);
+      });
+
+      notify('success', `Transaksi ${target.nomorInvoice} diperbarui`);
+      return { ok: true };
+    },
+    [data.customers, data.debtRecords, data.finance, data.products, data.sales, notify, runAsyncWrite, user]
+  );
+
+  const deleteSale = useCallback(
+    (saleId: string): ActionResult => {
+      if (!user) return { ok: false };
+      const target = data.sales.find((s) => s.id === saleId);
+      if (!target) {
+        notify('error', 'Transaksi tidak ditemukan');
+        return { ok: false };
+      }
+
+      const uid = user.uid;
+      const ops: BatchOp[] = [
+        { type: 'delete', ref: doc(db, 'users', uid, 'sales', saleId) },
+      ];
+
+      // Jika transaksi masih selesai, kembalikan stok & sesuaikan data pelanggan
+      if (target.status === 'selesai') {
+        const qtyByProd = new Map<string, number>();
+        for (const item of target.items) {
+          qtyByProd.set(item.productId, (qtyByProd.get(item.productId) || 0) + item.qty);
+        }
+        for (const [prodId, qty] of qtyByProd.entries()) {
+          const prod = data.products.find((p) => p.id === prodId);
+          if (!prod) continue;
+          ops.push({
+            type: 'set',
+            ref: doc(db, 'users', uid, 'products', prod.id),
+            mergeUpdate: true,
+            data: {
+              stok: prod.stok + qty,
+              updatedAt: serverTimestamp(),
+            },
+          });
+        }
+
+        if (target.customerId) {
+          const customer = data.customers.find((c) => c.id === target.customerId);
+          if (customer) {
+            ops.push({
+              type: 'set',
+              ref: doc(db, 'users', uid, 'customers', customer.id),
+              mergeUpdate: true,
+              data: {
+                totalPembelian: Math.max(0, customer.totalPembelian - target.totalHarga),
+                jumlahTransaksi: Math.max(0, customer.jumlahTransaksi - 1),
+                totalUtang:
+                  target.metodePembayaran === 'Utang / Kasbon'
+                    ? Math.max(0, customer.totalUtang - target.totalHarga)
+                    : customer.totalUtang,
+                updatedAt: serverTimestamp(),
+              },
+            });
+          }
+        }
+      }
+
+      for (const dr of data.debtRecords.filter((d) => d.saleId === saleId)) {
+        ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'debtRecords', dr.id) });
+      }
+      for (const fin of data.finance.filter((f) => f.referensiId === saleId)) {
+        ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', fin.id) });
+      }
+
+      runAsyncWrite(OperationType.DELETE, `users/${uid}/sales/${saleId}`, async () => {
+        await commitInChunks(ops);
+      });
+
+      notify(
+        'success',
+        `Penjualan ${target.nomorInvoice} dihapus`,
+        target.status === 'selesai'
+          ? 'Stok produk dan catatan kas terkait telah disesuaikan.'
+          : 'Riwayat transaksi dibatalkan telah dibersihkan.'
+      );
+      return { ok: true };
+    },
+    [data.customers, data.debtRecords, data.finance, data.products, data.sales, notify, runAsyncWrite, user]
+  );
+
+  const deleteCancelledSales = useCallback((): ActionResult => {
+    if (!user) return { ok: false };
+    const cancelled = data.sales.filter((s) => s.status === 'dibatalkan');
+    if (cancelled.length === 0) return { ok: true };
+    const uid = user.uid;
+    const cancelledIds = new Set(cancelled.map((s) => s.id));
+    const ops: BatchOp[] = [];
+
+    for (const s of cancelled) {
+      ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'sales', s.id) });
+    }
+    for (const dr of data.debtRecords.filter((d) => d.saleId && cancelledIds.has(d.saleId))) {
+      ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'debtRecords', dr.id) });
+    }
+    for (const fin of data.finance.filter((f) => f.referensiId && cancelledIds.has(f.referensiId))) {
+      ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', fin.id) });
+    }
+
+    runAsyncWrite(OperationType.DELETE, `users/${uid}/sales`, async () => {
+      await commitInChunks(ops);
+    });
+
+    notify('success', `${cancelled.length} transaksi dibatalkan telah dihapus`);
+    return { ok: true };
+  }, [data.debtRecords, data.finance, data.sales, notify, runAsyncWrite, user]);
+
   // --- PELANGGAN & UTANG ---
   const addCustomer = useCallback(
     (
@@ -1566,6 +2017,122 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return { ok: true };
     },
     [data.customers, notify, runAsyncWrite, user]
+  );
+
+  const updateDebtRecord = useCallback(
+    (
+      id: string,
+      input: { jumlah: number; metode: string; catatan: string; tanggal: string }
+    ): ActionResult => {
+      if (!user) return { ok: false };
+      const record = data.debtRecords.find((d) => d.id === id);
+      if (!record) return { ok: false };
+      if (!Number.isFinite(input.jumlah) || input.jumlah <= 0) {
+        notify('error', 'Nominal harus lebih dari 0');
+        return { ok: false };
+      }
+      const customer = data.customers.find((c) => c.id === record.customerId);
+      const uid = user.uid;
+      const nextTanggal = clip(input.tanggal, 40, record.tanggal);
+      const nextMetode = clip(input.metode, 60, record.metode || 'Tunai');
+      const nextCatatan = clip(input.catatan, 300, '');
+
+      const ops: BatchOp[] = [];
+      if (customer) {
+        const nextUtang =
+          record.tipe === 'tambah_utang'
+            ? Math.max(0, customer.totalUtang - record.jumlah + input.jumlah)
+            : customer.totalUtang + record.jumlah - input.jumlah;
+        if (nextUtang < 0) {
+          notify('error', 'Nominal pembayaran melebihi sisa utang pelanggan');
+          return { ok: false };
+        }
+        ops.push({
+          type: 'set',
+          ref: doc(db, 'users', uid, 'customers', customer.id),
+          mergeUpdate: true,
+          data: {
+            totalUtang: nextUtang,
+            updatedAt: serverTimestamp(),
+          },
+        });
+      }
+
+      ops.push({
+        type: 'set',
+        ref: doc(db, 'users', uid, 'debtRecords', id),
+        mergeUpdate: true,
+        data: {
+          jumlah: input.jumlah,
+          metode: nextMetode,
+          catatan: nextCatatan,
+          tanggal: nextTanggal,
+        },
+      });
+
+      for (const fin of data.finance.filter((f) => f.referensiId === id)) {
+        ops.push({
+          type: 'set',
+          ref: doc(db, 'users', uid, 'finance', fin.id),
+          mergeUpdate: true,
+          data: {
+            tanggal: nextTanggal.slice(0, 10),
+            jumlah: input.jumlah,
+            metode: nextMetode,
+          },
+        });
+      }
+
+      runAsyncWrite(OperationType.UPDATE, `users/${uid}/debtRecords/${id}`, async () => {
+        await commitInChunks(ops);
+      });
+
+      notify('success', 'Riwayat utang diperbarui');
+      return { ok: true };
+    },
+    [data.customers, data.debtRecords, data.finance, notify, runAsyncWrite, user]
+  );
+
+  const deleteDebtRecord = useCallback(
+    (id: string): ActionResult => {
+      if (!user) return { ok: false };
+      const record = data.debtRecords.find((d) => d.id === id);
+      if (!record) return { ok: false };
+      const customer = data.customers.find((c) => c.id === record.customerId);
+      const uid = user.uid;
+
+      const ops: BatchOp[] = [
+        { type: 'delete', ref: doc(db, 'users', uid, 'debtRecords', id) },
+      ];
+
+      if (customer) {
+        const nextUtang =
+          record.tipe === 'tambah_utang'
+            ? Math.max(0, customer.totalUtang - record.jumlah)
+            : customer.totalUtang + record.jumlah;
+        ops.push({
+          type: 'set',
+          ref: doc(db, 'users', uid, 'customers', customer.id),
+          mergeUpdate: true,
+          data: {
+            totalUtang: nextUtang,
+            updatedAt: serverTimestamp(),
+          },
+        });
+      }
+
+      for (const fin of data.finance.filter((f) => f.referensiId === id)) {
+        ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', fin.id) });
+      }
+
+      runAsyncWrite(OperationType.DELETE, `users/${uid}/debtRecords/${id}`, async () => {
+        await commitInChunks(ops);
+      });
+
+      notify('success', 'Catatan utang dihapus');
+      return { ok: true };
+    },
+    [data.customers, data.debtRecords, data.finance, notify, runAsyncWrite, user]
   );
 
   // --- PEMASOK ---
@@ -1767,6 +2334,213 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [data.products, data.suppliers, notify, runAsyncWrite, user]
   );
 
+  const updatePurchase = useCallback(
+    (purchaseId: string, input: CreatePurchaseInput): ActionResult => {
+      if (!user) return { ok: false };
+      const target = data.purchases.find((p) => p.id === purchaseId);
+      if (!target) {
+        notify('error', 'Data pembelian tidak ditemukan');
+        return { ok: false };
+      }
+      const supplier = data.suppliers.find((s) => s.id === input.supplierId);
+      if (!supplier) {
+        notify('error', 'Pilih pemasok terlebih dahulu');
+        return { ok: false };
+      }
+      if (input.items.length === 0) {
+        notify('error', 'Tambahkan minimal 1 produk yang dibeli');
+        return { ok: false };
+      }
+      if (input.items.length > 50) {
+        notify('error', 'Maksimal 50 jenis produk dalam satu pembelian');
+        return { ok: false };
+      }
+
+      const oldQtyByProd = new Map<string, number>();
+      const oldItemByProd = new Map<string, PurchaseItem>();
+      for (const it of target.items) {
+        oldQtyByProd.set(it.productId, (oldQtyByProd.get(it.productId) || 0) + it.qty);
+        if (!oldItemByProd.has(it.productId)) oldItemByProd.set(it.productId, it);
+      }
+
+      const newQtyByProd = new Map<string, number>();
+      const latestCostByProd = new Map<string, number>();
+      const nextItems: PurchaseItem[] = [];
+
+      for (const req of input.items) {
+        if (req.qty <= 0 || req.hargaBeliSatuan < 0) {
+          notify('error', 'Periksa jumlah dan harga beli satuan produk');
+          return { ok: false };
+        }
+        const prod = data.products.find((p) => p.id === req.productId);
+        const oldIt = oldItemByProd.get(req.productId);
+        if (!prod && !oldIt) {
+          notify('error', 'Salah satu produk tidak ditemukan');
+          return { ok: false };
+        }
+        newQtyByProd.set(req.productId, (newQtyByProd.get(req.productId) || 0) + req.qty);
+        latestCostByProd.set(req.productId, req.hargaBeliSatuan);
+        nextItems.push({
+          productId: req.productId,
+          productName: clip(prod ? prod.nama : oldIt!.productName, 150),
+          satuan: clip(prod ? prod.satuan : oldIt!.satuan, 30),
+          qty: req.qty,
+          hargaBeliSatuan: req.hargaBeliSatuan,
+          subtotal: req.qty * req.hargaBeliSatuan,
+        });
+      }
+
+      const totalBiaya = nextItems.reduce((sum, i) => sum + i.subtotal, 0);
+      const nowIso = input.tanggal ? new Date(input.tanggal).toISOString() : target.tanggal;
+      const dateOnly = nowIso.slice(0, 10);
+      const uid = user.uid;
+
+      const ops: BatchOp[] = [
+        {
+          type: 'set',
+          ref: doc(db, 'users', uid, 'purchases', purchaseId),
+          mergeUpdate: true,
+          data: {
+            tanggal: clip(nowIso, 40, target.tanggal),
+            supplierId: supplier.id,
+            supplierName: clip(supplier.nama, 120),
+            items: nextItems,
+            totalBiaya,
+            metodePembayaran: clip(input.metodePembayaran, 60, 'Tunai'),
+            catatan: clip(input.catatan, 300),
+          },
+        },
+      ];
+
+      const affectedProds = new Set<string>([
+        ...Array.from(oldQtyByProd.keys()),
+        ...Array.from(newQtyByProd.keys()),
+      ]);
+      for (const prodId of affectedProds) {
+        const prod = data.products.find((p) => p.id === prodId);
+        if (!prod) continue;
+        const oldQ = oldQtyByProd.get(prodId) || 0;
+        const newQ = newQtyByProd.get(prodId) || 0;
+        const nextStok = Math.max(0, prod.stok - oldQ + newQ);
+        const shouldUpdateModal = input.updateHargaModal && latestCostByProd.has(prodId);
+        if (nextStok === prod.stok && !shouldUpdateModal) continue;
+
+        ops.push({
+          type: 'set',
+          ref: doc(db, 'users', uid, 'products', prod.id),
+          mergeUpdate: true,
+          data: shouldUpdateModal
+            ? {
+                stok: nextStok,
+                hargaModal: latestCostByProd.get(prodId)!,
+                updatedAt: serverTimestamp(),
+              }
+            : {
+                stok: nextStok,
+                updatedAt: serverTimestamp(),
+              },
+        });
+      }
+
+      const linkedFinance = data.finance.filter((f) => f.referensiId === purchaseId);
+      if (totalBiaya > 0) {
+        if (linkedFinance.length > 0) {
+          ops.push({
+            type: 'set',
+            ref: doc(db, 'users', uid, 'finance', linkedFinance[0].id),
+            mergeUpdate: true,
+            data: {
+              tanggal: dateOnly,
+              tipe: 'pengeluaran',
+              kategori: 'Pembelian Stok',
+              deskripsi: clip(`Pembelian ${target.nomorPO} (${supplier.nama})`, 300),
+              jumlah: totalBiaya,
+              metode: clip(input.metodePembayaran, 60, 'Tunai'),
+            },
+          });
+          for (let i = 1; i < linkedFinance.length; i++) {
+            ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', linkedFinance[i].id) });
+          }
+        } else {
+          ops.push({
+            type: 'set',
+            ref: doc(db, 'users', uid, 'finance', generateId('fin')),
+            data: {
+              ownerId: uid,
+              tanggal: dateOnly,
+              tipe: 'pengeluaran',
+              kategori: 'Pembelian Stok',
+              deskripsi: clip(`Pembelian ${target.nomorPO} (${supplier.nama})`, 300),
+              jumlah: totalBiaya,
+              metode: clip(input.metodePembayaran, 60, 'Tunai'),
+              referensiId: purchaseId,
+              createdAt: serverTimestamp(),
+            },
+          });
+        }
+      } else {
+        for (const fin of linkedFinance) {
+          ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', fin.id) });
+        }
+      }
+
+      runAsyncWrite(OperationType.UPDATE, `users/${uid}/purchases/${purchaseId}`, async () => {
+        await commitInChunks(ops);
+      });
+
+      notify('success', `Pembelian ${target.nomorPO} diperbarui`);
+      return { ok: true };
+    },
+    [data.finance, data.products, data.purchases, data.suppliers, notify, runAsyncWrite, user]
+  );
+
+  const deletePurchase = useCallback(
+    (purchaseId: string): ActionResult => {
+      if (!user) return { ok: false };
+      const target = data.purchases.find((p) => p.id === purchaseId);
+      if (!target) return { ok: false };
+      const uid = user.uid;
+
+      const ops: BatchOp[] = [
+        { type: 'delete', ref: doc(db, 'users', uid, 'purchases', purchaseId) },
+      ];
+
+      const qtyByProd = new Map<string, number>();
+      for (const item of target.items) {
+        qtyByProd.set(item.productId, (qtyByProd.get(item.productId) || 0) + item.qty);
+      }
+      for (const [prodId, qty] of qtyByProd.entries()) {
+        const prod = data.products.find((p) => p.id === prodId);
+        if (!prod) continue;
+        ops.push({
+          type: 'set',
+          ref: doc(db, 'users', uid, 'products', prod.id),
+          mergeUpdate: true,
+          data: {
+            stok: Math.max(0, prod.stok - qty),
+            updatedAt: serverTimestamp(),
+          },
+        });
+      }
+
+      for (const fin of data.finance.filter((f) => f.referensiId === purchaseId)) {
+        ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', fin.id) });
+      }
+
+      runAsyncWrite(OperationType.DELETE, `users/${uid}/purchases/${purchaseId}`, async () => {
+        await commitInChunks(ops);
+      });
+
+      notify(
+        'success',
+        `Pembelian ${target.nomorPO} dihapus`,
+        'Stok barang dan catatan kas terkait telah disesuaikan.'
+      );
+      return { ok: true };
+    },
+    [data.finance, data.products, data.purchases, notify, runAsyncWrite, user]
+  );
+
   // --- KEUANGAN ---
   const addFinanceEntry = useCallback(
     (input: Omit<FinanceEntry, 'id'>): ActionResult => {
@@ -1799,6 +2573,36 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return { ok: true };
     },
     [notify, runAsyncWrite, user]
+  );
+
+  const updateFinanceEntry = useCallback(
+    (id: string, input: Partial<Omit<FinanceEntry, 'id'>>): ActionResult => {
+      if (!user) return { ok: false };
+      const existing = data.finance.find((f) => f.id === id);
+      if (!existing) return { ok: false };
+      const nextDeskripsi = clip(input.deskripsi ?? existing.deskripsi, 300);
+      const nextJumlah = input.jumlah !== undefined ? Number(input.jumlah) : existing.jumlah;
+      if (!nextDeskripsi || !Number.isFinite(nextJumlah) || nextJumlah <= 0) {
+        notify('error', 'Deskripsi dan nominal transaksi keuangan harus valid');
+        return { ok: false };
+      }
+      const uid = user.uid;
+
+      runAsyncWrite(OperationType.UPDATE, `users/${uid}/finance/${id}`, async () => {
+        await updateDoc(doc(db, 'users', uid, 'finance', id), {
+          tanggal: clip(input.tanggal ?? existing.tanggal, 40, existing.tanggal),
+          tipe: (input.tipe ?? existing.tipe) === 'pemasukan' ? 'pemasukan' : 'pengeluaran',
+          kategori: clip(input.kategori ?? existing.kategori, 80, existing.kategori),
+          deskripsi: nextDeskripsi,
+          jumlah: nextJumlah,
+          metode: clip(input.metode ?? existing.metode, 60, existing.metode || 'Tunai'),
+        });
+      });
+
+      notify('success', 'Catatan keuangan diperbarui');
+      return { ok: true };
+    },
+    [data.finance, notify, runAsyncWrite, user]
   );
 
   const deleteFinanceEntry = useCallback(
@@ -2060,17 +2864,28 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         updateProduct,
         deleteProduct,
         adjustStock,
+        updateStockHistoryNote,
+        deleteStockHistory,
+        clearStockHistory,
         createSale,
+        updateSale,
         cancelSale,
+        deleteSale,
+        deleteCancelledSales,
         addCustomer,
         updateCustomer,
         deleteCustomer,
         recordDebtTransaction,
+        updateDebtRecord,
+        deleteDebtRecord,
         addSupplier,
         updateSupplier,
         deleteSupplier,
         createPurchase,
+        updatePurchase,
+        deletePurchase,
         addFinanceEntry,
+        updateFinanceEntry,
         deleteFinanceEntry,
         addOrder,
         updateOrder,

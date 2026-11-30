@@ -47,23 +47,23 @@ export class ErrorBoundary extends React.Component<
     }
 
     return (
-      <div className="min-h-screen bg-[#F6F8FB] flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white border border-[#E8EDF3] rounded-2xl p-6 shadow-sm space-y-4">
-          <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center">
+      <div className="min-h-screen bg-[#F7F8FC] flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white border border-[#E8EBF2] rounded-[18px] p-6 shadow-sm space-y-4">
+          <div className="w-11 h-11 rounded-[12px] bg-[#FEF5E7] border border-[#F9DFB5] text-[#F5A623] flex items-center justify-center">
             <AlertTriangle className="w-5 h-5" />
           </div>
 
           <div className="space-y-1.5">
-            <h1 className="text-lg font-bold text-[#10243B]">{displayTitle}</h1>
-            <p className="text-sm text-[#52677E] leading-relaxed">{displayDesc}</p>
+            <h1 className="text-lg font-bold text-[#182230]">{displayTitle}</h1>
+            <p className="text-sm text-[#5D677B] leading-relaxed">{displayDesc}</p>
             {isDailyReadQuota && (
-              <p className="text-xs text-[#52677E] pt-1">
+              <p className="text-xs text-[#5D677B] pt-1">
                 Anda juga dapat meninjau paket database di{' '}
                 <a
                   href={upgradeUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[#0D8A62] font-medium underline"
+                  className="text-[#15803D] font-medium underline"
                 >
                   Firebase Console
                 </a>
@@ -76,7 +76,7 @@ export class ErrorBoundary extends React.Component<
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#10B981] hover:bg-[#059669] rounded-lg transition-colors w-full"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-[10px] transition-colors w-full"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Muat Ulang Aplikasi</span>

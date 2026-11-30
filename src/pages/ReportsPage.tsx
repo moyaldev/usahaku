@@ -167,8 +167,8 @@ export const ReportsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Laporan &amp; Analisis Usaha</h2>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <h2 className="text-xl font-bold text-[#182230]">Laporan &amp; Analisis Usaha</h2>
+          <p className="text-sm text-[#5D677B] mt-0.5">
             Evaluasi penjualan, laba, pengeluaran, dan performa produk berdasarkan rentang tanggal.
           </p>
         </div>
@@ -176,7 +176,7 @@ export const ReportsPage: React.FC = () => {
           <button
             type="button"
             onClick={handleExportProductsCSV}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0"
           >
             <Download className="w-4 h-4" />
             <span>Ekspor Produk CSV</span>
@@ -184,7 +184,7 @@ export const ReportsPage: React.FC = () => {
           <button
             type="button"
             onClick={handleExportSalesCSV}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg whitespace-nowrap shrink-0"
           >
             <Download className="w-4 h-4" />
             <span>Ekspor Penjualan CSV</span>
@@ -193,48 +193,48 @@ export const ReportsPage: React.FC = () => {
       </div>
 
       {/* Filter Tanggal */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+      <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4 flex flex-col sm:flex-row sm:items-center gap-4">
         <div className="flex items-center gap-2">
-          <label className="text-xs font-semibold text-slate-600 whitespace-nowrap">
+          <label className="text-xs font-semibold text-[#5D677B] whitespace-nowrap">
             Dari Tanggal
           </label>
           <input
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg"
+            className="px-3 py-1.5 text-sm font-mono border border-[#E8EBF2] rounded-lg"
           />
         </div>
         <div className="flex items-center gap-2">
-          <label className="text-xs font-semibold text-slate-600 whitespace-nowrap">
+          <label className="text-xs font-semibold text-[#5D677B] whitespace-nowrap">
             Sampai Tanggal
           </label>
           <input
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg"
+            className="px-3 py-1.5 text-sm font-mono border border-[#E8EBF2] rounded-lg"
           />
         </div>
       </div>
 
       {/* Ringkasan Periode */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Laporan Penjualan</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-slate-900 mt-1">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
+          <p className="text-xs font-medium text-[#5D677B]">Laporan Penjualan</p>
+          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-1">
             {formatIDR(summary.totalPenjualan)}
           </p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-[#5D677B] mt-1">
             {summary.jumlahTransaksi} transaksi · {summary.totalUnitTerjual} unit
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Laporan Keuntungan Kotor</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-emerald-700 mt-1">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
+          <p className="text-xs font-medium text-[#5D677B]">Laporan Keuntungan Kotor</p>
+          <p className="text-xl font-bold font-mono tabular-nums text-[#16A36A] mt-1">
             {formatIDR(summary.totalKeuntungan)}
           </p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-[#5D677B] mt-1">
             Margin:{' '}
             {summary.totalPenjualan > 0
               ? Math.round((summary.totalKeuntungan / summary.totalPenjualan) * 100)
@@ -242,31 +242,31 @@ export const ReportsPage: React.FC = () => {
             %
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Laporan Pengeluaran</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-red-700 mt-1">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
+          <p className="text-xs font-medium text-[#5D677B]">Laporan Pengeluaran</p>
+          <p className="text-xl font-bold font-mono tabular-nums text-[#EF5350] mt-1">
             {formatIDR(summary.totalPengeluaran)}
           </p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-[#5D677B] mt-1">
             {filteredExpenses.length} catatan pengeluaran
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Rata-rata Nilai Transaksi</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-slate-900 mt-1">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
+          <p className="text-xs font-medium text-[#5D677B]">Rata-rata Nilai Transaksi</p>
+          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-1">
             {formatIDR(
               summary.jumlahTransaksi > 0
                 ? summary.totalPenjualan / summary.jumlahTransaksi
                 : 0
             )}
           </p>
-          <p className="text-xs text-slate-500 mt-1">Per struk selesai</p>
+          <p className="text-xs text-[#5D677B] mt-1">Per struk selesai</p>
         </div>
       </div>
 
       {/* Grafik Perkembangan Usaha */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5">
-        <h3 className="text-base font-semibold text-slate-900 pb-4 border-b border-slate-100">
+      <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-5">
+        <h3 className="text-base font-semibold text-[#182230] pb-4 border-b border-[#E8EBF2]">
           Grafik Perkembangan Usaha ({formatDateID(startDate)} – {formatDateID(endDate)})
         </h3>
         <div className="pt-4">
@@ -288,36 +288,36 @@ export const ReportsPage: React.FC = () => {
 
       {/* Produk Terlaris vs Performa Rendah */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100">
-            <h3 className="text-base font-semibold text-slate-900">Produk Terlaris</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#E8EBF2]">
+            <h3 className="text-base font-semibold text-[#182230]">Produk Terlaris</h3>
+            <p className="text-xs text-[#5D677B] mt-0.5">
               Diurutkan dari jumlah unit terjual terbanyak pada periode terpilih.
             </p>
           </div>
           {productPerformance.topSelling.length === 0 ? (
-            <p className="p-6 text-sm text-slate-500 text-center">
+            <p className="p-6 text-sm text-[#5D677B] text-center">
               Belum ada penjualan produk pada periode ini.
             </p>
           ) : (
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
                   <th className="py-2.5 px-4">Produk</th>
                   <th className="py-2.5 px-4 text-right">Terjual</th>
                   <th className="py-2.5 px-4 text-right">Omzet</th>
                   <th className="py-2.5 px-4 text-right">Laba</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E8EBF2]">
                 {productPerformance.topSelling.slice(0, 6).map((p) => (
                   <tr key={p.id}>
-                    <td className="py-2.5 px-4 font-medium text-slate-900">{p.nama}</td>
+                    <td className="py-2.5 px-4 font-medium text-[#182230]">{p.nama}</td>
                     <td className="py-2.5 px-4 text-right font-mono tabular-nums">{p.qty}</td>
                     <td className="py-2.5 px-4 text-right font-mono tabular-nums">
                       {formatIDR(p.omzet)}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-emerald-700 font-semibold">
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#16A36A] font-semibold">
                       {formatIDR(p.profit)}
                     </td>
                   </tr>
@@ -327,37 +327,37 @@ export const ReportsPage: React.FC = () => {
           )}
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100">
-            <h3 className="text-base font-semibold text-slate-900">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#E8EBF2]">
+            <h3 className="text-base font-semibold text-[#182230]">
               Produk Performa Rendah / Perlu Promosi
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[#5D677B] mt-0.5">
               Produk dengan penjualan paling sedikit atau belum terjual pada periode ini.
             </p>
           </div>
           {productPerformance.lowPerforming.length === 0 ? (
-            <p className="p-6 text-sm text-slate-500 text-center">
+            <p className="p-6 text-sm text-[#5D677B] text-center">
               Belum ada produk di katalog.
             </p>
           ) : (
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
                   <th className="py-2.5 px-4">Produk</th>
                   <th className="py-2.5 px-4 text-right">Terjual</th>
                   <th className="py-2.5 px-4 text-right">Sisa Stok</th>
                   <th className="py-2.5 px-4 text-right">Omzet</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E8EBF2]">
                 {productPerformance.lowPerforming.slice(0, 6).map((p) => (
                   <tr key={p.id}>
-                    <td className="py-2.5 px-4 font-medium text-slate-900">{p.nama}</td>
+                    <td className="py-2.5 px-4 font-medium text-[#182230]">{p.nama}</td>
                     <td className="py-2.5 px-4 text-right font-mono tabular-nums text-amber-700 font-semibold">
                       {p.qty}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600">
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#5D677B]">
                       {p.stok}
                     </td>
                     <td className="py-2.5 px-4 text-right font-mono tabular-nums">

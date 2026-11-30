@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { Store } from 'lucide-react';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopHeader } from './components/layout/TopHeader';
+import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { ToastContainer } from './components/ui/ToastContainer';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { LoginScreen } from './components/auth/LoginScreen';
@@ -30,30 +32,19 @@ const UsahaKuShell: React.FC = () => {
     setActivePage,
   } = useStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [openQuickSaleModal, setOpenQuickSaleModal] = useState(false);
 
   if (authLoading || (user && syncLoading)) {
     return (
-      <div className="min-h-screen bg-[#F6F8FB] flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-12 h-12 rounded-2xl bg-[#10243B] text-[#5BE0B0] flex items-center justify-center mb-4 shadow-sm">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M4 6.5C4 5.11929 5.11929 4 6.5 4H14.5C15.8807 4 17 5.11929 17 6.5V17.5C17 18.8807 15.8807 20 14.5 20H6.5C5.11929 20 4 18.8807 4 17.5V6.5Z"
-              stroke="currentColor"
-              strokeWidth="2.1"
-            />
-            <path
-              d="M8 9H13M8 13H13M17 9H19.5C20.3284 9 21 9.67157 21 10.5V17.5C21 18.8807 19.8807 20 18.5 20H14.5"
-              stroke="currentColor"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-            />
-          </svg>
+      <div className="min-h-screen bg-[#F7F8FC] flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-12 h-12 rounded-[14px] bg-[#15803D] text-white flex items-center justify-center mb-4 shadow-[0_8px_20px_rgba(21,128,61,0.28)]">
+          <Store className="w-6 h-6" />
         </div>
-        <p className="text-sm font-semibold text-[#10243B]">
+        <p className="text-sm font-bold text-[#0F3D2E]">
           {authLoading ? 'Memeriksa sesi akun...' : 'Menyinkronkan data usaha dari cloud...'}
         </p>
-        <p className="text-xs text-[#64748B] mt-1">
+        <p className="text-xs text-[#5D677B] mt-1">
           Mohon tunggu sebentar, pencatatan Anda sedang disiapkan.
         </p>
       </div>
@@ -110,23 +101,25 @@ const UsahaKuShell: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F6F8FB] text-[#172B43]">
+    <div className="min-h-screen flex bg-[#F7F8FC] text-[#182230]">
       <Sidebar
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
+        collapsed={sidebarCollapsed}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
         <TopHeader
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
           onQuickSale={handleQuickSale}
         />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 p-4 lg:p-6 pb-20 lg:pb-8 max-w-[1440px] w-full mx-auto">
           {renderPage()}
         </main>
 
-        <footer className="px-4 sm:px-6 lg:px-8 py-4 border-t border-[#E8EDF3] bg-white/70 text-xs text-[#8190A3] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <footer className="hidden lg:flex px-6 py-4 border-t border-[#E8EBF2] bg-white/80 text-xs text-[#5D677B] items-center justify-between gap-2">
           <span>UsahaKu — Kelola Usaha Lebih Mudah, Kembangkan Lebih Cepat.</span>
           <span>
             {isSyncingWrite ? 'Menyimpan perubahan ke cloud...' : 'Tersinkronisasi ke Cloud · Mata Uang IDR'}
@@ -134,6 +127,7 @@ const UsahaKuShell: React.FC = () => {
         </footer>
       </div>
 
+      <MobileBottomNav onOpenDrawer={() => setMobileMenuOpen(true)} />
       <ToastContainer />
     </div>
   );

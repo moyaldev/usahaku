@@ -27,22 +27,22 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     <Modal isOpen={isOpen} onClose={onClose} title={title} maxWidthClass="max-w-md">
       <div className="flex items-start gap-3.5">
         <div
-          className={`shrink-0 p-2.5 rounded-lg border ${
+          className={`shrink-0 p-2.5 rounded-[12px] border ${
             tone === 'danger'
-              ? 'bg-red-50 border-red-200 text-red-600'
-              : 'bg-amber-50 border-amber-200 text-amber-600'
+              ? 'bg-[#FDECEC] border-[#F8CACA] text-[#EF5350]'
+              : 'bg-[#FEF5E7] border-[#F9DFB5] text-[#D97706]'
           }`}
         >
           <AlertTriangle className="w-5 h-5" />
         </div>
-        <p className="text-sm text-slate-600 leading-relaxed">{description}</p>
+        <p className="text-sm text-[#5D677B] leading-relaxed">{description}</p>
       </div>
 
       <div className="mt-6 flex items-center justify-end gap-3">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+          className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-[10px] hover:bg-[#F2F4FA] transition-colors whitespace-nowrap shrink-0"
         >
           {cancelLabel}
         </button>
@@ -52,10 +52,10 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             onConfirm();
             onClose();
           }}
-          className={`px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+          className={`px-4 py-2 text-sm font-semibold text-white rounded-[10px] transition-colors whitespace-nowrap shrink-0 ${
             tone === 'danger'
-              ? 'bg-red-600 hover:bg-red-700'
-              : 'bg-amber-600 hover:bg-amber-700'
+              ? 'bg-[#EF5350] hover:bg-[#DC3D3A]'
+              : 'bg-[#F5A623] hover:bg-[#D98D13]'
           }`}
         >
           {confirmLabel}

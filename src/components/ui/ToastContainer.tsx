@@ -10,33 +10,49 @@ export const ToastContainer: React.FC = () => {
   return (
     <div
       aria-live="polite"
-      className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2.5 w-full max-w-sm pointer-events-none px-4 sm:px-0"
+      className="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-[60] flex flex-col gap-2.5 w-full max-w-sm pointer-events-none px-4 sm:px-0"
     >
       {toasts.map((toast) => {
         const iconMap = {
-          success: <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />,
-          error: <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />,
-          warning: <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />,
-          info: <Info className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" />,
+          success: (
+            <span className="w-7 h-7 rounded-[8px] bg-[#E8F8F0] text-[#16A36A] flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-4 h-4" />
+            </span>
+          ),
+          error: (
+            <span className="w-7 h-7 rounded-[8px] bg-[#FDECEC] text-[#EF5350] flex items-center justify-center shrink-0">
+              <AlertCircle className="w-4 h-4" />
+            </span>
+          ),
+          warning: (
+            <span className="w-7 h-7 rounded-[8px] bg-[#FEF5E7] text-[#F5A623] flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-4 h-4" />
+            </span>
+          ),
+          info: (
+            <span className="w-7 h-7 rounded-[8px] bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+              <Info className="w-4 h-4" />
+            </span>
+          ),
         };
 
         return (
           <div
             key={toast.id}
-            className="pointer-events-auto flex items-start gap-3 bg-white border border-slate-200 rounded-xl p-3.5 shadow-lg"
+            className="pointer-events-auto flex items-start gap-3 bg-white border border-[#E8EBF2] rounded-[14px] p-3.5 shadow-[0_8px_24px_rgba(15,61,46,0.12)]"
           >
             {iconMap[toast.type]}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-slate-900">{toast.title}</p>
+              <p className="text-sm font-semibold text-[#182230]">{toast.title}</p>
               {toast.description && (
-                <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">{toast.description}</p>
+                <p className="text-xs text-[#5D677B] mt-0.5 leading-relaxed">{toast.description}</p>
               )}
             </div>
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
               aria-label="Tutup notifikasi"
-              className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors"
+              className="p-1 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] rounded-[8px] transition-colors"
             >
               <X className="w-3.5 h-3.5" />
             </button>

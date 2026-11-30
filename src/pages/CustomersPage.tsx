@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { CreditCard, Edit2, Eye, Plus, Search, Trash2, Users } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { Customer } from '../types/business';
-import { formatDateTimeID, formatIDR } from '../utils/formatters';
+import { Customer, DebtRecord } from '../types/business';
+import { formatDateTimeID, formatIDR, toISODateLocal } from '../utils/formatters';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -14,6 +14,8 @@ export const CustomersPage: React.FC = () => {
     updateCustomer,
     deleteCustomer,
     recordDebtTransaction,
+    updateDebtRecord,
+    deleteDebtRecord,
   } = useStore();
 
   const [search, setSearch] = useState('');
@@ -37,8 +39,16 @@ export const CustomersPage: React.FC = () => {
   const [debtMethod, setDebtMethod] = useState('Tunai');
   const [debtNote, setDebtNote] = useState('');
 
-  // Hapus
+  // Hapus Pelanggan
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
+
+  // Edit / Hapus Riwayat Utang
+  const [editingDebt, setEditingDebt] = useState<DebtRecord | null>(null);
+  const [editDebtAmount, setEditDebtAmount] = useState('');
+  const [editDebtMethod, setEditDebtMethod] = useState('Tunai');
+  const [editDebtDate, setEditDebtDate] = useState('');
+  const [editDebtNote, setEditDebtNote] = useState('');
+  const [deleteDebtTarget, setDeleteDebtTarget] = useState<DebtRecord | null>(null);
 
   const filteredCustomers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -111,29 +121,55 @@ export const CustomersPage: React.FC = () => {
     if (res.ok) setDebtTarget(null);
   };
 
+  const activeDetailCustomer = useMemo(() => {
+    if (!detailCustomer) return null;
+    return data.customers.find((c) => c.id === detailCustomer.id) || detailCustomer;
+  }, [data.customers, detailCustomer]);
+
   const detailSales = useMemo(() => {
-    if (!detailCustomer) return [];
-    return data.sales.filter((s) => s.customerId === detailCustomer.id);
-  }, [data.sales, detailCustomer]);
+    if (!activeDetailCustomer) return [];
+    return data.sales.filter((s) => s.customerId === activeDetailCustomer.id);
+  }, [activeDetailCustomer, data.sales]);
 
   const detailDebts = useMemo(() => {
-    if (!detailCustomer) return [];
-    return data.debtRecords.filter((d) => d.customerId === detailCustomer.id);
-  }, [data.debtRecords, detailCustomer]);
+    if (!activeDetailCustomer) return [];
+    return data.debtRecords.filter((d) => d.customerId === activeDetailCustomer.id);
+  }, [activeDetailCustomer, data.debtRecords]);
+
+  const openEditDebt = (d: DebtRecord) => {
+    setEditingDebt(d);
+    setEditDebtAmount(String(d.jumlah));
+    setEditDebtMethod(d.metode || 'Tunai');
+    setEditDebtDate(d.tanggal ? d.tanggal.slice(0, 10) : toISODateLocal(new Date()));
+    setEditDebtNote(d.catatan || '');
+  };
+
+  const handleSaveEditDebt = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingDebt) return;
+    const suffix = editingDebt.tanggal?.slice(10) || `T${new Date().toTimeString().slice(0, 8)}`;
+    const res = updateDebtRecord(editingDebt.id, {
+      jumlah: Number(editDebtAmount) || 0,
+      metode: editDebtMethod,
+      catatan: editDebtNote,
+      tanggal: `${editDebtDate}${suffix.startsWith('T') ? suffix : `T${new Date().toTimeString().slice(0, 8)}`}`,
+    });
+    if (res.ok) setEditingDebt(null);
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Pelanggan &amp; Catatan Utang</h2>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <h2 className="text-xl font-bold text-[#182230]">Pelanggan &amp; Catatan Utang</h2>
+          <p className="text-sm text-[#5D677B] mt-0.5">
             Kelola data pelanggan, riwayat belanja, dan pencatatan kasbon/piutang usaha.
           </p>
         </div>
         <button
           type="button"
           onClick={openAdd}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>Tambah Pelanggan</span>
@@ -142,20 +178,20 @@ export const CustomersPage: React.FC = () => {
 
       {/* Ringkasan */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Total Pelanggan Terdaftar</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-slate-900 mt-1">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
+          <p className="text-xs font-medium text-[#5D677B]">Total Pelanggan Terdaftar</p>
+          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-1">
             {data.customers.length}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Pelanggan Memiliki Utang</p>
-          <p className="text-xl font-bold font-mono tabular-nums text-slate-900 mt-1">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
+          <p className="text-xs font-medium text-[#5D677B]">Pelanggan Memiliki Utang</p>
+          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-1">
             {data.customers.filter((c) => c.totalUtang > 0).length}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Total Piutang Belum Lunas</p>
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4">
+          <p className="text-xs font-medium text-[#5D677B]">Total Piutang Belum Lunas</p>
           <p className="text-xl font-bold font-mono tabular-nums text-amber-700 mt-1">
             {formatIDR(totalPiutang)}
           </p>
@@ -163,25 +199,25 @@ export const CustomersPage: React.FC = () => {
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-white border border-[#E8EBF2] rounded-[14px] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#5D677B]/75 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama, kontak, atau catatan pelanggan..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
           />
         </div>
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg self-start md:self-auto">
+        <div className="flex items-center gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] self-start md:self-auto">
           <button
             type="button"
             onClick={() => setFilterMode('semua')}
             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
               filterMode === 'semua'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-[#15803D] font-semibold shadow-xs'
+                : 'text-[#5D677B] hover:text-[#182230]'
             }`}
           >
             Semua Pelanggan
@@ -191,8 +227,8 @@ export const CustomersPage: React.FC = () => {
             onClick={() => setFilterMode('punya_utang')}
             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
               filterMode === 'punya_utang'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-[#15803D] font-semibold shadow-xs'
+                : 'text-[#5D677B] hover:text-[#182230]'
             }`}
           >
             Ada Utang Aktif
@@ -210,11 +246,11 @@ export const CustomersPage: React.FC = () => {
           onAction={openAdd}
         />
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="bg-white border border-[#E8EBF2] rounded-[14px] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-[#E8EBF2] bg-[#F2F4FA] text-xs font-semibold text-[#5D677B]">
                   <th className="py-3 px-4">Pelanggan</th>
                   <th className="py-3 px-4">Kontak</th>
                   <th className="py-3 px-4 text-right">Transaksi</th>
@@ -223,28 +259,28 @@ export const CustomersPage: React.FC = () => {
                   <th className="py-3 px-4 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-[#E8EBF2] text-sm">
                 {filteredCustomers.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
+                  <tr key={c.id} className="hover:bg-[#F7F8FC] transition-colors">
                     <td className="py-3 px-4">
-                      <p className="font-semibold text-slate-900">{c.nama}</p>
+                      <p className="font-semibold text-[#182230]">{c.nama}</p>
                       {c.catatan && (
-                        <p className="text-xs text-slate-500 truncate max-w-xs">{c.catatan}</p>
+                        <p className="text-xs text-[#5D677B] truncate max-w-xs">{c.catatan}</p>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-slate-600 font-mono text-xs whitespace-nowrap">
+                    <td className="py-3 px-4 text-[#5D677B] font-mono text-xs whitespace-nowrap">
                       {c.kontak || '-'}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#182230]">
                       {c.jumlahTransaksi}x
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums font-medium text-slate-900 whitespace-nowrap">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums font-medium text-[#182230] whitespace-nowrap">
                       {formatIDR(c.totalPembelian)}
                     </td>
                     <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap">
                       <span
                         className={`font-semibold ${
-                          c.totalUtang > 0 ? 'text-amber-700' : 'text-emerald-700'
+                          c.totalUtang > 0 ? 'text-amber-700' : 'text-[#16A36A]'
                         }`}
                       >
                         {c.totalUtang > 0 ? formatIDR(c.totalUtang) : 'Lunas'}
@@ -259,7 +295,7 @@ export const CustomersPage: React.FC = () => {
                           }
                           title="Catat utang atau pembayaran utang"
                           aria-label={`Kelola utang ${c.nama}`}
-                          className="p-2 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors"
+                          className="p-2 text-[#5D677B] hover:text-[#15803D] hover:bg-[#E8F8F0] rounded-lg transition-colors"
                         >
                           <CreditCard className="w-4 h-4" />
                         </button>
@@ -267,7 +303,7 @@ export const CustomersPage: React.FC = () => {
                           type="button"
                           onClick={() => setDetailCustomer(c)}
                           aria-label={`Detail ${c.nama}`}
-                          className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+                          className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] transition-colors"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
@@ -275,7 +311,7 @@ export const CustomersPage: React.FC = () => {
                           type="button"
                           onClick={() => openEdit(c)}
                           aria-label={`Edit ${c.nama}`}
-                          className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+                          className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] transition-colors"
                         >
                           <Edit2 className="w-4 h-4" />
                         </button>
@@ -283,7 +319,7 @@ export const CustomersPage: React.FC = () => {
                           type="button"
                           onClick={() => setDeleteTarget(c)}
                           aria-label={`Hapus ${c.nama}`}
-                          className="p-2 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                          className="p-2 text-[#5D677B] hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -305,7 +341,7 @@ export const CustomersPage: React.FC = () => {
       >
         <form onSubmit={handleSaveCustomer} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-[#182230] mb-1">
               Nama Pelanggan *
             </label>
             <input
@@ -314,11 +350,11 @@ export const CustomersPage: React.FC = () => {
               value={nama}
               onChange={(e) => setNama(e.target.value)}
               placeholder="Contoh: Ibu Ratna Dewi / Toko Maju"
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-[#182230] mb-1">
               Nomor Telepon / WhatsApp
             </label>
             <input
@@ -326,21 +362,21 @@ export const CustomersPage: React.FC = () => {
               value={kontak}
               onChange={(e) => setKontak(e.target.value)}
               placeholder="0812-xxxx-xxxx"
-              className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Alamat</label>
+            <label className="block text-xs font-semibold text-[#182230] mb-1">Alamat</label>
             <input
               type="text"
               value={alamat}
               onChange={(e) => setAlamat(e.target.value)}
               placeholder="Alamat pengiriman atau domisili"
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-[#182230] mb-1">
               Catatan Pelanggan
             </label>
             <textarea
@@ -348,20 +384,20 @@ export const CustomersPage: React.FC = () => {
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
               placeholder="Preferensi produk, jadwal order, atau ketentuan tempo"
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
             />
           </div>
-          <div className="pt-3 border-t border-slate-200 flex justify-end gap-2.5">
+          <div className="pt-3 border-t border-[#E8EBF2] flex justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setIsFormOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg"
+              className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-lg"
             >
               Batal
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg"
+              className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
             >
               Simpan Pelanggan
             </button>
@@ -378,14 +414,14 @@ export const CustomersPage: React.FC = () => {
       >
         {debtTarget && (
           <form onSubmit={handleSubmitDebt} className="space-y-4">
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between text-sm">
-              <span className="text-slate-600">Sisa Utang Saat Ini</span>
+            <div className="p-3 bg-slate-50 border border-[#E8EBF2] rounded-lg flex items-center justify-between text-sm">
+              <span className="text-[#5D677B]">Sisa Utang Saat Ini</span>
               <span className="font-mono font-bold text-amber-700">
                 {formatIDR(debtTarget.totalUtang)}
               </span>
             </div>
 
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+            <div className="flex items-center gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px]">
               <button
                 type="button"
                 onClick={() => {
@@ -395,8 +431,8 @@ export const CustomersPage: React.FC = () => {
                 disabled={debtTarget.totalUtang <= 0}
                 className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors disabled:opacity-40 ${
                   debtType === 'bayar_utang'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600'
+                    ? 'bg-white text-[#15803D] font-semibold shadow-xs'
+                    : 'text-[#5D677B]'
                 }`}
               >
                 Catat Pembayaran
@@ -409,8 +445,8 @@ export const CustomersPage: React.FC = () => {
                 }}
                 className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors ${
                   debtType === 'tambah_utang'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600'
+                    ? 'bg-white text-[#15803D] font-semibold shadow-xs'
+                    : 'text-[#5D677B]'
                 }`}
               >
                 Tambah Catatan Utang
@@ -418,7 +454,7 @@ export const CustomersPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
                 Nominal (IDR) *
               </label>
               <input
@@ -428,18 +464,18 @@ export const CustomersPage: React.FC = () => {
                 required
                 value={debtAmount}
                 onChange={(e) => setDebtAmount(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
                 Metode Pembayaran
               </label>
               <select
                 value={debtMethod}
                 onChange={(e) => setDebtMethod(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
               >
                 <option value="Tunai">Tunai</option>
                 <option value="QRIS">QRIS</option>
@@ -449,13 +485,13 @@ export const CustomersPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Catatan</label>
+              <label className="block text-xs font-semibold text-[#182230] mb-1">Catatan</label>
               <input
                 type="text"
                 value={debtNote}
                 onChange={(e) => setDebtNote(e.target.value)}
                 placeholder="Contoh: Cicilan tahap 1 atau pelunasan via transfer"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
               />
             </div>
 
@@ -463,13 +499,13 @@ export const CustomersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setDebtTarget(null)}
-                className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg"
+                className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-lg"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg"
+                className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
               >
                 Simpan
               </button>
@@ -480,55 +516,55 @@ export const CustomersPage: React.FC = () => {
 
       {/* Modal Detail Pelanggan */}
       <Modal
-        isOpen={Boolean(detailCustomer)}
+        isOpen={Boolean(activeDetailCustomer)}
         onClose={() => setDetailCustomer(null)}
-        title={detailCustomer?.nama || ''}
-        subtitle={`${detailCustomer?.kontak || '-'} · ${detailCustomer?.alamat || 'Alamat belum diisi'}`}
+        title={activeDetailCustomer?.nama || ''}
+        subtitle={`${activeDetailCustomer?.kontak || '-'} · ${activeDetailCustomer?.alamat || 'Alamat belum diisi'}`}
         maxWidthClass="max-w-2xl"
       >
-        {detailCustomer && (
+        {activeDetailCustomer && (
           <div className="space-y-5">
-            <div className="grid grid-cols-3 gap-3 pb-4 border-b border-slate-200 text-sm">
+            <div className="grid grid-cols-3 gap-3 pb-4 border-b border-[#E8EBF2] text-sm">
               <div>
-                <p className="text-xs text-slate-500">Total Pembelian</p>
-                <p className="font-mono font-bold text-slate-900 mt-0.5">
-                  {formatIDR(detailCustomer.totalPembelian)}
+                <p className="text-xs text-[#5D677B]">Total Pembelian</p>
+                <p className="font-mono font-bold text-[#182230] mt-0.5">
+                  {formatIDR(activeDetailCustomer.totalPembelian)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Jumlah Transaksi</p>
-                <p className="font-mono font-bold text-slate-900 mt-0.5">
-                  {detailCustomer.jumlahTransaksi}x
+                <p className="text-xs text-[#5D677B]">Jumlah Transaksi</p>
+                <p className="font-mono font-bold text-[#182230] mt-0.5">
+                  {activeDetailCustomer.jumlahTransaksi}x
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Sisa Utang</p>
+                <p className="text-xs text-[#5D677B]">Sisa Utang</p>
                 <p className="font-mono font-bold text-amber-700 mt-0.5">
-                  {formatIDR(detailCustomer.totalUtang)}
+                  {formatIDR(activeDetailCustomer.totalUtang)}
                 </p>
               </div>
             </div>
 
             <div>
-              <h4 className="text-xs font-semibold text-slate-700 mb-2">
+              <h4 className="text-xs font-semibold text-[#182230] mb-2">
                 Riwayat Transaksi Belanja
               </h4>
               {detailSales.length === 0 ? (
-                <p className="text-xs text-slate-500">Belum ada transaksi tercatat.</p>
+                <p className="text-xs text-[#5D677B]">Belum ada transaksi tercatat.</p>
               ) : (
-                <ul className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
+                <ul className="divide-y divide-[#E8EBF2] border border-[#E8EBF2] rounded-lg">
                   {detailSales.map((s) => (
                     <li key={s.id} className="px-3.5 py-2.5 flex justify-between text-xs">
                       <div>
-                        <span className="font-mono font-semibold text-slate-900">
+                        <span className="font-mono font-semibold text-[#182230]">
                           {s.nomorInvoice}
                         </span>{' '}
-                        · <span className="text-slate-500">{formatDateTimeID(s.tanggal)}</span>
-                        <p className="text-slate-600 mt-0.5">
+                        · <span className="text-[#5D677B]">{formatDateTimeID(s.tanggal)}</span>
+                        <p className="text-[#5D677B] mt-0.5">
                           {s.items.map((i) => `${i.qty}x ${i.productName}`).join(', ')}
                         </p>
                       </div>
-                      <span className="font-mono font-semibold text-slate-900 shrink-0">
+                      <span className="font-mono font-semibold text-[#182230] shrink-0">
                         {formatIDR(s.totalHarga)}
                       </span>
                     </li>
@@ -538,30 +574,53 @@ export const CustomersPage: React.FC = () => {
             </div>
 
             <div>
-              <h4 className="text-xs font-semibold text-slate-700 mb-2">
+              <h4 className="text-xs font-semibold text-[#182230] mb-2">
                 Riwayat Utang &amp; Pembayaran
               </h4>
               {detailDebts.length === 0 ? (
-                <p className="text-xs text-slate-500">Tidak ada catatan utang/pembayaran.</p>
+                <p className="text-xs text-[#5D677B]">Tidak ada catatan utang/pembayaran.</p>
               ) : (
-                <ul className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
+                <ul className="divide-y divide-[#E8EBF2] border border-[#E8EBF2] rounded-lg">
                   {detailDebts.map((d) => (
-                    <li key={d.id} className="px-3.5 py-2.5 flex justify-between text-xs">
-                      <div>
+                    <li
+                      key={d.id}
+                      className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
                         <span
                           className={`font-semibold ${
-                            d.tipe === 'bayar_utang' ? 'text-emerald-700' : 'text-amber-700'
+                            d.tipe === 'bayar_utang' ? 'text-[#16A36A]' : 'text-amber-700'
                           }`}
                         >
                           {d.tipe === 'bayar_utang' ? 'Pembayaran Utang' : 'Tambah Utang'}
                         </span>{' '}
-                        · <span className="text-slate-500">{formatDateTimeID(d.tanggal)}</span>
-                        <p className="text-slate-600 mt-0.5">{d.catatan}</p>
+                        · <span className="text-[#5D677B]">{formatDateTimeID(d.tanggal)}</span>
+                        <p className="text-[#5D677B] mt-0.5 truncate">{d.catatan}</p>
                       </div>
-                      <span className="font-mono font-semibold text-slate-900 shrink-0">
-                        {d.tipe === 'bayar_utang' ? '-' : '+'}
-                        {formatIDR(d.jumlah)}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-mono font-semibold text-[#182230]">
+                          {d.tipe === 'bayar_utang' ? '-' : '+'}
+                          {formatIDR(d.jumlah)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openEditDebt(d)}
+                          title="Edit catatan utang"
+                          aria-label={`Edit catatan utang ${d.catatan}`}
+                          className="p-1.5 text-[#5D677B]/75 hover:text-[#182230] hover:bg-slate-100 rounded"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteDebtTarget(d)}
+                          title="Hapus catatan utang"
+                          aria-label={`Hapus catatan utang ${d.catatan}`}
+                          className="p-1.5 text-[#5D677B]/75 hover:text-[#EF5350] hover:bg-[#FDECEC] rounded"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -570,6 +629,103 @@ export const CustomersPage: React.FC = () => {
           </div>
         )}
       </Modal>
+
+      {/* Modal Edit Riwayat Utang */}
+      <Modal
+        isOpen={Boolean(editingDebt)}
+        onClose={() => setEditingDebt(null)}
+        title={`Edit Catatan ${
+          editingDebt?.tipe === 'bayar_utang' ? 'Pembayaran Utang' : 'Tambah Utang'
+        }`}
+        maxWidthClass="max-w-md"
+      >
+        {editingDebt && (
+          <form onSubmit={handleSaveEditDebt} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#182230] mb-1">
+                Nominal (IDR) *
+              </label>
+              <input
+                type="number"
+                min={1}
+                required
+                value={editDebtAmount}
+                onChange={(e) => setEditDebtAmount(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#182230] mb-1">
+                  Tanggal
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={editDebtDate}
+                  onChange={(e) => setEditDebtDate(e.target.value)}
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#182230] mb-1">
+                  Metode
+                </label>
+                <select
+                  value={editDebtMethod}
+                  onChange={(e) => setEditDebtMethod(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                >
+                  <option value="Tunai">Tunai</option>
+                  <option value="QRIS">QRIS</option>
+                  <option value="Transfer Bank">Transfer Bank</option>
+                  <option value="E-Wallet">E-Wallet</option>
+                  <option value="Utang / Kasbon">Utang / Kasbon</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#182230] mb-1">Catatan</label>
+              <input
+                type="text"
+                value={editDebtNote}
+                onChange={(e) => setEditDebtNote(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+              />
+            </div>
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingDebt(null)}
+                className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E8EBF2] rounded-lg"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
+              >
+                Simpan Perubahan
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <ConfirmModal
+        isOpen={Boolean(deleteDebtTarget)}
+        onClose={() => setDeleteDebtTarget(null)}
+        onConfirm={() => {
+          if (deleteDebtTarget) deleteDebtRecord(deleteDebtTarget.id);
+        }}
+        title="Hapus Catatan Utang?"
+        description={`Catatan ${
+          deleteDebtTarget?.tipe === 'bayar_utang' ? 'pembayaran' : 'penambahan'
+        } utang senilai ${formatIDR(
+          deleteDebtTarget?.jumlah || 0
+        )} akan dihapus dan total sisa utang pelanggan serta kas terkait akan disesuaikan.`}
+        confirmLabel="Hapus Catatan"
+      />
 
       <ConfirmModal
         isOpen={Boolean(deleteTarget)}
