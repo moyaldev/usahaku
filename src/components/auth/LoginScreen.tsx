@@ -1,5 +1,6 @@
 import React from 'react';
 import { Cloud, CheckCircle2, ShieldCheck, Smartphone, Store } from 'lucide-react';
+import { PWAInstallButton } from '../ui/PWAInstallButton';
 
 interface LoginScreenProps {
   onLogin: () => Promise<void>;
@@ -123,12 +124,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <div className="pt-4 border-t border-[#E8EBF2] space-y-2 text-xs text-[#5D677B]">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#16A36A] shrink-0" />
-              <span>Mendukung ekspor &amp; impor backup JSON kapan saja</span>
+              <span>Mendukung ekspor &amp; impor backup Spreadsheet (.xlsx) kapan saja</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#16A36A] shrink-0" />
-              <span>Data lokal yang pernah diisi otomatis tersinkron saat login pertama</span>
+              <span>Dilindungi sistem lisensi eksklusif per akun Google pembeli</span>
             </div>
+          </div>
+
+          <div className="pt-1 flex justify-center">
+            <PWAInstallButton variant="compact" />
           </div>
         </div>
       </div>

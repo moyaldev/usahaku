@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F3D2E" />
+      <stop offset="55%" stop-color="#14532D" />
+      <stop offset="100%" stop-color="#15803D" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <rect x="28" y="28" width="456" height="456" rx="92" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="4" />
+  <!-- Storefront Roof / Awning -->
+  <path d="M126 176C126 158.327 140.327 144 158 144H354C371.673 144 386 158.327 386 176V208C386 227.882 369.882 244 350 244C334.72 244 321.663 234.481 316.43 221.036C311.198 234.481 298.141 244 282.86 244C267.58 244 254.523 234.481 249.29 221.036C244.058 234.481 231.001 244 215.72 244C200.44 244 187.383 234.481 182.15 221.036C176.918 234.481 163.861 244 148.58 244C136.109 244 126 233.891 126 221.42V176Z" fill="#FFFFFF" />
+  <!-- Store Body -->
+  <path d="M150 264H362V354C362 369.464 349.464 382 334 382H178C162.536 382 150 369.464 150 354V264Z" fill="#FFFFFF" fill-opacity="0.94" />
+  <!-- Growth Bars inside Store -->
+  <rect x="192" y="316" width="28" height="42" rx="7" fill="#15803D" />
+  <rect x="242" y="296" width="28" height="62" rx="7" fill="#16A36A" />
+  <rect x="292" y="278" width="28" height="80" rx="7" fill="#0F3D2E" />
+</svg>

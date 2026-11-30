@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(({command}) => {
   return {
@@ -10,6 +11,55 @@ export default defineConfig(({command}) => {
     plugins: [
       react(),
       tailwindcss(),
+      VitePWA({
+        registerType: 'autoUpdate',
+        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'assets/empty-business.png'],
+        devOptions: {
+          enabled: true,
+          type: 'module',
+        },
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          navigateFallback: 'index.html',
+          navigateFallbackDenylist: [/^\/__/, /^\/api/],
+          cleanupOutdatedCaches: true,
+        },
+        manifest: {
+          id: '/',
+          name: 'UsahaKu — Manajemen Usaha UMKM',
+          short_name: 'UsahaKu',
+          description:
+            'Aplikasi manajemen usaha UMKM: penjualan, stok produk, pelanggan, piutang, pemasok, dan arus kas dalam satu tempat.',
+          theme_color: '#15803D',
+          background_color: '#F7F8FC',
+          display: 'standalone',
+          orientation: 'portrait-primary',
+          scope: '/',
+          start_url: '/',
+          lang: 'id',
+          icons: [
+            {
+              src: 'pwa-192x192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: 'pwa-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: 'pwa-maskable-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+          ],
+        },
+      }),
       // Copies src/assets into dist/ and renames index.template.html -> index.html
       {
         name: 'copy-unbundled-src-assets',

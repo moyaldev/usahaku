@@ -15,6 +15,7 @@ import {
   X,
   LogOut,
   ChevronRight,
+  KeyRound,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { PageKey } from '../../types/business';
@@ -68,7 +69,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
   collapsed,
 }) => {
-  const { activePage, setActivePage, data, lowStockProducts, logout } = useStore();
+  const { activePage, setActivePage, data, lowStockProducts, logout, isAdmin } = useStore();
   const pendingOrdersCount = data.orders.filter(
     (o) => o.status === 'menunggu' || o.status === 'diproses'
   ).length;
@@ -130,7 +131,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className="flex-1 min-h-0 overflow-y-auto sidebar-scroll py-4 px-3 space-y-5"
           aria-label="Menu utama"
         >
-          {NAV_GROUPS.map((group) => (
+          {(isAdmin
+            ? [
+                ...NAV_GROUPS,
+                {
+                  label: 'ADMIN LYNK.ID',
+                  items: [{ key: 'lisensi' as PageKey, title: 'Kelola Lisensi', icon: KeyRound }],
+                },
+              ]
+            : NAV_GROUPS
+          ).map((group) => (
             <div key={group.label}>
               {!isCompact && (
                 <p className="px-3 mb-2 text-[11px] font-bold text-[#5D677B] uppercase tracking-[0.06em]">

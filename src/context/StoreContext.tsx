@@ -25,11 +25,16 @@ import {
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
 import { createEmptyData, DEFAULT_AVATAR_URL, STORAGE_KEY } from '../services/storageAdapter';
 import {
+  AccessGrantRecord,
   BusinessInsight,
   BusinessProfile,
   Customer,
   DebtRecord,
+  EmailWhitelistRecord,
   FinanceEntry,
+  LicenseCodeRecord,
+  LicensePlan,
+  LicenseStatus,
   OrderAgenda,
   OrderStatus,
   PageKey,
@@ -43,9 +48,17 @@ import {
   Supplier,
   ToastMessage,
   UsahaKuData,
+  WhitelistStatus,
 } from '../types/business';
 import { generateDocNumber, generateId, toISODateLocal } from '../utils/formatters';
 import { generateBusinessInsights } from '../utils/insights';
+import {
+  generateLicenseCode,
+  isAdminEmail,
+  normalizeEmail,
+  normalizeLicenseCode,
+  sha256Hex,
+} from '../utils/licenseUtils';
 
 interface ActionResult {
   ok: boolean;
@@ -79,6 +92,29 @@ interface StoreContextValue {
   isSyncingWrite: boolean;
   signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
+
+  // Lisensi Eksklusif & Admin Lynk.id
+  isAdmin: boolean;
+  licenseLoading: boolean;
+  hasLicenseAccess: boolean;
+  accessGrant: AccessGrantRecord | null;
+  adminLicenses: LicenseCodeRecord[];
+  adminWhitelist: EmailWhitelistRecord[];
+  activateLicenseCode: (rawCode: string) => Promise<ActionResult>;
+  createLicenseCodes: (
+    count: number,
+    plan: LicensePlan,
+    buyerLabelPrefix: string
+  ) => Promise<ActionResult & { codes?: string[] }>;
+  updateLicenseStatus: (code: string, status: LicenseStatus) => Promise<ActionResult>;
+  deleteLicenseCode: (code: string) => Promise<ActionResult>;
+  addWhitelistedEmail: (
+    rawEmail: string,
+    buyerName: string,
+    plan: LicensePlan
+  ) => Promise<ActionResult>;
+  toggleWhitelistStatus: (id: string, status: WhitelistStatus) => Promise<ActionResult>;
+  deleteWhitelistedEmail: (id: string) => Promise<ActionResult>;
 
   data: UsahaKuData;
   activePage: PageKey;
@@ -274,12 +310,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [syncLoading, setSyncLoading] = useState(false);
+  const [licenseLoading, setLicenseLoading] = useState(false);
   const [pendingWrites, setPendingWrites] = useState(0);
   const [fatalError, setFatalError] = useState<Error | null>(null);
+
+  const [accessGrant, setAccessGrant] = useState<AccessGrantRecord | null>(null);
+  const [adminLicenses, setAdminLicenses] = useState<LicenseCodeRecord[]>([]);
+  const [adminWhitelist, setAdminWhitelist] = useState<EmailWhitelistRecord[]>([]);
 
   const [data, setData] = useState<UsahaKuData>(() => createEmptyData());
   const [activePage, setActivePage] = useState<PageKey>('dashboard');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const isAdmin = Boolean(user && user.emailVerified && isAdminEmail(user.email));
+  const hasLicenseAccess = isAdmin || accessGrant?.status === 'active';
 
   if (fatalError) {
     throw fatalError;
@@ -617,8 +661,233 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     []
   );
 
-  // Auth & Real-Time Firestore Listeners
+  // Effect 1: Auth State, Access Grant / Whitelist Verification, and Admin Listeners
   useEffect(() => {
+    let licenseUnsub: (() => void) | null = null;
+    let adminUnss: (() => void)[] = [];
+    let isCancelled = false;
+
+    const cleanupLicenseAndAdmin = () => {
+      if (licenseUnsub) {
+        licenseUnsub();
+        licenseUnsub = null;
+      }
+      for (const unsub of adminUnss) {
+        unsub();
+      }
+      adminUnss = [];
+    };
+
+    const unsubAuth = onAuthStateChanged(auth, async (firebaseUser) => {
+      cleanupLicenseAndAdmin();
+
+      if (!firebaseUser) {
+        setUser(null);
+        setAccessGrant(null);
+        setAdminLicenses([]);
+        setAdminWhitelist([]);
+        setData(createEmptyData());
+        setAuthLoading(false);
+        setLicenseLoading(false);
+        setSyncLoading(false);
+        return;
+      }
+
+      if (!firebaseUser.emailVerified) {
+        setAuthError('Akun Google Anda perlu memiliki email yang terverifikasi untuk menggunakan penyimpanan cloud.');
+        await signOut(auth);
+        setAuthLoading(false);
+        setLicenseLoading(false);
+        setSyncLoading(false);
+        return;
+      }
+
+      setUser(firebaseUser);
+      setAuthError(null);
+      setAuthLoading(false);
+
+      const adminUser = isAdminEmail(firebaseUser.email);
+      if (adminUser) {
+        setAccessGrant(null);
+        setLicenseLoading(false);
+
+        adminUnss.push(
+          onSnapshot(
+            collection(db, 'licenses'),
+            (snap) => {
+              const list: LicenseCodeRecord[] = snap.docs
+                .map((d): LicenseCodeRecord => {
+                  const val = d.data();
+                  const status: LicenseStatus =
+                    val.status === 'active' || val.status === 'revoked'
+                      ? val.status
+                      : 'available';
+                  const plan: LicensePlan = val.plan === 'pro' ? 'pro' : 'personal';
+                  return {
+                    code: String(val.code || d.id),
+                    plan,
+                    status,
+                    buyerLabel: String(val.buyerLabel || ''),
+                    claimedByUid: String(val.claimedByUid || ''),
+                    createdAt: tsToIso(val.createdAt),
+                    claimedAt: tsToIso(val.claimedAt),
+                    updatedAt: tsToIso(val.updatedAt),
+                  };
+                })
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+              setAdminLicenses(list);
+            },
+            (err) => reportFirestoreFailure(err, OperationType.LIST, 'licenses')
+          )
+        );
+
+        adminUnss.push(
+          onSnapshot(
+            collection(db, 'emailWhitelist'),
+            (snap) => {
+              const list: EmailWhitelistRecord[] = snap.docs
+                .map((d): EmailWhitelistRecord => {
+                  const val = d.data();
+                  const plan: LicensePlan = val.plan === 'pro' ? 'pro' : 'personal';
+                  const status: WhitelistStatus = val.status === 'revoked' ? 'revoked' : 'active';
+                  return {
+                    id: d.id,
+                    email: String(val.email || ''),
+                    buyerName: String(val.buyerName || ''),
+                    plan,
+                    status,
+                    claimedByUid: String(val.claimedByUid || ''),
+                    createdAt: tsToIso(val.createdAt),
+                    updatedAt: tsToIso(val.updatedAt),
+                  };
+                })
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+              setAdminWhitelist(list);
+            },
+            (err) => reportFirestoreFailure(err, OperationType.LIST, 'emailWhitelist')
+          )
+        );
+        return;
+      }
+
+      // Pembeli / Pengguna Non-Admin: Verifikasi AccessGrant & Auto-Claim Email Whitelist
+      setAdminLicenses([]);
+      setAdminWhitelist([]);
+      setLicenseLoading(true);
+      const uid = firebaseUser.uid;
+      const grantRef = doc(db, 'accessGrants', uid);
+      const userEmail = normalizeEmail(firebaseUser.email || '');
+
+      try {
+        const grantSnap = await getDoc(grantRef);
+        if (isCancelled) return;
+
+        const currentStatus = grantSnap.exists() ? grantSnap.data()?.status : null;
+        if ((!grantSnap.exists() || currentStatus === 'revoked') && userEmail) {
+          const whitelistId = sha256Hex(userEmail);
+          const whitelistRef = doc(db, 'emailWhitelist', whitelistId);
+          try {
+            const wlSnap = await getDoc(whitelistRef);
+            if (!isCancelled && wlSnap.exists() && wlSnap.data()?.status === 'active') {
+              const wlData = wlSnap.data();
+              const plan: LicensePlan = wlData.plan === 'pro' ? 'pro' : 'personal';
+              const batch = writeBatch(db);
+              if (grantSnap.exists()) {
+                batch.update(grantRef, {
+                  email: userEmail,
+                  licenseCode: '',
+                  whitelistId,
+                  grantedBy: 'whitelist',
+                  plan,
+                  status: 'active',
+                  updatedAt: serverTimestamp(),
+                });
+              } else {
+                batch.set(grantRef, {
+                  ownerId: uid,
+                  email: userEmail,
+                  licenseCode: '',
+                  whitelistId,
+                  grantedBy: 'whitelist',
+                  plan,
+                  status: 'active',
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                });
+              }
+              batch.update(whitelistRef, {
+                claimedByUid: uid,
+                updatedAt: serverTimestamp(),
+              });
+              await batch.commit();
+              notify(
+                'success',
+                'Akses Pembeli Resmi Aktif',
+                'Email Anda terdaftar di whitelist pembeli UsahaKu.'
+              );
+            }
+          } catch {
+            // Email tidak terdaftar atau belum diizinkan — lanjut ke gerbang aktivasi kode lisensi
+          }
+        }
+      } catch (err) {
+        if (!isCancelled) {
+          reportFirestoreFailure(err, OperationType.GET, `accessGrants/${uid}`);
+          setLicenseLoading(false);
+        }
+        return;
+      }
+
+      if (isCancelled) return;
+
+      licenseUnsub = onSnapshot(
+        grantRef,
+        (snap) => {
+          if (snap.exists()) {
+            const d = snap.data();
+            setAccessGrant({
+              ownerId: String(d.ownerId || uid),
+              email: String(d.email || userEmail),
+              licenseCode: String(d.licenseCode || ''),
+              whitelistId: String(d.whitelistId || ''),
+              grantedBy:
+                d.grantedBy === 'whitelist' || d.grantedBy === 'admin'
+                  ? d.grantedBy
+                  : 'license',
+              plan: d.plan === 'pro' ? 'pro' : 'personal',
+              status: d.status === 'revoked' ? 'revoked' : 'active',
+              createdAt: tsToIso(d.createdAt),
+              updatedAt: tsToIso(d.updatedAt),
+            });
+          } else {
+            setAccessGrant(null);
+          }
+          setLicenseLoading(false);
+        },
+        (err) => {
+          setLicenseLoading(false);
+          reportFirestoreFailure(err, OperationType.GET, `accessGrants/${uid}`);
+        }
+      );
+    });
+
+    return () => {
+      isCancelled = true;
+      cleanupLicenseAndAdmin();
+      unsubAuth();
+    };
+  }, [notify, reportFirestoreFailure]);
+
+  // Effect 2: User Business Cloud Data Sync (Hanya aktif jika Admin atau Lisensi Aktif)
+  useEffect(() => {
+    if (!user || !hasLicenseAccess) {
+      setSyncLoading(false);
+      if (!user) {
+        setData(createEmptyData());
+      }
+      return;
+    }
+
     let unsubscribers: (() => void)[] = [];
     let isCancelled = false;
 
@@ -629,31 +898,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       unsubscribers = [];
     };
 
-    const unsubAuth = onAuthStateChanged(auth, async (firebaseUser) => {
-      cleanupListeners();
-
-      if (!firebaseUser) {
-        setUser(null);
-        setData(createEmptyData());
-        setAuthLoading(false);
-        setSyncLoading(false);
-        return;
-      }
-
-      if (!firebaseUser.emailVerified) {
-        setAuthError('Akun Google Anda perlu memiliki email yang terverifikasi untuk menggunakan penyimpanan cloud.');
-        await signOut(auth);
-        setAuthLoading(false);
-        setSyncLoading(false);
-        return;
-      }
-
-      setUser(firebaseUser);
-      setAuthError(null);
-      setAuthLoading(false);
+    const startBusinessSync = async () => {
       setSyncLoading(true);
-
-      const uid = firebaseUser.uid;
+      const uid = user.uid;
       const profilePath = `users/${uid}/profile/business`;
       const profileRef = doc(db, 'users', uid, 'profile', 'business');
 
@@ -685,14 +932,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           }
 
           if (localCandidate) {
-            await writeDatasetToFirestore(uid, localCandidate, firebaseUser);
+            await writeDatasetToFirestore(uid, localCandidate, user);
             notify(
               'success',
               'Data lokal tersinkronkan ke cloud',
               'Catatan Anda sebelumnya kini tersimpan aman di akun Google Anda.'
             );
           } else {
-            const defaultProfile = buildProfileDoc(uid, createEmptyData().profile, firebaseUser);
+            const defaultProfile = buildProfileDoc(uid, createEmptyData().profile, user);
             await setDoc(profileRef, {
               ...defaultProfile,
               createdAt: serverTimestamp(),
@@ -734,8 +981,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                   kategoriUsaha: d.kategoriUsaha || 'UMKM',
                   alamat: d.alamat || '',
                   telepon: d.telepon || '',
-                  namaPemilik: d.namaPemilik || firebaseUser.displayName || 'Pemilik Usaha',
-                  emailPemilik: d.emailPemilik || firebaseUser.email || '',
+                  namaPemilik: d.namaPemilik || user.displayName || 'Pemilik Usaha',
+                  emailPemilik: d.emailPemilik || user.email || '',
                   avatarUrl: d.avatarUrl || DEFAULT_AVATAR_URL,
                   mataUang: 'IDR',
                   batasStokMenipisDefault:
@@ -937,14 +1184,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }),
         (a, b) => a.tenggatWaktu.localeCompare(b.tenggatWaktu)
       );
-    });
+    };
+
+    void startBusinessSync();
 
     return () => {
       isCancelled = true;
       cleanupListeners();
-      unsubAuth();
     };
-  }, [notify, reportFirestoreFailure, writeDatasetToFirestore]);
+  }, [hasLicenseAccess, notify, reportFirestoreFailure, user, writeDatasetToFirestore]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthSubmitting(true);
@@ -972,12 +1220,399 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const logout = useCallback(async () => {
     try {
       await signOut(auth);
+      setAccessGrant(null);
+      setAdminLicenses([]);
+      setAdminWhitelist([]);
       setActivePage('dashboard');
       notify('info', 'Anda telah keluar dari akun');
     } catch {
       notify('error', 'Gagal keluar dari akun');
     }
   }, [notify]);
+
+  // --- LISENSI EKSKLUSIF & ADMIN LYNK.ID ---
+  const activateLicenseCode = useCallback(
+    async (rawCode: string): Promise<ActionResult> => {
+      if (!user || !user.email) {
+        return { ok: false, message: 'Silakan masuk dengan akun Google terlebih dahulu.' };
+      }
+      const code = normalizeLicenseCode(rawCode);
+      if (code.length < 6 || code.length > 64) {
+        return {
+          ok: false,
+          message: 'Format kode lisensi tidak valid. Contoh: USK-XXXX-XXXX-XXXX.',
+        };
+      }
+
+      const licRef = doc(db, 'licenses', code);
+      let licSnap;
+      try {
+        licSnap = await getDoc(licRef);
+      } catch {
+        return {
+          ok: false,
+          message: 'Kode lisensi ini sudah diklaim oleh akun Google lain atau tidak dapat diakses.',
+        };
+      }
+
+      if (!licSnap.exists()) {
+        return {
+          ok: false,
+          message: 'Kode lisensi tidak ditemukan. Periksa kembali kode dari Lynk.id Anda.',
+        };
+      }
+
+      const lic = licSnap.data();
+      if (lic.status === 'revoked') {
+        return {
+          ok: false,
+          message: 'Kode lisensi ini telah dinonaktifkan oleh penjual.',
+        };
+      }
+      if (lic.status === 'active') {
+        if (lic.claimedByUid === user.uid) {
+          return { ok: false, message: 'Kode lisensi ini sudah aktif pada akun Anda.' };
+        }
+        return {
+          ok: false,
+          message: 'Kode lisensi ini sudah diklaim oleh akun Google lain.',
+        };
+      }
+
+      const uid = user.uid;
+      const userEmail = normalizeEmail(user.email);
+      const grantRef = doc(db, 'accessGrants', uid);
+      const plan: LicensePlan = lic.plan === 'pro' ? 'pro' : 'personal';
+
+      try {
+        const grantSnap = await getDoc(grantRef);
+        const batch = writeBatch(db);
+        batch.update(licRef, {
+          status: 'active',
+          claimedByUid: uid,
+          claimedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        if (grantSnap.exists()) {
+          batch.update(grantRef, {
+            email: userEmail,
+            licenseCode: code,
+            whitelistId: '',
+            grantedBy: 'license',
+            plan,
+            status: 'active',
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          batch.set(grantRef, {
+            ownerId: uid,
+            email: userEmail,
+            licenseCode: code,
+            whitelistId: '',
+            grantedBy: 'license',
+            plan,
+            status: 'active',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+        notify('success', 'Lisensi Berhasil Diaktifkan!', 'Selamat datang di UsahaKu.');
+        return { ok: true };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        if (msg.toLowerCase().includes('permission')) {
+          return {
+            ok: false,
+            message: 'Kode lisensi baru saja diklaim oleh akun lain atau tidak lagi tersedia.',
+          };
+        }
+        return {
+          ok: false,
+          message: 'Gagal mengaktifkan lisensi. Periksa koneksi internet dan coba lagi.',
+        };
+      }
+    },
+    [notify, user]
+  );
+
+  const createLicenseCodes = useCallback(
+    async (
+      count: number,
+      plan: LicensePlan,
+      buyerLabelPrefix: string
+    ): Promise<ActionResult & { codes?: string[] }> => {
+      if (!isAdmin) return { ok: false, message: 'Hanya admin yang dapat membuat kode lisensi.' };
+      const qty = Math.min(50, Math.max(1, Math.floor(count || 1)));
+      const existingSet = new Set(adminLicenses.map((l) => l.code));
+      const newCodes: string[] = [];
+
+      while (newCodes.length < qty) {
+        const candidate = generateLicenseCode('USK');
+        if (!existingSet.has(candidate)) {
+          existingSet.add(candidate);
+          newCodes.push(candidate);
+        }
+      }
+
+      const ops: BatchOp[] = newCodes.map((code, idx) => ({
+        type: 'set',
+        ref: doc(db, 'licenses', code),
+        data: {
+          code,
+          plan: plan === 'pro' ? 'pro' : 'personal',
+          status: 'available',
+          buyerLabel: clip(
+            qty > 1 ? `${buyerLabelPrefix || 'Pembeli Lynk.id'} #${idx + 1}` : buyerLabelPrefix || 'Pembeli Lynk.id',
+            120,
+            'Pembeli Lynk.id'
+          ),
+          claimedByUid: '',
+          createdAt: serverTimestamp(),
+          claimedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
+      }));
+
+      setPendingWrites((n) => n + 1);
+      try {
+        await commitInChunks(ops);
+        notify('success', `${newCodes.length} kode lisensi berhasil dibuat`, 'Siap disalin ke produk Lynk.id Anda.');
+        return { ok: true, codes: newCodes };
+      } catch (err) {
+        reportFirestoreFailure(err, OperationType.CREATE, 'licenses');
+        return { ok: false, message: 'Gagal membuat kode lisensi.' };
+      } finally {
+        setPendingWrites((n) => Math.max(0, n - 1));
+      }
+    },
+    [adminLicenses, isAdmin, notify, reportFirestoreFailure]
+  );
+
+  const updateLicenseStatus = useCallback(
+    async (code: string, nextStatus: LicenseStatus): Promise<ActionResult> => {
+      if (!isAdmin) return { ok: false };
+      const target = adminLicenses.find((l) => l.code === code);
+      if (!target) return { ok: false };
+
+      setPendingWrites((n) => n + 1);
+      try {
+        const batch = writeBatch(db);
+        const licRef = doc(db, 'licenses', code);
+        if (nextStatus === 'available') {
+          batch.update(licRef, {
+            status: 'available',
+            claimedByUid: '',
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          batch.update(licRef, {
+            status: nextStatus,
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        if (target.claimedByUid) {
+          const grantRef = doc(db, 'accessGrants', target.claimedByUid);
+          const grantSnap = await getDoc(grantRef);
+          if (grantSnap.exists() && grantSnap.data()?.licenseCode === code) {
+            batch.update(grantRef, {
+              status: nextStatus === 'active' ? 'active' : 'revoked',
+              licenseCode: nextStatus === 'available' ? '' : code,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+
+        await batch.commit();
+        notify(
+          'success',
+          nextStatus === 'revoked'
+            ? `Lisensi ${code} dicabut`
+            : nextStatus === 'available'
+            ? `Lisensi ${code} direset siap jual`
+            : `Lisensi ${code} diaktifkan kembali`
+        );
+        return { ok: true };
+      } catch (err) {
+        reportFirestoreFailure(err, OperationType.UPDATE, `licenses/${code}`);
+        return { ok: false };
+      } finally {
+        setPendingWrites((n) => Math.max(0, n - 1));
+      }
+    },
+    [adminLicenses, isAdmin, notify, reportFirestoreFailure]
+  );
+
+  const deleteLicenseCode = useCallback(
+    async (code: string): Promise<ActionResult> => {
+      if (!isAdmin) return { ok: false };
+      const target = adminLicenses.find((l) => l.code === code);
+      if (!target) return { ok: false };
+
+      setPendingWrites((n) => n + 1);
+      try {
+        const batch = writeBatch(db);
+        if (target.claimedByUid) {
+          const grantRef = doc(db, 'accessGrants', target.claimedByUid);
+          const grantSnap = await getDoc(grantRef);
+          if (grantSnap.exists() && grantSnap.data()?.licenseCode === code) {
+            batch.update(grantRef, {
+              status: 'revoked',
+              licenseCode: '',
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+        batch.delete(doc(db, 'licenses', code));
+        await batch.commit();
+        notify('success', `Kode lisensi ${code} dihapus`);
+        return { ok: true };
+      } catch (err) {
+        reportFirestoreFailure(err, OperationType.DELETE, `licenses/${code}`);
+        return { ok: false };
+      } finally {
+        setPendingWrites((n) => Math.max(0, n - 1));
+      }
+    },
+    [adminLicenses, isAdmin, notify, reportFirestoreFailure]
+  );
+
+  const addWhitelistedEmail = useCallback(
+    async (rawEmail: string, buyerName: string, plan: LicensePlan): Promise<ActionResult> => {
+      if (!isAdmin) return { ok: false };
+      const email = normalizeEmail(rawEmail);
+      if (!email || !email.includes('@') || !email.includes('.') || email.length > 160) {
+        notify('error', 'Format email pembeli tidak valid');
+        return { ok: false, message: 'Format email pembeli tidak valid' };
+      }
+
+      const whitelistId = sha256Hex(email);
+      const wlRef = doc(db, 'emailWhitelist', whitelistId);
+
+      setPendingWrites((n) => n + 1);
+      try {
+        const existingSnap = await getDoc(wlRef);
+        const batch = writeBatch(db);
+        if (existingSnap.exists()) {
+          const claimedByUid = String(existingSnap.data()?.claimedByUid || '');
+          batch.update(wlRef, {
+            buyerName: clip(buyerName, 120, ''),
+            plan: plan === 'pro' ? 'pro' : 'personal',
+            status: 'active',
+            claimedByUid,
+            updatedAt: serverTimestamp(),
+          });
+          if (claimedByUid) {
+            const grantRef = doc(db, 'accessGrants', claimedByUid);
+            const grantSnap = await getDoc(grantRef);
+            if (grantSnap.exists()) {
+              batch.update(grantRef, {
+                status: 'active',
+                plan: plan === 'pro' ? 'pro' : 'personal',
+                grantedBy: 'whitelist',
+                whitelistId,
+                licenseCode: '',
+                updatedAt: serverTimestamp(),
+              });
+            }
+          }
+        } else {
+          batch.set(wlRef, {
+            email,
+            buyerName: clip(buyerName, 120, ''),
+            plan: plan === 'pro' ? 'pro' : 'personal',
+            status: 'active',
+            claimedByUid: '',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+        notify('success', 'Email pembeli ditambahkan ke whitelist', `${email} dapat langsung masuk dengan Google.`);
+        return { ok: true };
+      } catch (err) {
+        reportFirestoreFailure(err, OperationType.WRITE, `emailWhitelist/${whitelistId}`);
+        return { ok: false };
+      } finally {
+        setPendingWrites((n) => Math.max(0, n - 1));
+      }
+    },
+    [isAdmin, notify, reportFirestoreFailure]
+  );
+
+  const toggleWhitelistStatus = useCallback(
+    async (id: string, nextStatus: WhitelistStatus): Promise<ActionResult> => {
+      if (!isAdmin) return { ok: false };
+      const target = adminWhitelist.find((w) => w.id === id);
+      if (!target) return { ok: false };
+
+      setPendingWrites((n) => n + 1);
+      try {
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'emailWhitelist', id), {
+          status: nextStatus,
+          updatedAt: serverTimestamp(),
+        });
+        if (target.claimedByUid) {
+          const grantRef = doc(db, 'accessGrants', target.claimedByUid);
+          const grantSnap = await getDoc(grantRef);
+          if (grantSnap.exists() && grantSnap.data()?.whitelistId === id) {
+            batch.update(grantRef, {
+              status: nextStatus,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+        await batch.commit();
+        notify(
+          'success',
+          nextStatus === 'revoked' ? `Akses ${target.email} dicabut` : `Akses ${target.email} diaktifkan`
+        );
+        return { ok: true };
+      } catch (err) {
+        reportFirestoreFailure(err, OperationType.UPDATE, `emailWhitelist/${id}`);
+        return { ok: false };
+      } finally {
+        setPendingWrites((n) => Math.max(0, n - 1));
+      }
+    },
+    [adminWhitelist, isAdmin, notify, reportFirestoreFailure]
+  );
+
+  const deleteWhitelistedEmail = useCallback(
+    async (id: string): Promise<ActionResult> => {
+      if (!isAdmin) return { ok: false };
+      const target = adminWhitelist.find((w) => w.id === id);
+      if (!target) return { ok: false };
+
+      setPendingWrites((n) => n + 1);
+      try {
+        const batch = writeBatch(db);
+        if (target.claimedByUid) {
+          const grantRef = doc(db, 'accessGrants', target.claimedByUid);
+          const grantSnap = await getDoc(grantRef);
+          if (grantSnap.exists() && grantSnap.data()?.whitelistId === id) {
+            batch.update(grantRef, {
+              status: 'revoked',
+              whitelistId: '',
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+        batch.delete(doc(db, 'emailWhitelist', id));
+        await batch.commit();
+        notify('success', `Email ${target.email} dihapus dari whitelist`);
+        return { ok: true };
+      } catch (err) {
+        reportFirestoreFailure(err, OperationType.DELETE, `emailWhitelist/${id}`);
+        return { ok: false };
+      } finally {
+        setPendingWrites((n) => Math.max(0, n - 1));
+      }
+    },
+    [adminWhitelist, isAdmin, notify, reportFirestoreFailure]
+  );
 
   const runAsyncWrite = useCallback(
     (opType: OperationType, path: string, fn: () => Promise<void>) => {
@@ -2855,6 +3490,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         isSyncingWrite: pendingWrites > 0,
         signInWithGoogle,
         logout,
+        isAdmin,
+        licenseLoading,
+        hasLicenseAccess,
+        accessGrant,
+        adminLicenses,
+        adminWhitelist,
+        activateLicenseCode,
+        createLicenseCodes,
+        updateLicenseStatus,
+        deleteLicenseCode,
+        addWhitelistedEmail,
+        toggleWhitelistStatus,
+        deleteWhitelistedEmail,
         data,
         activePage,
         setActivePage,

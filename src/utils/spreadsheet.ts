@@ -4,6 +4,7 @@ import {
   Customer,
   DebtRecord,
   FinanceEntry,
+  LicenseCodeRecord,
   OrderAgenda,
   Product,
   Purchase,
@@ -547,4 +548,33 @@ export function parseBackupSpreadsheet(buffer: ArrayBuffer): UsahaKuData {
     orders,
     lastUpdated: String(profileMap.get('lastUpdated') || new Date().toISOString()),
   };
+}
+
+export function exportLicensesSpreadsheet(
+  filename: string,
+  licenses: LicenseCodeRecord[]
+): void {
+  exportToSpreadsheet(filename, [
+    {
+      name: 'Daftar Lisensi Lynk.id',
+      headers: [
+        'Kode Lisensi',
+        'Paket',
+        'Status',
+        'Catatan / Batch Pembeli',
+        'UID Akun Pengklaim',
+        'Tanggal Dibuat',
+        'Tanggal Diklaim',
+      ],
+      rows: licenses.map((l) => [
+        l.code,
+        l.plan === 'pro' ? 'Pro' : 'Personal',
+        l.status === 'available' ? 'Tersedia' : l.status === 'active' ? 'Aktif' : 'Dicabut',
+        l.buyerLabel || '-',
+        l.claimedByUid || '-',
+        l.createdAt,
+        l.status === 'available' ? '-' : l.claimedAt,
+      ]),
+    },
+  ]);
 }

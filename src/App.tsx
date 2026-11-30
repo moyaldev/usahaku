@@ -5,8 +5,10 @@ import { Sidebar } from './components/layout/Sidebar';
 import { TopHeader } from './components/layout/TopHeader';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { ToastContainer } from './components/ui/ToastContainer';
+import { OfflineIndicator } from './components/ui/OfflineIndicator';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { LoginScreen } from './components/auth/LoginScreen';
+import { LicenseGateScreen } from './components/auth/LicenseGateScreen';
 import { DashboardPage } from './pages/DashboardPage';
 import { SalesPage } from './pages/SalesPage';
 import { ProductsPage } from './pages/ProductsPage';
@@ -18,6 +20,7 @@ import { FinancePage } from './pages/FinancePage';
 import { OrdersCalendarPage } from './pages/OrdersCalendarPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsBackupPage } from './pages/SettingsBackupPage';
+import { LicenseAdminPage } from './pages/LicenseAdminPage';
 
 const UsahaKuShell: React.FC = () => {
   const {
@@ -26,6 +29,9 @@ const UsahaKuShell: React.FC = () => {
     authSubmitting,
     authError,
     syncLoading,
+    licenseLoading,
+    hasLicenseAccess,
+    isAdmin,
     isSyncingWrite,
     signInWithGoogle,
     activePage,
@@ -35,14 +41,18 @@ const UsahaKuShell: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [openQuickSaleModal, setOpenQuickSaleModal] = useState(false);
 
-  if (authLoading || (user && syncLoading)) {
+  if (authLoading || (user && (licenseLoading || (hasLicenseAccess && syncLoading)))) {
     return (
       <div className="min-h-screen bg-[#F7F8FC] flex flex-col items-center justify-center p-6 text-center">
         <div className="w-12 h-12 rounded-[14px] bg-[#15803D] text-white flex items-center justify-center mb-4 shadow-[0_8px_20px_rgba(21,128,61,0.28)]">
           <Store className="w-6 h-6" />
         </div>
         <p className="text-sm font-bold text-[#0F3D2E]">
-          {authLoading ? 'Memeriksa sesi akun...' : 'Menyinkronkan data usaha dari cloud...'}
+          {authLoading
+            ? 'Memeriksa sesi akun...'
+            : licenseLoading
+            ? 'Memverifikasi lisensi akses...'
+            : 'Menyinkronkan data usaha dari cloud...'}
         </p>
         <p className="text-xs text-[#5D677B] mt-1">
           Mohon tunggu sebentar, pencatatan Anda sedang disiapkan.
@@ -53,11 +63,25 @@ const UsahaKuShell: React.FC = () => {
 
   if (!user) {
     return (
-      <LoginScreen
-        onLogin={signInWithGoogle}
-        isLoading={authSubmitting}
-        errorMessage={authError}
-      />
+      <>
+        <OfflineIndicator />
+        <LoginScreen
+          onLogin={signInWithGoogle}
+          isLoading={authSubmitting}
+          errorMessage={authError}
+        />
+        <ToastContainer />
+      </>
+    );
+  }
+
+  if (!hasLicenseAccess) {
+    return (
+      <>
+        <OfflineIndicator />
+        <LicenseGateScreen />
+        <ToastContainer />
+      </>
     );
   }
 
@@ -95,25 +119,29 @@ const UsahaKuShell: React.FC = () => {
         return <ReportsPage />;
       case 'pengaturan':
         return <SettingsBackupPage />;
+      case 'lisensi':
+        return isAdmin ? <LicenseAdminPage /> : <DashboardPage onOpenNewSale={handleQuickSale} />;
       default:
         return <DashboardPage onOpenNewSale={handleQuickSale} />;
     }
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F7F8FC] text-[#182230]">
-      <Sidebar
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-        collapsed={sidebarCollapsed}
-      />
-
-      <div className="flex-1 flex flex-col min-w-0">
-        <TopHeader
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
-          onQuickSale={handleQuickSale}
+    <div className="min-h-screen flex flex-col bg-[#F7F8FC] text-[#182230]">
+      <OfflineIndicator />
+      <div className="min-h-screen flex flex-1">
+        <Sidebar
+          mobileOpen={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
+          collapsed={sidebarCollapsed}
         />
+
+        <div className="flex-1 flex flex-col min-w-0">
+          <TopHeader
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
+            onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+            onQuickSale={handleQuickSale}
+          />
 
         <main className="flex-1 p-4 lg:p-6 pb-20 lg:pb-8 max-w-[1440px] w-full mx-auto">
           {renderPage()}
@@ -125,6 +153,7 @@ const UsahaKuShell: React.FC = () => {
             {isSyncingWrite ? 'Menyimpan perubahan ke cloud...' : 'Tersinkronisasi ke Cloud · Mata Uang IDR'}
           </span>
         </footer>
+        </div>
       </div>
 
       <MobileBottomNav onOpenDrawer={() => setMobileMenuOpen(true)} />

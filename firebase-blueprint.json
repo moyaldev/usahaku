@@ -189,9 +189,69 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "judul", "customerName", "kontak", "produkRingkasan", "estimasiNilai", "status", "tanggalPesan", "tenggatWaktu", "catatan", "tipe", "createdAt", "updatedAt"]
+    },
+    "LicenseCode": {
+      "title": "LicenseCode",
+      "description": "Kode lisensi eksklusif produk digital UsahaKu untuk pembeli Lynk.id",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 6, "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
+        "plan": { "type": "string", "enum": ["personal", "pro"] },
+        "status": { "type": "string", "enum": ["available", "active", "revoked"] },
+        "buyerLabel": { "type": "string", "maxLength": 120 },
+        "claimedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "claimedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "plan", "status", "buyerLabel", "claimedByUid", "createdAt", "claimedAt", "updatedAt"]
+    },
+    "EmailWhitelist": {
+      "title": "EmailWhitelist",
+      "description": "Daftar email pembeli Lynk.id yang diizinkan masuk otomatis (document ID = SHA-256 hex email lowercase)",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "buyerName": { "type": "string", "maxLength": 120 },
+        "plan": { "type": "string", "enum": ["personal", "pro"] },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "claimedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "buyerName", "plan", "status", "claimedByUid", "createdAt", "updatedAt"]
+    },
+    "AccessGrant": {
+      "title": "AccessGrant",
+      "description": "Status hak akses aktif per akun pengguna yang telah tervalidasi lisensi atau whitelist",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "licenseCode": { "type": "string", "maxLength": 64 },
+        "whitelistId": { "type": "string", "maxLength": 128 },
+        "grantedBy": { "type": "string", "enum": ["license", "whitelist", "admin"] },
+        "plan": { "type": "string", "enum": ["personal", "pro"] },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "email", "licenseCode", "whitelistId", "grantedBy", "plan", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
+    "/licenses/{licenseId}": {
+      "schema": { "$ref": "#/entities/LicenseCode" },
+      "description": "Kode lisensi unik untuk aktivasi pembeli Lynk.id (1 kode = 1 akun)"
+    },
+    "/emailWhitelist/{whitelistId}": {
+      "schema": { "$ref": "#/entities/EmailWhitelist" },
+      "description": "Email pembeli resmi yang di-whitelist oleh admin"
+    },
+    "/accessGrants/{userId}": {
+      "schema": { "$ref": "#/entities/AccessGrant" },
+      "description": "Grant akses terverifikasi per UID pengguna"
+    },
     "/users/{userId}/profile/{docId}": {
       "schema": { "$ref": "#/entities/BusinessProfile" },
       "description": "Profil usaha & pemilik per akun pengguna"

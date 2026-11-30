@@ -27,7 +27,23 @@ async function buildStandaloneHtml() {
       base: './',
       mode: 'production',
       configFile: false,
-      plugins: [react(), tailwindcss()],
+      plugins: [
+        {
+          name: 'standalone-pwa-stub',
+          resolveId(id) {
+            if (id === 'virtual:pwa-register') {
+              return '\0virtual:pwa-register';
+            }
+          },
+          load(id) {
+            if (id === '\0virtual:pwa-register') {
+              return 'export function registerSW() { return function () { return Promise.resolve(); }; }';
+            }
+          },
+        },
+        react(),
+        tailwindcss(),
+      ],
       resolve: {
         alias: {
           '@': rootDir,

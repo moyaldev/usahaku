@@ -11,6 +11,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidLicenseId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 64 && id.matches('^[A-Z0-9_\\-]+$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -23,14 +27,82 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerifiedOwner(userId) {
+    function isVerifiedUser() {
       return isSignedIn()
         && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email.lower() == 'mohammadyusufallutfi@gmail.com';
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser()
         && isValidId(userId)
         && request.auth.uid == userId;
     }
 
-    // 3. Validation Blueprints
+    function hasActiveLicenseAccess() {
+      return isAdmin()
+        || (exists(/databases/$(database)/documents/accessGrants/$(request.auth.uid))
+            && get(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.status == 'active');
+    }
+
+    // 3. Validation Blueprints — Licensing & Access Control
+    function isValidLicenseCode(data) {
+      return data.keys().hasAll([
+          'code', 'plan', 'status', 'buyerLabel', 'claimedByUid', 'createdAt', 'claimedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'plan', 'status', 'buyerLabel', 'claimedByUid', 'createdAt', 'claimedAt', 'updatedAt'
+        ])
+        && isValidLicenseId(data.code)
+        && data.plan in ['personal', 'pro']
+        && data.status in ['available', 'active', 'revoked']
+        && data.buyerLabel is string && data.buyerLabel.size() <= 120
+        && data.claimedByUid is string && data.claimedByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.claimedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmailWhitelist(data) {
+      return data.keys().hasAll([
+          'email', 'buyerName', 'plan', 'status', 'claimedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'email', 'buyerName', 'plan', 'status', 'claimedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.buyerName is string && data.buyerName.size() <= 120
+        && data.plan in ['personal', 'pro']
+        && data.status in ['active', 'revoked']
+        && data.claimedByUid is string && data.claimedByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAccessGrant(data) {
+      return data.keys().hasAll([
+          'ownerId', 'email', 'licenseCode', 'whitelistId', 'grantedBy', 'plan', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'email', 'licenseCode', 'whitelistId', 'grantedBy', 'plan', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.email is string && data.email.size() <= 160
+        && data.licenseCode is string && data.licenseCode.size() <= 64
+        && data.whitelistId is string && data.whitelistId.size() <= 128
+        && data.grantedBy in ['license', 'whitelist', 'admin']
+        && data.plan in ['personal', 'pro']
+        && data.status in ['active', 'revoked']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Validation Blueprints — UMKM Business Entities
     function isValidBusinessProfile(data) {
       return data.keys().hasAll([
           'ownerId', 'namaUsaha', 'taglineUsaha', 'kategoriUsaha',
@@ -260,18 +332,185 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // 4. User-Scoped Subcollections
+    // 5. Exclusive Licensing & Email Whitelist Collections
+    match /licenses/{licenseId} {
+      allow get: if isAdmin()
+        || (isVerifiedUser() && isValidLicenseId(licenseId) && (
+          resource == null
+          || existing().status == 'available'
+          || existing().claimedByUid == request.auth.uid
+        ));
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidLicenseId(licenseId)
+        && isValidLicenseCode(incoming())
+        && incoming().code == licenseId
+        && incoming().status == 'available'
+        && incoming().claimedByUid == ''
+        && incoming().createdAt == request.time
+        && incoming().claimedAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if (isAdmin()
+          && isValidLicenseId(licenseId)
+          && isValidLicenseCode(incoming())
+          && incoming().code == existing().code
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'plan', 'status', 'buyerLabel', 'claimedByUid', 'claimedAt', 'updatedAt'
+          ]))
+        || (isVerifiedUser()
+          && isValidLicenseId(licenseId)
+          && isValidLicenseCode(incoming())
+          && existing().status == 'available'
+          && existing().claimedByUid == ''
+          && incoming().code == existing().code
+          && incoming().plan == existing().plan
+          && incoming().buyerLabel == existing().buyerLabel
+          && incoming().createdAt == existing().createdAt
+          && incoming().status == 'active'
+          && incoming().claimedByUid == request.auth.uid
+          && incoming().claimedAt == request.time
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'claimedByUid', 'claimedAt', 'updatedAt'
+          ])
+          && existsAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid))
+          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.status == 'active'
+          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.licenseCode == licenseId);
+      allow delete: if isAdmin();
+    }
+
+    match /emailWhitelist/{whitelistId} {
+      allow get: if isAdmin()
+        || (isVerifiedUser() && isValidId(whitelistId) && (
+          resource == null
+          || existing().email == request.auth.token.email.lower()
+        ));
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(whitelistId)
+        && isValidEmailWhitelist(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if (isAdmin()
+          && isValidId(whitelistId)
+          && isValidEmailWhitelist(incoming())
+          && incoming().email == existing().email
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'buyerName', 'plan', 'status', 'claimedByUid', 'updatedAt'
+          ]))
+        || (isVerifiedUser()
+          && isValidId(whitelistId)
+          && isValidEmailWhitelist(incoming())
+          && existing().status == 'active'
+          && existing().email == request.auth.token.email.lower()
+          && (existing().claimedByUid == '' || existing().claimedByUid == request.auth.uid)
+          && incoming().email == existing().email
+          && incoming().buyerName == existing().buyerName
+          && incoming().plan == existing().plan
+          && incoming().status == existing().status
+          && incoming().createdAt == existing().createdAt
+          && incoming().claimedByUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['claimedByUid', 'updatedAt'])
+          && existsAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid))
+          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.status == 'active'
+          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.whitelistId == whitelistId);
+      allow delete: if isAdmin();
+    }
+
+    match /accessGrants/{userId} {
+      allow get: if isAdmin() || isVerifiedOwner(userId);
+      allow list: if isAdmin();
+      allow create: if (isAdmin()
+          && isValidId(userId)
+          && isValidAccessGrant(incoming())
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time)
+        || (isVerifiedOwner(userId)
+          && isValidAccessGrant(incoming())
+          && incoming().ownerId == userId
+          && incoming().status == 'active'
+          && incoming().grantedBy == 'license'
+          && isValidLicenseId(incoming().licenseCode)
+          && incoming().whitelistId == ''
+          && incoming().email == request.auth.token.email.lower()
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/licenses/$(incoming().licenseCode))
+          && get(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.status == 'available'
+          && getAfter(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.status == 'active'
+          && getAfter(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.claimedByUid == userId)
+        || (isVerifiedOwner(userId)
+          && isValidAccessGrant(incoming())
+          && incoming().ownerId == userId
+          && incoming().status == 'active'
+          && incoming().grantedBy == 'whitelist'
+          && isValidId(incoming().whitelistId)
+          && incoming().licenseCode == ''
+          && incoming().email == request.auth.token.email.lower()
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId))
+          && get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.status == 'active'
+          && get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.email == request.auth.token.email.lower());
+      allow update: if (isAdmin()
+          && isValidId(userId)
+          && isValidAccessGrant(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'licenseCode', 'whitelistId', 'grantedBy', 'plan', 'status', 'updatedAt'
+          ]))
+        || (isVerifiedOwner(userId)
+          && isValidAccessGrant(incoming())
+          && existing().status == 'revoked'
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().status == 'active'
+          && incoming().email == request.auth.token.email.lower()
+          && (
+            (
+              incoming().grantedBy == 'license'
+              && isValidLicenseId(incoming().licenseCode)
+              && incoming().whitelistId == ''
+              && exists(/databases/$(database)/documents/licenses/$(incoming().licenseCode))
+              && get(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.status == 'available'
+              && getAfter(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.status == 'active'
+              && getAfter(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.claimedByUid == userId
+            )
+            || (
+              incoming().grantedBy == 'whitelist'
+              && isValidId(incoming().whitelistId)
+              && incoming().licenseCode == ''
+              && exists(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId))
+              && get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.status == 'active'
+              && get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.email == request.auth.token.email.lower()
+            )
+          ));
+      allow delete: if isAdmin();
+    }
+
+    // 6. User-Scoped Subcollections
     match /users/{userId} {
       allow read, write: if false;
 
       match /profile/{docId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(docId);
+        allow get: if isVerifiedOwner(userId) && isValidId(docId) && hasActiveLicenseAccess();
         allow list: if false;
         allow create: if isVerifiedOwner(userId) && docId == 'business'
+          && hasActiveLicenseAccess()
           && isValidBusinessProfile(incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
         allow update: if isVerifiedOwner(userId) && docId == 'business'
+          && hasActiveLicenseAccess()
           && isValidBusinessProfile(incoming())
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
@@ -284,13 +523,15 @@ service cloud.firestore {
       }
 
       match /products/{productId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(productId);
+        allow get: if isVerifiedOwner(userId) && isValidId(productId) && hasActiveLicenseAccess();
         allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(productId)
+          && hasActiveLicenseAccess()
           && isValidProduct(incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
         allow update: if isVerifiedOwner(userId) && isValidId(productId)
+          && hasActiveLicenseAccess()
           && isValidProduct(incoming())
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
@@ -302,33 +543,37 @@ service cloud.firestore {
             || incoming().diff(existing()).affectedKeys().hasOnly(['stok', 'updatedAt'])
             || incoming().diff(existing()).affectedKeys().hasOnly(['stok', 'hargaModal', 'updatedAt'])
           );
-        allow delete: if isVerifiedOwner(userId) && isValidId(productId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(productId) && hasActiveLicenseAccess();
       }
 
       match /stockHistory/{historyId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(historyId);
+        allow get: if isVerifiedOwner(userId) && isValidId(historyId) && hasActiveLicenseAccess();
         allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(historyId)
+          && hasActiveLicenseAccess()
           && isValidStockHistory(incoming())
           && incoming().createdAt == request.time
           && existsAfter(/databases/$(database)/documents/users/$(userId)/products/$(incoming().productId));
         allow update: if isVerifiedOwner(userId) && isValidId(historyId)
+          && hasActiveLicenseAccess()
           && isValidStockHistory(incoming())
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().diff(existing()).affectedKeys().hasOnly(['catatan']);
-        allow delete: if isVerifiedOwner(userId) && isValidId(historyId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(historyId) && hasActiveLicenseAccess();
       }
 
       match /sales/{saleId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(saleId);
+        allow get: if isVerifiedOwner(userId) && isValidId(saleId) && hasActiveLicenseAccess();
         allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(saleId)
+          && hasActiveLicenseAccess()
           && isValidSale(incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && (incoming().customerId == '' || existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId)));
         allow update: if isVerifiedOwner(userId) && isValidId(saleId)
+          && hasActiveLicenseAccess()
           && isValidSale(incoming())
           && existing().status == 'selesai'
           && incoming().ownerId == existing().ownerId
@@ -349,17 +594,19 @@ service cloud.firestore {
               ])
             )
           );
-        allow delete: if isVerifiedOwner(userId) && isValidId(saleId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(saleId) && hasActiveLicenseAccess();
       }
 
       match /customers/{customerId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(customerId);
+        allow get: if isVerifiedOwner(userId) && isValidId(customerId) && hasActiveLicenseAccess();
         allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(customerId)
+          && hasActiveLicenseAccess()
           && isValidCustomer(incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
         allow update: if isVerifiedOwner(userId) && isValidId(customerId)
+          && hasActiveLicenseAccess()
           && isValidCustomer(incoming())
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
@@ -369,33 +616,37 @@ service cloud.firestore {
             || incoming().diff(existing()).affectedKeys().hasOnly(['totalPembelian', 'jumlahTransaksi', 'totalUtang', 'updatedAt'])
             || incoming().diff(existing()).affectedKeys().hasOnly(['totalUtang', 'updatedAt'])
           );
-        allow delete: if isVerifiedOwner(userId) && isValidId(customerId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(customerId) && hasActiveLicenseAccess();
       }
 
       match /debtRecords/{recordId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(recordId);
+        allow get: if isVerifiedOwner(userId) && isValidId(recordId) && hasActiveLicenseAccess();
         allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(recordId)
+          && hasActiveLicenseAccess()
           && isValidDebtRecord(incoming())
           && incoming().createdAt == request.time
           && existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId));
         allow update: if isVerifiedOwner(userId) && isValidId(recordId)
+          && hasActiveLicenseAccess()
           && isValidDebtRecord(incoming())
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().customerId == existing().customerId
           && incoming().diff(existing()).affectedKeys().hasOnly(['jumlah', 'metode', 'catatan', 'tanggal']);
-        allow delete: if isVerifiedOwner(userId) && isValidId(recordId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(recordId) && hasActiveLicenseAccess();
       }
 
       match /suppliers/{supplierId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(supplierId);
+        allow get: if isVerifiedOwner(userId) && isValidId(supplierId) && hasActiveLicenseAccess();
         allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(supplierId)
+          && hasActiveLicenseAccess()
           && isValidSupplier(incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
         allow update: if isVerifiedOwner(userId) && isValidId(supplierId)
+          && hasActiveLicenseAccess()
           && isValidSupplier(incoming())
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
@@ -403,17 +654,19 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'nama', 'kontak', 'alamat', 'produkDisediakan', 'catatan', 'updatedAt'
           ]);
-        allow delete: if isVerifiedOwner(userId) && isValidId(supplierId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(supplierId) && hasActiveLicenseAccess();
       }
 
       match /purchases/{purchaseId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(purchaseId);
+        allow get: if isVerifiedOwner(userId) && isValidId(purchaseId) && hasActiveLicenseAccess();
         allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(purchaseId)
+          && hasActiveLicenseAccess()
           && isValidPurchase(incoming())
           && incoming().createdAt == request.time
           && existsAfter(/databases/$(database)/documents/users/$(userId)/suppliers/$(incoming().supplierId));
         allow update: if isVerifiedOwner(userId) && isValidId(purchaseId)
+          && hasActiveLicenseAccess()
           && isValidPurchase(incoming())
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
@@ -422,34 +675,38 @@ service cloud.firestore {
             'tanggal', 'supplierId', 'supplierName', 'items',
             'totalBiaya', 'metodePembayaran', 'catatan'
           ]);
-        allow delete: if isVerifiedOwner(userId) && isValidId(purchaseId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(purchaseId) && hasActiveLicenseAccess();
       }
 
       match /finance/{entryId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(entryId);
+        allow get: if isVerifiedOwner(userId) && isValidId(entryId) && hasActiveLicenseAccess();
         allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(entryId)
+          && hasActiveLicenseAccess()
           && isValidFinanceEntry(incoming())
           && incoming().createdAt == request.time;
         allow update: if isVerifiedOwner(userId) && isValidId(entryId)
+          && hasActiveLicenseAccess()
           && isValidFinanceEntry(incoming())
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'tanggal', 'tipe', 'kategori', 'deskripsi', 'jumlah', 'metode'
           ]);
-        allow delete: if isVerifiedOwner(userId) && isValidId(entryId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(entryId) && hasActiveLicenseAccess();
       }
 
       match /orders/{orderId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(orderId);
+        allow get: if isVerifiedOwner(userId) && isValidId(orderId) && hasActiveLicenseAccess();
         allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(orderId)
+          && hasActiveLicenseAccess()
           && isValidOrderAgenda(incoming())
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && (incoming().customerId == '' || existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId)));
         allow update: if isVerifiedOwner(userId) && isValidId(orderId)
+          && hasActiveLicenseAccess()
           && isValidOrderAgenda(incoming())
           && existing().status != 'dibatalkan'
           && incoming().ownerId == existing().ownerId
@@ -462,7 +719,7 @@ service cloud.firestore {
             ])
             || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           );
-        allow delete: if isVerifiedOwner(userId) && isValidId(orderId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(orderId) && hasActiveLicenseAccess();
       }
     }
   }

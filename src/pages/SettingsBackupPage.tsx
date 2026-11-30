@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Building2, Cloud, Download, FileSpreadsheet, LogOut, Save, ShieldAlert, Trash2, Upload } from 'lucide-react';
+import { Building2, Cloud, Download, FileSpreadsheet, KeyRound, LogOut, Save, ShieldAlert, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { formatDateTimeID, toISODateLocal } from '../utils/formatters';
 import { exportBackupSpreadsheet, parseBackupSpreadsheet } from '../utils/spreadsheet';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
+import { PWAInstallButton } from '../components/ui/PWAInstallButton';
 
 export const SettingsBackupPage: React.FC = () => {
-  const { data, user, logout, updateProfile, importBackupData, clearAllData, notify } =
+  const { data, user, logout, updateProfile, importBackupData, clearAllData, notify, isAdmin, accessGrant, setActivePage } =
     useStore();
 
   const [namaUsaha, setNamaUsaha] = useState(data.profile.namaUsaha);
@@ -289,6 +290,48 @@ export const SettingsBackupPage: React.FC = () => {
             <p className="text-xs text-[#5D677B] leading-relaxed">
               Seluruh pencatatan produk, penjualan, pelanggan, dan keuangan tersimpan otomatis di database cloud yang terhubung ke akun Google ini sehingga bisa diakses dari perangkat mana saja.
             </p>
+          </div>
+
+          {/* Status Lisensi & Aplikasi (PWA) */}
+          <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-[#E6EBE8]">
+              <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4" />
+              </span>
+              <h3 className="text-base font-bold text-[#182230]">Lisensi &amp; Aplikasi Perangkat</h3>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#F8FBF9] border border-[#E6EBE8] space-y-1.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#5D677B]">Status Akses</span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E8F8F0] text-[#15803D] font-bold">
+                  {isAdmin ? 'Pemilik / Admin Lynk.id' : 'Lisensi Resmi Aktif'}
+                </span>
+              </div>
+              {!isAdmin && accessGrant && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#5D677B]">Metode Aktivasi</span>
+                  <span className="font-mono font-semibold text-[#182230]">
+                    {accessGrant.grantedBy === 'license' && accessGrant.licenseCode
+                      ? accessGrant.licenseCode
+                      : 'Email Whitelist Resmi'}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setActivePage('lisensi')}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] rounded-xl transition-colors"
+              >
+                <KeyRound className="w-4 h-4" />
+                <span>Buka Panel Kelola Lisensi Lynk.id</span>
+              </button>
+            )}
+
+            <PWAInstallButton variant="card" />
           </div>
 
           <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">

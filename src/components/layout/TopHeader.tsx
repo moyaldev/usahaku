@@ -13,10 +13,12 @@ import {
   ShoppingBag,
   Users,
   X,
+  KeyRound,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { PageKey } from '../../types/business';
 import { formatDateID, formatIDR } from '../../utils/formatters';
+import { PWAInstallButton } from '../ui/PWAInstallButton';
 
 interface TopHeaderProps {
   onOpenMobileMenu: () => void;
@@ -36,6 +38,7 @@ const PAGE_META: Record<PageKey, { title: string; group: string }> = {
   kalkulator: { title: 'Kalkulator Harga', group: 'KEUANGAN' },
   laporan: { title: 'Laporan & Analisis', group: 'ANALITIK' },
   pengaturan: { title: 'Pengaturan Usaha', group: 'LAINNYA' },
+  lisensi: { title: 'Kelola Lisensi Lynk.id', group: 'ADMIN LYNK.ID' },
 };
 
 interface SearchResultItem {
@@ -59,6 +62,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     user,
     logout,
     isSyncingWrite,
+    isAdmin,
   } = useStore();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -270,6 +274,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           )}
         </div>
 
+        {/* PWA Install Action */}
+        <PWAInstallButton variant="header" />
+
         {/* Notifications Bell */}
         <div ref={notifRef} className="relative">
           <button
@@ -453,6 +460,19 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   <ShoppingBag className="w-4 h-4 text-[#5D677B]" />
                   <span>Riwayat Penjualan</span>
                 </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePage('lisensi');
+                      setProfileOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-[#15803D] hover:bg-[#E8F8F0] rounded-[8px] transition-colors"
+                  >
+                    <KeyRound className="w-4 h-4 text-[#15803D]" />
+                    <span>Kelola Lisensi Lynk.id</span>
+                  </button>
+                )}
                 <div className="my-1 border-t border-[#E8EBF2]" />
                 <button
                   type="button"

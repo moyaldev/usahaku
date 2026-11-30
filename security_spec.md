@@ -20,4 +20,9 @@
 9. **String Resource Exhaustion**: Creating a `Product` with `nama` > 150 chars or `catatan` > 300 chars -> DENIED.
 10. **Terminal State Bypass**: Updating a `Sale` whose `existing().status == 'dibatalkan'` -> DENIED.
 11. **Orphaned StockHistory**: Creating a `StockHistory` referencing a non-existent `productId` -> DENIED (`existsAfter`).
-12. **Blanket List Scraping**: Listing `/users/u1/customers` without matching `ownerId == request.auth.uid` -> DENIED.
+12. **Blanket List Scraping**: Listing `/users/u1/customers`, `/licenses`, `/emailWhitelist`, or `/accessGrants` as a non-admin user -> DENIED.
+13. **Unlicensed Workspace Write**: Signed-in user without an active `/accessGrants/{uid}` creating `/users/{uid}/products/p1` -> DENIED (`hasActiveLicenseAccess`).
+14. **License Stealing / Re-Claiming**: User `u2` claiming `/licenses/CODE1` whose `status == 'active'` or reading `/licenses/CODE1` claimed by `u1` -> DENIED.
+15. **Self-Granted Access**: User creating `/accessGrants/{uid}` with `grantedBy: 'admin'` or referencing a non-existent/revoked license -> DENIED.
+16. **Whitelist PII Scraping**: User `u1` calling `get` on `/emailWhitelist/{hashOfU2}` belonging to `u2` -> DENIED (`email != request.auth.token.email.lower()`).
+

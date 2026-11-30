@@ -9,7 +9,8 @@ export type PageKey =
   | 'keuangan'
   | 'pesanan'
   | 'laporan'
-  | 'pengaturan';
+  | 'pengaturan'
+  | 'lisensi';
 
 export type PaymentMethod =
   | 'Tunai'
@@ -204,4 +205,42 @@ export interface BusinessInsight {
   rekomendasi: string;
   targetPage: PageKey;
   actionLabel: string;
+}
+
+export type LicensePlan = 'personal' | 'pro';
+export type LicenseStatus = 'available' | 'active' | 'revoked';
+export type WhitelistStatus = 'active' | 'revoked';
+
+export interface LicenseCodeRecord {
+  code: string;
+  plan: LicensePlan;
+  status: LicenseStatus;
+  buyerLabel: string;
+  claimedByUid: string;
+  createdAt: string;
+  claimedAt: string;
+  updatedAt: string;
+}
+
+export interface EmailWhitelistRecord {
+  id: string;
+  email: string;
+  buyerName: string;
+  plan: LicensePlan;
+  status: WhitelistStatus;
+  claimedByUid: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AccessGrantRecord {
+  ownerId: string;
+  email: string;
+  licenseCode: string;
+  whitelistId: string;
+  grantedBy: 'license' | 'whitelist' | 'admin';
+  plan: LicensePlan;
+  status: 'active' | 'revoked';
+  createdAt: string;
+  updatedAt: string;
 }
