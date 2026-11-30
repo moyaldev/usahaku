@@ -1,18 +1,9 @@
 import * as XLSX from 'xlsx';
 import {
-  BusinessProfile,
-  Customer,
-  DebtRecord,
-  FinanceEntry,
   LicenseCodeRecord,
-  OrderAgenda,
-  Product,
-  Purchase,
-  Sale,
-  StockHistory,
-  Supplier,
   UsahaKuData,
 } from '../types/business';
+import { sanitizeSpreadsheetCell } from './security';
 
 export type SpreadsheetCell = string | number | boolean | null | undefined;
 
@@ -75,9 +66,11 @@ export function exportToSpreadsheet(
     }
     usedNames.add(candidate);
 
-    const aoa: SpreadsheetCell[][] = [sheet.headers, ...sheet.rows];
+    const safeHeaders = sheet.headers.map((h) => sanitizeSpreadsheetCell(h));
+    const safeRows = sheet.rows.map((row) => row.map((cell) => sanitizeSpreadsheetCell(cell)));
+    const aoa: SpreadsheetCell[][] = [safeHeaders, ...safeRows];
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = computeColWidths(sheet.headers, sheet.rows);
+    ws['!cols'] = computeColWidths(sheet.headers, safeRows);
     XLSX.utils.book_append_sheet(wb, ws, candidate);
   }
 
@@ -363,206 +356,6 @@ export function exportBackupSpreadsheet(filename: string, data: UsahaKuData): vo
       ]),
     },
   ]);
-}
-
-function readSheetRows(wb: XLSX.WorkBook, sheetName: string): Record<string, unknown>[] {
-  const ws = wb.Sheets[sheetName];
-  if (!ws) return [];
-  return XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' });
-}
-
-export function parseBackupSpreadsheet(buffer: ArrayBuffer): UsahaKuData {
-  const wb = XLSX.read(buffer, { type: 'array' });
-
-  const hasCoreSheets =
-    Boolean(wb.Sheets['Profil Usaha']) &&
-    Boolean(wb.Sheets['Produk']) &&
-    Boolean(wb.Sheets['Penjualan']) &&
-    Boolean(wb.Sheets['Keuangan']);
-
-  if (!hasCoreSheets) {
-    throw new Error('Sheet backup UsahaKu tidak lengkap.');
-  }
-
-  const profileRows = readSheetRows(wb, 'Profil Usaha');
-  const profileMap = new Map<string, unknown>();
-  for (const r of profileRows) {
-    const key = String(r['Field'] ?? '').trim();
-    if (key) profileMap.set(key, r['Nilai']);
-  }
-
-  const profile: BusinessProfile = {
-    namaUsaha: String(profileMap.get('namaUsaha') || 'UsahaKu'),
-    taglineUsaha: String(profileMap.get('taglineUsaha') || ''),
-    kategoriUsaha: String(profileMap.get('kategoriUsaha') || 'UMKM'),
-    alamat: String(profileMap.get('alamat') || ''),
-    telepon: String(profileMap.get('telepon') || ''),
-    namaPemilik: String(profileMap.get('namaPemilik') || 'Pemilik Usaha'),
-    emailPemilik: String(profileMap.get('emailPemilik') || ''),
-    avatarUrl: String(profileMap.get('avatarUrl') || ''),
-    mataUang: 'IDR',
-    batasStokMenipisDefault: Number(profileMap.get('batasStokMenipisDefault') || 5) || 5,
-  };
-
-  const products: Product[] = readSheetRows(wb, 'Produk').map((r) => ({
-    id: String(r['ID'] || ''),
-    nama: String(r['Nama Produk'] || ''),
-    sku: String(r['SKU'] || ''),
-    kategori: String(r['Kategori'] || 'Umum'),
-    hargaModal: Number(r['Harga Modal'] || 0),
-    hargaJual: Number(r['Harga Jual'] || 0),
-    stok: Number(r['Stok'] || 0),
-    stokMinimum: Number(r['Stok Minimum'] || 5),
-    satuan: String(r['Satuan'] || 'pcs'),
-    createdAt: String(r['Dibuat'] || new Date().toISOString()),
-    updatedAt: String(r['Diperbarui'] || new Date().toISOString()),
-  }));
-
-  const stockHistory: StockHistory[] = readSheetRows(wb, 'Riwayat Stok').map((r) => ({
-    id: String(r['ID'] || ''),
-    productId: String(r['ID Produk'] || ''),
-    productName: String(r['Nama Produk'] || ''),
-    tipe: (String(r['Tipe'] || 'penyesuaian') as StockHistory['tipe']),
-    jumlah: Number(r['Jumlah'] ?? r['Perubahan'] ?? 0),
-    stokSebelum: Number(r['Stok Sebelum'] || 0),
-    stokSesudah: Number(r['Stok Sesudah'] || 0),
-    referensi: String(r['Referensi'] || ''),
-    catatan: String(r['Catatan'] || ''),
-    tanggal: String(r['Tanggal'] || new Date().toISOString()),
-  }));
-
-  const sales: Sale[] = readSheetRows(wb, 'Penjualan').map((r) => {
-    let items: Sale['items'] = [];
-    try {
-      const parsed = JSON.parse(String(r['Items JSON'] || '[]'));
-      if (Array.isArray(parsed)) items = parsed;
-    } catch {
-      items = [];
-    }
-    const custId = String(r['ID Pelanggan'] || '').trim();
-    return {
-      id: String(r['ID'] || ''),
-      nomorInvoice: String(r['No Invoice'] || ''),
-      tanggal: String(r['Tanggal'] || new Date().toISOString()),
-      ...(custId ? { customerId: custId } : {}),
-      customerName: String(r['Pelanggan'] || 'Pelanggan Umum'),
-      metodePembayaran: (String(r['Metode Pembayaran'] || 'Tunai') as Sale['metodePembayaran']),
-      items,
-      totalHarga: Number(r['Total Harga'] || 0),
-      totalModal: Number(r['Total Modal'] || 0),
-      totalKeuntungan: Number(r['Keuntungan'] || 0),
-      status: (String(r['Status'] || 'selesai') as Sale['status']),
-      catatan: String(r['Catatan'] || ''),
-    };
-  });
-
-  const customers: Customer[] = readSheetRows(wb, 'Pelanggan').map((r) => ({
-    id: String(r['ID'] || ''),
-    nama: String(r['Nama'] || ''),
-    kontak: String(r['Kontak'] || ''),
-    alamat: String(r['Alamat'] || ''),
-    catatan: String(r['Catatan'] || ''),
-    totalUtang: Number(r['Total Utang'] || 0),
-    totalPembelian: Number(r['Total Pembelian'] || 0),
-    jumlahTransaksi: Number(r['Jumlah Transaksi'] || 0),
-    createdAt: String(r['Dibuat'] || new Date().toISOString()),
-  }));
-
-  const debtRecords: DebtRecord[] = readSheetRows(wb, 'Catatan Utang').map((r) => {
-    const saleId = String(r['ID Penjualan'] || '').trim();
-    return {
-      id: String(r['ID'] || ''),
-      customerId: String(r['ID Pelanggan'] || ''),
-      customerName: String(r['Nama Pelanggan'] || ''),
-      tipe: (String(r['Tipe'] || 'tambah_utang') as DebtRecord['tipe']),
-      jumlah: Number(r['Jumlah'] || 0),
-      metode: String(r['Metode'] || 'Tunai'),
-      catatan: String(r['Catatan'] || ''),
-      tanggal: String(r['Tanggal'] || new Date().toISOString()),
-      ...(saleId ? { saleId } : {}),
-    };
-  });
-
-  const suppliers: Supplier[] = readSheetRows(wb, 'Pemasok').map((r) => ({
-    id: String(r['ID'] || ''),
-    nama: String(r['Nama'] || ''),
-    kontak: String(r['Kontak'] || ''),
-    alamat: String(r['Alamat'] || ''),
-    produkDisediakan: String(r['Produk Disediakan'] || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean),
-    catatan: String(r['Catatan'] || ''),
-    createdAt: String(r['Dibuat'] || new Date().toISOString()),
-  }));
-
-  const purchases: Purchase[] = readSheetRows(wb, 'Pembelian').map((r) => {
-    let items: Purchase['items'] = [];
-    try {
-      const parsed = JSON.parse(String(r['Items JSON'] || '[]'));
-      if (Array.isArray(parsed)) items = parsed;
-    } catch {
-      items = [];
-    }
-    return {
-      id: String(r['ID'] || ''),
-      nomorPO: String(r['No PO'] || ''),
-      tanggal: String(r['Tanggal'] || new Date().toISOString()),
-      supplierId: String(r['ID Pemasok'] || ''),
-      supplierName: String(r['Pemasok'] || ''),
-      items,
-      totalBiaya: Number(r['Total Biaya'] || 0),
-      metodePembayaran: String(r['Metode Pembayaran'] || 'Transfer Bank'),
-      catatan: String(r['Catatan'] || ''),
-    };
-  });
-
-  const finance: FinanceEntry[] = readSheetRows(wb, 'Keuangan').map((r) => {
-    const refId = String(r['Referensi ID'] || '').trim();
-    return {
-      id: String(r['ID'] || ''),
-      tanggal: String(r['Tanggal'] || ''),
-      tipe: (String(r['Tipe'] || 'pemasukan') as FinanceEntry['tipe']),
-      kategori: String(r['Kategori'] || 'Lainnya'),
-      deskripsi: String(r['Deskripsi'] || ''),
-      jumlah: Number(r['Jumlah'] || 0),
-      metode: String(r['Metode'] || 'Tunai'),
-      ...(refId ? { referensiId: refId } : {}),
-    };
-  });
-
-  const orders: OrderAgenda[] = readSheetRows(wb, 'Pesanan & Agenda').map((r) => {
-    const custId = String(r['ID Pelanggan'] || '').trim();
-    return {
-      id: String(r['ID'] || ''),
-      judul: String(r['Judul'] || ''),
-      tipe: (String(r['Tipe'] || 'pesanan') as OrderAgenda['tipe']),
-      ...(custId ? { customerId: custId } : {}),
-      customerName: String(r['Pelanggan'] || 'Internal / Umum'),
-      kontak: String(r['Kontak'] || ''),
-      produkRingkasan: String(r['Ringkasan Produk'] || ''),
-      estimasiNilai: Number(r['Estimasi Nilai'] || 0),
-      status: (String(r['Status'] || 'menunggu') as OrderAgenda['status']),
-      tanggalPesan: String(r['Tanggal Pesan'] || ''),
-      tenggatWaktu: String(r['Tenggat Waktu'] || ''),
-      catatan: String(r['Catatan'] || ''),
-    };
-  });
-
-  return {
-    version: String(profileMap.get('version') || '2.0'),
-    profile,
-    products,
-    stockHistory,
-    sales,
-    customers,
-    debtRecords,
-    suppliers,
-    purchases,
-    finance,
-    orders,
-    lastUpdated: String(profileMap.get('lastUpdated') || new Date().toISOString()),
-  };
 }
 
 export function exportLicensesSpreadsheet(

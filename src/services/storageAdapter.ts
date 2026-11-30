@@ -1,4 +1,5 @@
 import { UsahaKuData } from '../types/business';
+import { safeJsonParse, sanitizeSafeUrl } from '../utils/security';
 
 export const STORAGE_KEY = 'usahaku_data_v2';
 
@@ -57,12 +58,13 @@ export const localStorageAdapter: StorageAdapter = {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(empty));
         return empty;
       }
-      const parsed = JSON.parse(raw) as UsahaKuData;
+      const parsed = safeJsonParse<UsahaKuData>(raw);
       if (!parsed || !Array.isArray(parsed.products) || !parsed.profile) {
         const empty = createEmptyData();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(empty));
         return empty;
       }
+      parsed.profile.avatarUrl = sanitizeSafeUrl(parsed.profile.avatarUrl, DEFAULT_AVATAR_URL);
       return parsed;
     } catch {
       return createEmptyData();

@@ -18,17 +18,15 @@ export function normalizeLicenseCode(raw: string): string {
 const LICENSE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function randomSegment(length: number): string {
-  let out = '';
-  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
-    const arr = new Uint8Array(length);
-    window.crypto.getRandomValues(arr);
-    for (let i = 0; i < length; i++) {
-      out += LICENSE_ALPHABET[arr[i] % LICENSE_ALPHABET.length];
-    }
-    return out;
+  const cryptoApi = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
+  if (!cryptoApi?.getRandomValues) {
+    throw new Error('Cryptographically secure random generator is unavailable in this environment.');
   }
+  const arr = new Uint8Array(length);
+  cryptoApi.getRandomValues(arr);
+  let out = '';
   for (let i = 0; i < length; i++) {
-    out += LICENSE_ALPHABET[Math.floor(Math.random() * LICENSE_ALPHABET.length)];
+    out += LICENSE_ALPHABET[arr[i] % LICENSE_ALPHABET.length];
   }
   return out;
 }

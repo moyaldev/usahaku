@@ -62,7 +62,7 @@ export class ErrorBoundary extends React.Component<
                 <a
                   href={upgradeUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="text-[#15803D] font-medium underline"
                 >
                   Firebase Console

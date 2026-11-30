@@ -1,3 +1,5 @@
+import { sanitizeSpreadsheetCell } from './security';
+
 export function formatIDR(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
   return new Intl.NumberFormat('id-ID', {
@@ -74,7 +76,8 @@ export function generateDocNumber(prefix: 'INV' | 'PO'): string {
 
 export function exportToCSV(filename: string, headers: string[], rows: (string | number)[][]): void {
   const escapeCell = (val: string | number) => {
-    const str = String(val ?? '');
+    const safeVal = sanitizeSpreadsheetCell(val);
+    const str = String(safeVal ?? '');
     if (str.includes(',') || str.includes('"') || str.includes('\n')) {
       return `"${str.replace(/"/g, '""')}"`;
     }

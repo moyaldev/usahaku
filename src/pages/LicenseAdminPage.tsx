@@ -260,6 +260,7 @@ export const LicenseAdminPage: React.FC = () => {
               </label>
               <input
                 type="text"
+                maxLength={100}
                 value={genLabel}
                 onChange={(e) => setGenLabel(e.target.value)}
                 placeholder={t('Misal: Batch Promo Lynk.id Mei', 'E.g.: May Lynk.id Promo Batch')}
@@ -351,6 +352,7 @@ export const LicenseAdminPage: React.FC = () => {
               <input
                 type="email"
                 required
+                maxLength={160}
                 value={wlEmail}
                 onChange={(e) => setWlEmail(e.target.value)}
                 placeholder="buyer@gmail.com"
@@ -365,6 +367,7 @@ export const LicenseAdminPage: React.FC = () => {
                 </label>
                 <input
                   type="text"
+                  maxLength={120}
                   value={wlName}
                   onChange={(e) => setWlName(e.target.value)}
                   placeholder={t('Misal: Ibu Sari (#LYNK-102)', 'E.g.: Sari (#LYNK-102)')}

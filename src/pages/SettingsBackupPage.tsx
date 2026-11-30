@@ -7,6 +7,7 @@ import { exportBackupSpreadsheet, exportToJson } from '../utils/spreadsheet';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { PWAInstallButton } from '../components/ui/PWAInstallButton';
 import { ThemeLanguageControls } from '../components/ui/ThemeLanguageControls';
+import { MAX_BACKUP_FILE_BYTES, safeJsonParse } from '../utils/security';
 
 export const SettingsBackupPage: React.FC = () => {
   const { data, user, logout, updateProfile, importBackupData, clearAllData, notify, isAdmin, accessGrant, setActivePage } =
@@ -107,6 +108,19 @@ export const SettingsBackupPage: React.FC = () => {
       return;
     }
 
+    if (file.size > MAX_BACKUP_FILE_BYTES) {
+      notify(
+        'error',
+        t('Ukuran file terlalu besar', 'File size too large'),
+        t(
+          'Ukuran maksimal file backup JSON adalah 5 MB.',
+          'Maximum JSON backup file size is 5 MB.'
+        )
+      );
+      e.target.value = '';
+      return;
+    }
+
     const syncProfileFields = (profile?: typeof data.profile) => {
       if (!profile) return;
       setNamaUsaha(profile.namaUsaha || '');
@@ -125,7 +139,7 @@ export const SettingsBackupPage: React.FC = () => {
       const res = importBackupData(content);
       if (res.ok) {
         try {
-          const loaded = JSON.parse(content);
+          const loaded = safeJsonParse<{ profile?: typeof data.profile }>(content);
           syncProfileFields(loaded?.profile);
         } catch {
           // noop
@@ -181,6 +195,7 @@ export const SettingsBackupPage: React.FC = () => {
               <input
                 type="text"
                 required
+                maxLength={120}
                 value={namaUsaha}
                 onChange={(e) => setNamaUsaha(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
@@ -193,6 +208,7 @@ export const SettingsBackupPage: React.FC = () => {
               </label>
               <input
                 type="text"
+                maxLength={200}
                 value={taglineUsaha}
                 onChange={(e) => setTaglineUsaha(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
@@ -205,6 +221,7 @@ export const SettingsBackupPage: React.FC = () => {
               </label>
               <input
                 type="text"
+                maxLength={80}
                 value={kategoriUsaha}
                 onChange={(e) => setKategoriUsaha(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
@@ -217,6 +234,7 @@ export const SettingsBackupPage: React.FC = () => {
               </label>
               <input
                 type="text"
+                maxLength={40}
                 value={telepon}
                 onChange={(e) => setTelepon(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
@@ -229,6 +247,7 @@ export const SettingsBackupPage: React.FC = () => {
               </label>
               <input
                 type="text"
+                maxLength={240}
                 value={alamat}
                 onChange={(e) => setAlamat(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
@@ -242,6 +261,7 @@ export const SettingsBackupPage: React.FC = () => {
               <input
                 type="text"
                 required
+                maxLength={100}
                 value={namaPemilik}
                 onChange={(e) => setNamaPemilik(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
@@ -254,6 +274,7 @@ export const SettingsBackupPage: React.FC = () => {
               </label>
               <input
                 type="email"
+                maxLength={120}
                 value={emailPemilik}
                 onChange={(e) => setEmailPemilik(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"

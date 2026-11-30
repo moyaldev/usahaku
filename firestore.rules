@@ -15,6 +15,35 @@ service cloud.firestore {
       return id is string && id.size() >= 6 && id.size() <= 64 && id.matches('^[A-Z0-9_\\-]+$');
     }
 
+    function isValidEmailFormat(email) {
+      return email is string
+        && email.size() >= 3
+        && email.size() <= 160
+        && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isSafeAvatarUrl(url) {
+      return url is string
+        && url.size() <= 500
+        && (
+          url == ''
+          || url == './src/assets/images/avatar_pemilik_umkm_1795869972308.jpg'
+          || url.matches('^https?://[^\\s]+$')
+        );
+    }
+
+    function isFiniteNonNeg(val, maxVal) {
+      return val is number && val >= 0 && val <= maxVal;
+    }
+
+    function isFinitePositive(val, maxVal) {
+      return val is number && val > 0 && val <= maxVal;
+    }
+
+    function isFiniteProfit(val) {
+      return val is number && val >= -10000000000000 && val <= 10000000000000;
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -75,7 +104,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'email', 'buyerName', 'plan', 'status', 'claimedByUid', 'createdAt', 'updatedAt'
         ])
-        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && isValidEmailFormat(data.email)
         && data.buyerName is string && data.buyerName.size() <= 120
         && data.plan in ['personal', 'pro']
         && data.status in ['active', 'revoked']
@@ -92,7 +121,7 @@ service cloud.firestore {
           'ownerId', 'email', 'licenseCode', 'whitelistId', 'grantedBy', 'plan', 'status', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
-        && data.email is string && data.email.size() <= 160
+        && (data.email == '' || isValidEmailFormat(data.email))
         && data.licenseCode is string && data.licenseCode.size() <= 64
         && data.whitelistId is string && data.whitelistId.size() <= 128
         && data.grantedBy in ['license', 'whitelist', 'admin']
@@ -122,9 +151,10 @@ service cloud.firestore {
         && data.telepon is string && data.telepon.size() <= 40
         && data.namaPemilik is string && data.namaPemilik.size() >= 1 && data.namaPemilik.size() <= 100
         && data.emailPemilik is string && data.emailPemilik.size() <= 120
-        && data.avatarUrl is string && data.avatarUrl.size() <= 500
+        && !data.emailPemilik.matches('.*[\\r\\n].*')
+        && isSafeAvatarUrl(data.avatarUrl)
         && data.mataUang == 'IDR'
-        && data.batasStokMenipisDefault is number && data.batasStokMenipisDefault >= 0 && data.batasStokMenipisDefault <= 10000
+        && isFiniteNonNeg(data.batasStokMenipisDefault, 10000)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -142,10 +172,10 @@ service cloud.firestore {
         && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 60
         && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 150
         && data.kategori is string && data.kategori.size() >= 1 && data.kategori.size() <= 80
-        && data.hargaModal is number && data.hargaModal >= 0
-        && data.hargaJual is number && data.hargaJual >= 0
-        && data.stok is number && data.stok >= 0
-        && data.stokMinimum is number && data.stokMinimum >= 0
+        && isFiniteNonNeg(data.hargaModal, 10000000000000)
+        && isFiniteNonNeg(data.hargaJual, 10000000000000)
+        && isFiniteNonNeg(data.stok, 1000000000)
+        && isFiniteNonNeg(data.stokMinimum, 1000000000)
         && data.satuan is string && data.satuan.size() >= 1 && data.satuan.size() <= 30
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -164,9 +194,9 @@ service cloud.firestore {
         && isValidId(data.productId)
         && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 150
         && data.tipe in ['masuk', 'keluar', 'penyesuaian', 'retur_batal']
-        && data.jumlah is number && data.jumlah >= 0
-        && data.stokSebelum is number && data.stokSebelum >= 0
-        && data.stokSesudah is number && data.stokSesudah >= 0
+        && isFiniteNonNeg(data.jumlah, 1000000000)
+        && isFiniteNonNeg(data.stokSebelum, 1000000000)
+        && isFiniteNonNeg(data.stokSesudah, 1000000000)
         && data.referensi is string && data.referensi.size() <= 100
         && data.catatan is string && data.catatan.size() <= 300
         && data.tanggal is string && data.tanggal.size() >= 1 && data.tanggal.size() <= 40
@@ -191,9 +221,9 @@ service cloud.firestore {
         && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
         && data.items is list && data.items.size() >= 1 && data.items.size() <= 50
         && data.items[0] is map
-        && data.totalHarga is number && data.totalHarga >= 0
-        && data.totalModal is number && data.totalModal >= 0
-        && data.totalKeuntungan is number
+        && isFiniteNonNeg(data.totalHarga, 10000000000000)
+        && isFiniteNonNeg(data.totalModal, 10000000000000)
+        && isFiniteProfit(data.totalKeuntungan)
         && data.metodePembayaran in ['Tunai', 'QRIS', 'Transfer Bank', 'E-Wallet', 'Utang / Kasbon']
         && data.status in ['selesai', 'dibatalkan']
         && data.catatan is string && data.catatan.size() <= 300
@@ -215,9 +245,9 @@ service cloud.firestore {
         && data.kontak is string && data.kontak.size() <= 40
         && data.alamat is string && data.alamat.size() <= 240
         && data.catatan is string && data.catatan.size() <= 300
-        && data.totalPembelian is number && data.totalPembelian >= 0
-        && data.jumlahTransaksi is number && data.jumlahTransaksi >= 0
-        && data.totalUtang is number && data.totalUtang >= 0
+        && isFiniteNonNeg(data.totalPembelian, 10000000000000)
+        && isFiniteNonNeg(data.jumlahTransaksi, 100000000)
+        && isFiniteNonNeg(data.totalUtang, 10000000000000)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -235,7 +265,7 @@ service cloud.firestore {
         && isValidId(data.customerId)
         && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
         && data.tipe in ['tambah_utang', 'bayar_utang']
-        && data.jumlah is number && data.jumlah > 0
+        && isFinitePositive(data.jumlah, 10000000000000)
         && data.metode is string && data.metode.size() <= 60
         && data.catatan is string && data.catatan.size() <= 300
         && data.tanggal is string && data.tanggal.size() >= 1 && data.tanggal.size() <= 40
@@ -279,7 +309,7 @@ service cloud.firestore {
         && data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 120
         && data.items is list && data.items.size() >= 1 && data.items.size() <= 50
         && data.items[0] is map
-        && data.totalBiaya is number && data.totalBiaya >= 0
+        && isFiniteNonNeg(data.totalBiaya, 10000000000000)
         && data.metodePembayaran is string && data.metodePembayaran.size() <= 60
         && data.catatan is string && data.catatan.size() <= 300
         && data.createdAt is timestamp;
@@ -299,7 +329,7 @@ service cloud.firestore {
         && data.tipe in ['pemasukan', 'pengeluaran']
         && data.kategori is string && data.kategori.size() >= 1 && data.kategori.size() <= 80
         && data.deskripsi is string && data.deskripsi.size() >= 1 && data.deskripsi.size() <= 300
-        && data.jumlah is number && data.jumlah > 0
+        && isFinitePositive(data.jumlah, 10000000000000)
         && data.metode is string && data.metode.size() <= 60
         && data.referensiId is string && data.referensiId.size() <= 128
         && data.createdAt is timestamp;
@@ -322,7 +352,7 @@ service cloud.firestore {
         && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
         && data.kontak is string && data.kontak.size() <= 40
         && data.produkRingkasan is string && data.produkRingkasan.size() <= 240
-        && data.estimasiNilai is number && data.estimasiNilai >= 0
+        && isFiniteNonNeg(data.estimasiNilai, 10000000000000)
         && data.status in ['menunggu', 'diproses', 'selesai', 'dibatalkan']
         && data.tanggalPesan is string && data.tanggalPesan.size() >= 1 && data.tanggalPesan.size() <= 40
         && data.tenggatWaktu is string && data.tenggatWaktu.size() >= 1 && data.tenggatWaktu.size() <= 40
@@ -336,8 +366,7 @@ service cloud.firestore {
     match /licenses/{licenseId} {
       allow get: if isAdmin()
         || (isVerifiedUser() && isValidLicenseId(licenseId) && (
-          resource == null
-          || existing().status == 'available'
+          existing().status == 'available'
           || existing().claimedByUid == request.auth.uid
         ));
       allow list: if isAdmin();
@@ -377,20 +406,21 @@ service cloud.firestore {
           ])
           && existsAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid))
           && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.status == 'active'
-          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.licenseCode == licenseId);
+          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.grantedBy == 'license'
+          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.licenseCode == licenseId
+          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.plan == existing().plan);
       allow delete: if isAdmin();
     }
 
     match /emailWhitelist/{whitelistId} {
       allow get: if isAdmin()
-        || (isVerifiedUser() && isValidId(whitelistId) && (
-          resource == null
-          || existing().email == request.auth.token.email.lower()
-        ));
+        || (isVerifiedUser() && isValidId(whitelistId)
+          && existing().email == request.auth.token.email.lower());
       allow list: if isAdmin();
       allow create: if isAdmin()
         && isValidId(whitelistId)
         && isValidEmailWhitelist(incoming())
+        && incoming().claimedByUid == ''
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if (isAdmin()
@@ -418,7 +448,9 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['claimedByUid', 'updatedAt'])
           && existsAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid))
           && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.status == 'active'
-          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.whitelistId == whitelistId);
+          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.grantedBy == 'whitelist'
+          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.whitelistId == whitelistId
+          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.plan == existing().plan);
       allow delete: if isAdmin();
     }
 
@@ -443,6 +475,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/licenses/$(incoming().licenseCode))
           && get(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.status == 'available'
+          && incoming().plan == get(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.plan
           && getAfter(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.status == 'active'
           && getAfter(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.claimedByUid == userId)
         || (isVerifiedOwner(userId)
@@ -457,7 +490,15 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId))
           && get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.status == 'active'
-          && get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.email == request.auth.token.email.lower());
+          && get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.email == request.auth.token.email.lower()
+          && (
+            get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.claimedByUid == ''
+            || get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.claimedByUid == userId
+          )
+          && incoming().plan == get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.plan
+          && existsAfter(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId))
+          && getAfter(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.status == 'active'
+          && getAfter(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.claimedByUid == userId);
       allow update: if (isAdmin()
           && isValidId(userId)
           && isValidAccessGrant(incoming())
@@ -475,6 +516,9 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().status == 'active'
           && incoming().email == request.auth.token.email.lower()
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'licenseCode', 'whitelistId', 'grantedBy', 'plan', 'status', 'updatedAt'
+          ])
           && (
             (
               incoming().grantedBy == 'license'
@@ -482,6 +526,7 @@ service cloud.firestore {
               && incoming().whitelistId == ''
               && exists(/databases/$(database)/documents/licenses/$(incoming().licenseCode))
               && get(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.status == 'available'
+              && incoming().plan == get(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.plan
               && getAfter(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.status == 'active'
               && getAfter(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.claimedByUid == userId
             )
@@ -492,6 +537,14 @@ service cloud.firestore {
               && exists(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId))
               && get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.status == 'active'
               && get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.email == request.auth.token.email.lower()
+              && (
+                get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.claimedByUid == ''
+                || get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.claimedByUid == userId
+              )
+              && incoming().plan == get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.plan
+              && existsAfter(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId))
+              && getAfter(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.status == 'active'
+              && getAfter(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.claimedByUid == userId
             )
           ));
       allow delete: if isAdmin();
@@ -524,7 +577,7 @@ service cloud.firestore {
 
       match /products/{productId} {
         allow get: if isVerifiedOwner(userId) && isValidId(productId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(productId)
           && hasActiveLicenseAccess()
           && isValidProduct(incoming())
@@ -548,7 +601,7 @@ service cloud.firestore {
 
       match /stockHistory/{historyId} {
         allow get: if isVerifiedOwner(userId) && isValidId(historyId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(historyId)
           && hasActiveLicenseAccess()
           && isValidStockHistory(incoming())
@@ -565,7 +618,7 @@ service cloud.firestore {
 
       match /sales/{saleId} {
         allow get: if isVerifiedOwner(userId) && isValidId(saleId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(saleId)
           && hasActiveLicenseAccess()
           && isValidSale(incoming())
@@ -599,7 +652,7 @@ service cloud.firestore {
 
       match /customers/{customerId} {
         allow get: if isVerifiedOwner(userId) && isValidId(customerId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(customerId)
           && hasActiveLicenseAccess()
           && isValidCustomer(incoming())
@@ -621,7 +674,7 @@ service cloud.firestore {
 
       match /debtRecords/{recordId} {
         allow get: if isVerifiedOwner(userId) && isValidId(recordId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(recordId)
           && hasActiveLicenseAccess()
           && isValidDebtRecord(incoming())
@@ -639,7 +692,7 @@ service cloud.firestore {
 
       match /suppliers/{supplierId} {
         allow get: if isVerifiedOwner(userId) && isValidId(supplierId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(supplierId)
           && hasActiveLicenseAccess()
           && isValidSupplier(incoming())
@@ -659,7 +712,7 @@ service cloud.firestore {
 
       match /purchases/{purchaseId} {
         allow get: if isVerifiedOwner(userId) && isValidId(purchaseId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(purchaseId)
           && hasActiveLicenseAccess()
           && isValidPurchase(incoming())
@@ -680,7 +733,7 @@ service cloud.firestore {
 
       match /finance/{entryId} {
         allow get: if isVerifiedOwner(userId) && isValidId(entryId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(entryId)
           && hasActiveLicenseAccess()
           && isValidFinanceEntry(incoming())
@@ -698,7 +751,7 @@ service cloud.firestore {
 
       match /orders/{orderId} {
         allow get: if isVerifiedOwner(userId) && isValidId(orderId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
         allow create: if isVerifiedOwner(userId) && isValidId(orderId)
           && hasActiveLicenseAccess()
           && isValidOrderAgenda(incoming())
@@ -712,6 +765,7 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
+          && (incoming().customerId == '' || incoming().customerId == existing().customerId || existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId)))
           && (
             incoming().diff(existing()).affectedKeys().hasOnly([
               'judul', 'customerId', 'customerName', 'kontak', 'produkRingkasan',

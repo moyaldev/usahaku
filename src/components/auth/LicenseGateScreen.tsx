@@ -15,6 +15,7 @@ import { usePreferences } from '../../context/PreferencesContext';
 import { normalizeLicenseCode } from '../../utils/licenseUtils';
 import { PWAInstallButton } from '../ui/PWAInstallButton';
 import { ThemeLanguageControls } from '../ui/ThemeLanguageControls';
+import { sanitizeSafeUrl } from '../../utils/security';
 
 export const LicenseGateScreen: React.FC = () => {
   const { user, accessGrant, activateLicenseCode, logout, notify } = useStore();
@@ -151,10 +152,10 @@ export const LicenseGateScreen: React.FC = () => {
           <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F8FBF9] border border-[#E6EBE8]">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-[#15803D] text-white font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden">
-                {user?.photoURL ? (
+                {sanitizeSafeUrl(user?.photoURL, '') ? (
                   <img
-                    src={user.photoURL}
-                    alt={user.displayName || 'Pengguna'}
+                    src={sanitizeSafeUrl(user?.photoURL, '')}
+                    alt={user?.displayName || 'Pengguna'}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
                   />
@@ -239,6 +240,7 @@ export const LicenseGateScreen: React.FC = () => {
               <input
                 id="license-code-input"
                 type="text"
+                maxLength={64}
                 value={codeInput}
                 onChange={(e) => {
                   setCodeInput(e.target.value.toUpperCase());

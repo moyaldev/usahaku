@@ -22,6 +22,7 @@ import { SalesTrendChart } from '../components/charts/BusinessCharts';
 import { EmptyState } from '../components/ui/EmptyState';
 import { SmartDateInput } from '../components/ui/SmartDateInput';
 import { CollapsibleCard } from '../components/ui/CollapsibleCard';
+import { MAX_BACKUP_FILE_BYTES } from '../utils/security';
 
 export const ReportsPage: React.FC = () => {
   const { data, importBackupData, notify } = useStore();
@@ -240,6 +241,19 @@ export const ReportsPage: React.FC = () => {
         t(
           'Pilih file backup berformat .json hasil dari tombol Ekspor JSON.',
           'Please select a .json backup file exported using Export JSON.'
+        )
+      );
+      e.target.value = '';
+      return;
+    }
+
+    if (file.size > MAX_BACKUP_FILE_BYTES) {
+      notify(
+        'error',
+        t('Ukuran file terlalu besar', 'File size too large'),
+        t(
+          'Ukuran maksimal file backup JSON adalah 5 MB.',
+          'Maximum JSON backup file size is 5 MB.'
         )
       );
       e.target.value = '';

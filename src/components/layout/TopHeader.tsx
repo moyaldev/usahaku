@@ -21,6 +21,7 @@ import { PageKey } from '../../types/business';
 import { formatDateID, formatIDR } from '../../utils/formatters';
 import { PWAInstallButton } from '../ui/PWAInstallButton';
 import { ThemeLanguageControls } from '../ui/ThemeLanguageControls';
+import { sanitizeSafeUrl } from '../../utils/security';
 
 interface TopHeaderProps {
   onOpenMobileMenu: () => void;
@@ -400,9 +401,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             className="flex items-center gap-2 p-1 rounded-[10px] hover:bg-[#F2F4FA] transition-colors"
           >
             <div className="w-8 h-8 rounded-[10px] bg-[#E8F8F0] text-[#15803D] border border-[#E8EBF2] overflow-hidden flex items-center justify-center text-xs font-bold shrink-0">
-              {data.profile.avatarUrl ? (
+              {sanitizeSafeUrl(data.profile.avatarUrl, '') ? (
                 <img
-                  src={data.profile.avatarUrl}
+                  src={sanitizeSafeUrl(data.profile.avatarUrl, '')}
                   alt={data.profile.namaPemilik}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"

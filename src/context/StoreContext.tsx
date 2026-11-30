@@ -59,6 +59,13 @@ import {
   normalizeLicenseCode,
   sha256Hex,
 } from '../utils/licenseUtils';
+import {
+  clampFiniteNumber,
+  MAX_CURRENCY_AMOUNT,
+  MAX_QUANTITY_AMOUNT,
+  sanitizeSafeUrl,
+  validateBackupDataset,
+} from '../utils/security';
 
 interface ActionResult {
   ok: boolean;
@@ -203,14 +210,13 @@ function clip(val: unknown, maxLen: number, fallback = ''): string {
   return s.slice(0, maxLen);
 }
 
-function nonNeg(val: unknown, fallback = 0): number {
-  const n = Number(val);
-  return Number.isFinite(n) ? Math.max(0, n) : fallback;
+function nonNeg(val: unknown, fallback = 0, max = MAX_CURRENCY_AMOUNT): number {
+  return clampFiniteNumber(val, 0, max, fallback);
 }
 
-function posNum(val: unknown, fallback = 1): number {
+function posNum(val: unknown, fallback = 1, max = MAX_QUANTITY_AMOUNT): number {
   const n = Number(val);
-  return Number.isFinite(n) && n > 0 ? n : fallback;
+  return Number.isFinite(n) && n > 0 ? Math.min(max, n) : fallback;
 }
 
 function sanitizeDocId(raw: unknown, prefix: string): string {
@@ -233,11 +239,7 @@ function tsToIso(val: unknown, fallback?: string): string {
 }
 
 function sanitizeAvatarUrl(url: unknown): string {
-  const str = typeof url === 'string' ? url.trim() : '';
-  if (!str || str.length > 500) {
-    return DEFAULT_AVATAR_URL;
-  }
-  return str;
+  return sanitizeSafeUrl(url, DEFAULT_AVATAR_URL);
 }
 
 function buildProfileDoc(
@@ -536,13 +538,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               hargaJual: nonNeg(it.hargaJual, 0),
               hargaModal: nonNeg(it.hargaModal, 0),
               subtotal: nonNeg(it.subtotal, 0),
-              profit: Number.isFinite(Number(it.profit)) ? Number(it.profit) : 0,
+              profit: clampFiniteNumber(it.profit, -MAX_CURRENCY_AMOUNT, MAX_CURRENCY_AMOUNT, 0),
             })),
             totalHarga: nonNeg(sl.totalHarga, 0),
             totalModal: nonNeg(sl.totalModal, 0),
-            totalKeuntungan: Number.isFinite(Number(sl.totalKeuntungan))
-              ? Number(sl.totalKeuntungan)
-              : 0,
+            totalKeuntungan: clampFiniteNumber(
+              sl.totalKeuntungan,
+              -MAX_CURRENCY_AMOUNT,
+              MAX_CURRENCY_AMOUNT,
+              0
+            ),
             metodePembayaran,
             status,
             catatan: clip(sl.catatan, 300, ''),
@@ -555,8 +560,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       for (const dr of source.debtRecords || []) {
         const mappedCustId = customerIdMap.get(dr.customerId);
         if (!mappedCustId) continue;
-        const jumlah = Number(dr.jumlah);
-        if (!Number.isFinite(jumlah) || jumlah <= 0) continue;
+        const jumlah = posNum(dr.jumlah, 0, MAX_CURRENCY_AMOUNT);
+        if (jumlah <= 0) continue;
         const cleanId = sanitizeDocId(dr.id, 'debt');
         childOps.push({
           type: 'set',
@@ -608,8 +613,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       for (const fn of source.finance || []) {
-        const jumlah = Number(fn.jumlah);
-        if (!Number.isFinite(jumlah) || jumlah <= 0) continue;
+        const jumlah = posNum(fn.jumlah, 0, MAX_CURRENCY_AMOUNT);
+        if (jumlah <= 0) continue;
         const cleanId = sanitizeDocId(fn.id, 'fin');
         childOps.push({
           type: 'set',
@@ -914,7 +919,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           try {
             const rawLocal = localStorage.getItem(STORAGE_KEY);
             if (rawLocal) {
-              const parsed = JSON.parse(rawLocal) as UsahaKuData;
+              const parsed = validateBackupDataset(rawLocal);
               const hasRecords =
                 (parsed?.products?.length || 0) > 0 ||
                 (parsed?.sales?.length || 0) > 0 ||
@@ -933,6 +938,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
           if (localCandidate) {
             await writeDatasetToFirestore(uid, localCandidate, user);
+            try {
+              localStorage.removeItem(STORAGE_KEY);
+            } catch {
+              // ignore
+            }
             notify(
               'success',
               'Data lokal tersinkronkan ke cloud',
@@ -983,7 +993,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                   telepon: d.telepon || '',
                   namaPemilik: d.namaPemilik || user.displayName || 'Pemilik Usaha',
                   emailPemilik: d.emailPemilik || user.email || '',
-                  avatarUrl: d.avatarUrl || DEFAULT_AVATAR_URL,
+                  avatarUrl: sanitizeSafeUrl(d.avatarUrl, DEFAULT_AVATAR_URL),
                   mataUang: 'IDR',
                   batasStokMenipisDefault:
                     typeof d.batasStokMenipisDefault === 'number' ? d.batasStokMenipisDefault : 5,
@@ -1220,6 +1230,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const logout = useCallback(async () => {
     try {
       await signOut(auth);
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // ignore
+      }
       setAccessGrant(null);
       setAdminLicenses([]);
       setAdminWhitelist([]);
@@ -1251,7 +1266,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } catch {
         return {
           ok: false,
-          message: 'Kode lisensi ini sudah diklaim oleh akun Google lain atau tidak dapat diakses.',
+          message: 'Kode lisensi tidak ditemukan, sudah diklaim akun lain, atau tidak dapat diakses.',
         };
       }
 
@@ -3428,27 +3443,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const importBackupData = useCallback(
     (rawOrData: string | UsahaKuData): ActionResult => {
-      if (!user) return { ok: false };
+      if (!user || !hasLicenseAccess) return { ok: false };
       try {
-        const parsed =
-          typeof rawOrData === 'string'
-            ? (JSON.parse(rawOrData) as UsahaKuData)
-            : rawOrData;
-        if (
-          !parsed ||
-          typeof parsed !== 'object' ||
-          !parsed.profile ||
-          !Array.isArray(parsed.products) ||
-          !Array.isArray(parsed.sales) ||
-          !Array.isArray(parsed.finance)
-        ) {
-          notify(
-            'error',
-            'Format file backup tidak valid',
-            'Pastikan file berasal dari ekspor backup UsahaKu.'
-          );
-          return { ok: false };
-        }
+        const parsed = validateBackupDataset(rawOrData);
 
         const uid = user.uid;
         runAsyncWrite(OperationType.WRITE, `users/${uid}`, async () => {
@@ -3458,26 +3455,32 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         notify('success', 'Data backup sedang dipulihkan ke cloud');
         return { ok: true };
-      } catch {
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
         notify(
           'error',
           'Gagal membaca file backup',
-          'File rusak atau format tidak dikenali.'
+          msg && msg.length <= 160 ? msg : 'File rusak atau format tidak dikenali.'
         );
         return { ok: false };
       }
     },
-    [deleteAllCollectionsForUser, notify, runAsyncWrite, user, writeDatasetToFirestore]
+    [deleteAllCollectionsForUser, hasLicenseAccess, notify, runAsyncWrite, user, writeDatasetToFirestore]
   );
 
   const clearAllData = useCallback(() => {
-    if (!user) return;
+    if (!user || !hasLicenseAccess) return;
     const uid = user.uid;
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
     runAsyncWrite(OperationType.DELETE, `users/${uid}`, async () => {
       await deleteAllCollectionsForUser(uid);
     });
     notify('warning', 'Seluruh data transaksi dan produk telah dikosongkan dari cloud');
-  }, [deleteAllCollectionsForUser, notify, runAsyncWrite, user]);
+  }, [deleteAllCollectionsForUser, hasLicenseAccess, notify, runAsyncWrite, user]);
 
   return (
     <StoreContext.Provider
