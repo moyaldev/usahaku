@@ -7,9 +7,11 @@ import { Modal } from '../components/ui/Modal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
 import { CollapsibleCard } from '../components/ui/CollapsibleCard';
+import { usePreferences } from '../context/PreferencesContext';
 
 export const SuppliersPage: React.FC = () => {
   const { data, addSupplier, updateSupplier, deleteSupplier } = useStore();
+  const { t } = usePreferences();
   const [search, setSearch] = useState('');
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -86,9 +88,14 @@ export const SuppliersPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-[#182230]">Manajemen Pemasok</h2>
+          <h2 className="text-xl font-bold text-[#182230]">
+            {t('Manajemen Pemasok', 'Supplier Management')}
+          </h2>
           <p className="text-sm text-[#5D677B] mt-0.5">
-            Simpan kontak supplier, daftar barang pasokan, dan riwayat pembelian barang.
+            {t(
+              'Simpan kontak supplier, daftar barang pasokan, dan riwayat pembelian barang.',
+              'Keep supplier contacts, supplied goods list, and purchase history organized.'
+            )}
           </p>
         </div>
         <button
@@ -97,7 +104,7 @@ export const SuppliersPage: React.FC = () => {
           className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
-          <span>Tambah Pemasok</span>
+          <span>{t('Tambah Pemasok', 'Add Supplier')}</span>
         </button>
       </div>
 
@@ -109,7 +116,10 @@ export const SuppliersPage: React.FC = () => {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama pemasok, kontak, atau produk pasokan..."
+            placeholder={t(
+              'Cari nama pemasok, kontak, atau produk pasokan...',
+              'Search supplier name, contact, or supplied goods...'
+            )}
             className="w-full pl-9 pr-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
           />
         </div>
@@ -118,9 +128,12 @@ export const SuppliersPage: React.FC = () => {
       {filtered.length === 0 ? (
         <EmptyState
           icon={Truck}
-          title="Belum ada data pemasok"
-          description="Catat daftar pemasok atau distributor barang Anda agar proses restok lebih teratur."
-          actionLabel="Tambah Pemasok"
+          title={t('Belum ada data pemasok', 'No suppliers yet')}
+          description={t(
+            'Catat daftar pemasok atau distributor barang Anda agar proses restok lebih teratur.',
+            'Record your suppliers or distributors so restocking stays organized.'
+          )}
+          actionLabel={t('Tambah Pemasok', 'Add Supplier')}
           onAction={openAdd}
         />
       ) : (
@@ -129,11 +142,11 @@ export const SuppliersPage: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
-                  <th className="py-3 px-4">Nama Pemasok</th>
-                  <th className="py-3 px-4">Kontak</th>
-                  <th className="py-3 px-4">Produk yang Disediakan</th>
-                  <th className="py-3 px-4 text-right">Pembelian</th>
-                  <th className="py-3 px-4 text-right">Aksi</th>
+                  <th className="py-3 px-4">{t('Nama Pemasok', 'Supplier Name')}</th>
+                  <th className="py-3 px-4">{t('Kontak', 'Contact')}</th>
+                  <th className="py-3 px-4">{t('Produk yang Disediakan', 'Supplied Products')}</th>
+                  <th className="py-3 px-4 text-right">{t('Pembelian', 'Purchases')}</th>
+                  <th className="py-3 px-4 text-right">{t('Aksi', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E8EBF2] text-sm">
@@ -153,13 +166,15 @@ export const SuppliersPage: React.FC = () => {
                       <td className="py-3 px-4 text-xs text-[#182230] max-w-xs">
                         {sup.produkDisediakan.length > 0
                           ? sup.produkDisediakan.join(' · ')
-                          : 'Belum dicatat'}
+                          : t('Belum dicatat', 'Not listed')}
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <p className="font-mono tabular-nums font-semibold text-[#182230]">
                           {formatIDR(stats.total)}
                         </p>
-                        <p className="text-xs text-[#5D677B]">{stats.count} kali order</p>
+                        <p className="text-xs text-[#5D677B]">
+                          {stats.count} {t('kali order', 'orders')}
+                        </p>
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
@@ -182,7 +197,7 @@ export const SuppliersPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(sup)}
-                            aria-label={`Hapus ${sup.nama}`}
+                            aria-label={`${t('Hapus', 'Delete')} ${sup.nama}`}
                             className="p-2 text-[#5D677B] hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -202,26 +217,29 @@ export const SuppliersPage: React.FC = () => {
       <Modal
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
-        title={editing ? 'Edit Pemasok' : 'Tambah Pemasok Baru'}
-        subtitle="Catat informasi kontak dan daftar barang yang disediakan pemasok."
+        title={editing ? t('Edit Pemasok', 'Edit Supplier') : t('Tambah Pemasok Baru', 'Add New Supplier')}
+        subtitle={t(
+          'Catat informasi kontak dan daftar barang yang disediakan pemasok.',
+          'Record supplier contact info and the goods they supply.'
+        )}
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-              Nama Pemasok *
+              {t('Nama Pemasok *', 'Supplier Name *')}
             </label>
             <input
               type="text"
               required
               value={nama}
               onChange={(e) => setNama(e.target.value)}
-              placeholder="Contoh: UD Sumber Kopi Nusantara"
+              placeholder={t('Contoh: UD Sumber Kopi Nusantara', 'e.g. Nusantara Coffee Wholesale')}
               className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-              Nomor Kontak / WhatsApp
+              {t('Nomor Kontak / WhatsApp', 'Phone / WhatsApp Number')}
             </label>
             <input
               type="text"
@@ -232,36 +250,47 @@ export const SuppliersPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1.5">Alamat</label>
+            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              {t('Alamat', 'Address')}
+            </label>
             <input
               type="text"
               value={alamat}
               onChange={(e) => setAlamat(e.target.value)}
-              placeholder="Alamat gudang atau toko pemasok"
+              placeholder={t('Alamat gudang atau toko pemasok', 'Supplier store or warehouse address')}
               className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-              Produk yang Disediakan (pisahkan dengan koma)
+              {t(
+                'Produk yang Disediakan (pisahkan dengan koma)',
+                'Supplied Products (comma-separated)'
+              )}
             </label>
             <input
               type="text"
               value={produkText}
               onChange={(e) => setProdukText(e.target.value)}
-              placeholder="Biji Kopi Robusta, Gula Aren Cair, Kemasan Botol"
+              placeholder={t(
+                'Biji Kopi Robusta, Gula Aren Cair, Kemasan Botol',
+                'Robusta Coffee Beans, Palm Sugar Syrup, Bottles'
+              )}
               className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-              Catatan Pemasok
+              {t('Catatan Pemasok', 'Supplier Notes')}
             </label>
             <textarea
               rows={2}
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
-              placeholder="Jadwal kirim, minimal order, atau syarat diskon"
+              placeholder={t(
+                'Jadwal kirim, minimal order, atau syarat diskon',
+                'Delivery schedule, MOQ, or discount terms'
+              )}
               className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
@@ -271,13 +300,13 @@ export const SuppliersPage: React.FC = () => {
               onClick={() => setIsFormOpen(false)}
               className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
             >
-              Batal
+              {t('Batal', 'Cancel')}
             </button>
             <button
               type="submit"
               className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
             >
-              Simpan Pemasok
+              {t('Simpan Pemasok', 'Save Supplier')}
             </button>
           </div>
         </form>
@@ -294,7 +323,9 @@ export const SuppliersPage: React.FC = () => {
         {detailSupplier && (
           <div className="space-y-4">
             <div className="text-sm">
-              <p className="text-xs font-semibold text-[#5D677B]">Produk yang Disediakan</p>
+              <p className="text-xs font-semibold text-[#5D677B]">
+                {t('Produk yang Disediakan', 'Supplied Products')}
+              </p>
               <p className="text-[#182230] mt-1">
                 {detailSupplier.produkDisediakan.length > 0
                   ? detailSupplier.produkDisediakan.join(' · ')
@@ -303,17 +334,19 @@ export const SuppliersPage: React.FC = () => {
             </div>
             {detailSupplier.catatan && (
               <div className="text-sm">
-                <p className="text-xs font-semibold text-[#5D677B]">Catatan</p>
+                <p className="text-xs font-semibold text-[#5D677B]">{t('Catatan', 'Notes')}</p>
                 <p className="text-[#182230] mt-1">{detailSupplier.catatan}</p>
               </div>
             )}
             <CollapsibleCard
-              title="Riwayat Pembelian dari Pemasok Ini"
-              countLabel={`${getPurchaseStats(detailSupplier.id).list.length} order`}
+              title={t('Riwayat Pembelian dari Pemasok Ini', 'Purchase History from This Supplier')}
+              countLabel={`${getPurchaseStats(detailSupplier.id).list.length} ${t('order', 'orders')}`}
               defaultOpen={getPurchaseStats(detailSupplier.id).list.length > 0}
             >
               {getPurchaseStats(detailSupplier.id).list.length === 0 ? (
-                <p className="py-3 text-xs text-[#5D677B]">Belum ada riwayat pembelian tercatat.</p>
+                <p className="py-3 text-xs text-[#5D677B]">
+                  {t('Belum ada riwayat pembelian tercatat.', 'No purchase history recorded.')}
+                </p>
               ) : (
                 <ul className="divide-y divide-[#E6EBE8]">
                   {getPurchaseStats(detailSupplier.id).list.map((po) => (
@@ -345,9 +378,12 @@ export const SuppliersPage: React.FC = () => {
         onConfirm={() => {
           if (deleteTarget) deleteSupplier(deleteTarget.id);
         }}
-        title="Hapus Data Pemasok?"
-        description={`Pemasok "${deleteTarget?.nama || ''}" akan dihapus dari daftar pemasok aktif.`}
-        confirmLabel="Hapus Pemasok"
+        title={t('Hapus Data Pemasok?', 'Delete Supplier?')}
+        description={t(
+          `Pemasok "${deleteTarget?.nama || ''}" akan dihapus dari daftar pemasok aktif.`,
+          `Supplier "${deleteTarget?.nama || ''}" will be removed from active suppliers.`
+        )}
+        confirmLabel={t('Hapus Pemasok', 'Delete Supplier')}
       />
     </div>
   );

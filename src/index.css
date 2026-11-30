@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "Poppins", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
@@ -27,6 +29,12 @@
     background-color: #F7F8FC;
   }
 
+  html.dark {
+    color: #E6EDF5;
+    background-color: #0B1117;
+    color-scheme: dark;
+  }
+
   button,
   a,
   select,
@@ -34,6 +42,197 @@
   textarea {
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
+}
+
+/* Comprehensive Dark Theme Surface, Border & Text Overrides */
+html.dark body {
+  background-color: #0B1117;
+  color: #E6EDF5;
+}
+
+html.dark .bg-\[\#F7F8FC\],
+html.dark .bg-\[\#FAF9F6\] {
+  background-color: #0B1117;
+}
+
+html.dark .bg-white {
+  background-color: #131B24;
+}
+
+html.dark .bg-white\/95 {
+  background-color: rgba(17, 25, 34, 0.95);
+}
+
+html.dark .bg-white\/80 {
+  background-color: rgba(19, 27, 36, 0.85);
+}
+
+html.dark .bg-\[\#F8FBF9\],
+html.dark .bg-\[\#F4F8F5\],
+html.dark .bg-\[\#F2F4FA\],
+html.dark .bg-\[\#F0F4F1\],
+html.dark .bg-\[\#F1F8F4\],
+html.dark .bg-\[\#F6F9F7\],
+html.dark .bg-\[\#FAFDFB\],
+html.dark .bg-slate-50,
+html.dark .bg-slate-100 {
+  background-color: #19232F;
+}
+
+html.dark .bg-\[\#E8F8F0\],
+html.dark .bg-\[\#E8F8F0\]\/80,
+html.dark .bg-\[\#E8F8F0\]\/70,
+html.dark .bg-\[\#DDF7EC\],
+html.dark .bg-\[\#E6F4F1\],
+html.dark .bg-\[\#D4F3E4\],
+html.dark .bg-\[\#D1FAE5\],
+html.dark .bg-\[\#D1FAE5\]\/55 {
+  background-color: rgba(21, 128, 61, 0.22);
+}
+
+html.dark .bg-\[\#FEF5E7\],
+html.dark .bg-\[\#FFFBEB\],
+html.dark .bg-\[\#FFFBEB\]\/60 {
+  background-color: rgba(217, 119, 6, 0.16);
+}
+
+html.dark .bg-\[\#FDECEC\],
+html.dark .bg-\[\#FEF2F2\] {
+  background-color: rgba(239, 68, 68, 0.16);
+}
+
+html.dark .hover\:bg-\[\#F7F8FC\]:hover,
+html.dark .hover\:bg-\[\#F8FBF9\]:hover,
+html.dark .hover\:bg-\[\#F4F8F5\]:hover,
+html.dark .hover\:bg-\[\#F2F4FA\]:hover,
+html.dark .hover\:bg-\[\#F1F8F4\]:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-white:hover {
+  background-color: #1F2C3B;
+}
+
+html.dark .hover\:bg-\[\#E8F8F0\]:hover,
+html.dark .hover\:bg-\[\#D4F3E4\]:hover,
+html.dark .hover\:bg-\[\#D1FAE5\]:hover {
+  background-color: rgba(21, 128, 61, 0.3);
+}
+
+html.dark .hover\:bg-amber-50:hover,
+html.dark .hover\:bg-\[\#FDE68A\]\/50:hover {
+  background-color: rgba(217, 119, 6, 0.24);
+}
+
+html.dark .hover\:bg-\[\#FDECEC\]:hover,
+html.dark .hover\:bg-\[\#FEF2F2\]:hover,
+html.dark .hover\:bg-red-100:hover {
+  background-color: rgba(239, 68, 68, 0.25);
+}
+
+html.dark .border-\[\#E8EBF2\],
+html.dark .border-\[\#E6EBE8\],
+html.dark .border-\[\#DCE5DF\],
+html.dark .border-\[\#F0F4F1\],
+html.dark .border-\[\#D0DFD5\],
+html.dark .border-\[\#CBD5E1\] {
+  border-color: #243241;
+}
+
+html.dark .hover\:border-\[\#D0DFD5\]:hover,
+html.dark .hover\:border-slate-300:hover {
+  border-color: #34475B;
+}
+
+html.dark .border-\[\#BBF7D0\],
+html.dark .border-\[\#D1FAE5\] {
+  border-color: rgba(21, 128, 61, 0.45);
+}
+
+html.dark .divide-\[\#E8EBF2\] > :not(:last-child),
+html.dark .divide-\[\#E6EBE8\] > :not(:last-child) {
+  border-color: #243241;
+}
+
+html.dark .border-\[\#FDE68A\],
+html.dark .border-\[\#F5A623\]\/40 {
+  border-color: rgba(217, 119, 6, 0.4);
+}
+
+html.dark .border-\[\#FECACA\],
+html.dark .border-\[\#F8CACA\] {
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+html.dark .text-\[\#182230\] {
+  color: #E6EDF5;
+}
+
+html.dark .text-\[\#0F3D2E\] {
+  color: #6EE7B7;
+}
+
+html.dark .text-\[\#5D677B\] {
+  color: #94A3B8;
+}
+
+html.dark .text-\[\#15803D\],
+html.dark .text-\[\#0E5A3C\],
+html.dark .text-\[\#0F766E\] {
+  color: #34D399;
+}
+
+html.dark .text-\[\#16A36A\] {
+  color: #4ADE80;
+}
+
+html.dark .text-\[\#B45309\],
+html.dark .text-\[\#92400E\],
+html.dark .text-\[\#D97706\],
+html.dark .text-amber-700,
+html.dark .hover\:text-amber-700:hover {
+  color: #FBBF24;
+}
+
+html.dark .text-\[\#DC2626\],
+html.dark .text-\[\#B91C1C\],
+html.dark .text-\[\#EF5350\] {
+  color: #F87171;
+}
+
+html.dark .hover\:text-\[\#182230\]:hover {
+  color: #F8FAFC;
+}
+
+html.dark .bg-white.text-\[\#0F3D2E\] {
+  background-color: #15803D;
+  color: #FFFFFF;
+}
+
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: #0F161F;
+  color: #E6EDF5;
+  border-color: #263545;
+}
+
+html.dark input:read-only {
+  background-color: #19232F;
+  color: #94A3B8;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748B;
+}
+
+html.dark .sidebar-scroll::-webkit-scrollbar-thumb,
+html.dark ::-webkit-scrollbar-thumb {
+  background: #2E3E50;
+}
+
+html.dark .sidebar-scroll::-webkit-scrollbar-thumb:hover,
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #3F536B;
 }
 
 .tabular-nums {

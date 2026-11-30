@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { usePreferences } from '../../context/PreferencesContext';
 
 export interface SearchableSelectOption {
   value: string;
@@ -31,9 +32,9 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   options,
   value,
   onChange,
-  placeholder = '-- Pilih opsi --',
-  searchPlaceholder = 'Cari pilihan...',
-  emptyText = 'Tidak ada pilihan yang cocok.',
+  placeholder,
+  searchPlaceholder,
+  emptyText,
   required = false,
   disabled = false,
   ariaLabel,
@@ -43,6 +44,10 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   align = 'left',
   minDropdownWidth = 220,
 }) => {
+  const { t } = usePreferences();
+  const resolvedPlaceholder = placeholder ?? t('-- Pilih opsi --', '-- Select option --');
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t('Cari pilihan...', 'Search options...');
+  const resolvedEmptyText = emptyText ?? t('Tidak ada pilihan yang cocok.', 'No matching options.');
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlightedIdx, setHighlightedIdx] = useState(0);
@@ -237,7 +242,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
         ref={triggerRef}
         type="button"
         disabled={disabled}
-        aria-label={ariaLabel || placeholder}
+        aria-label={ariaLabel || resolvedPlaceholder}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => {
@@ -250,7 +255,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             selectedOption ? 'text-[#182230]' : 'text-[#5D677B]'
           }`}
         >
-          {selectedOption ? selectedOption.label : placeholder}
+          {selectedOption ? selectedOption.label : resolvedPlaceholder}
         </span>
         <ChevronDown
           className={`w-4 h-4 text-[#5D677B] shrink-0 transition-transform duration-150 ${
@@ -266,7 +271,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             ref={menuRef}
             data-searchable-select-portal="true"
             role="listbox"
-            aria-label={ariaLabel || placeholder}
+            aria-label={ariaLabel || resolvedPlaceholder}
             style={{
               position: 'fixed',
               top: `${coords.top}px`,
@@ -288,8 +293,8 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                     setHighlightedIdx(0);
                   }}
                   onKeyDown={handleSearchKeyDown}
-                  placeholder={searchPlaceholder}
-                  aria-label={searchPlaceholder}
+                  placeholder={resolvedSearchPlaceholder}
+                  aria-label={resolvedSearchPlaceholder}
                   className="w-full pl-8 pr-7 py-1.5 text-xs border border-[#DCE5DF] rounded-xl bg-white text-[#182230] placeholder:text-[#5D677B]/75 focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
                 />
                 {query && (
@@ -300,7 +305,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                       setHighlightedIdx(0);
                       searchInputRef.current?.focus();
                     }}
-                    aria-label="Hapus kata kunci pencarian"
+                    aria-label={t('Hapus kata kunci pencarian', 'Clear search query')}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5D677B] hover:text-[#182230]"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -317,7 +322,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             >
               {filteredOptions.length === 0 ? (
                 <p className="px-3 py-4 text-xs text-center text-[#5D677B]">
-                  {emptyText}
+                  {resolvedEmptyText}
                 </p>
               ) : (
                 filteredOptions.map((opt, idx) => {

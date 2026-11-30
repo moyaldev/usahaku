@@ -11,11 +11,14 @@ import {
   Store,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
+import { usePreferences } from '../../context/PreferencesContext';
 import { normalizeLicenseCode } from '../../utils/licenseUtils';
 import { PWAInstallButton } from '../ui/PWAInstallButton';
+import { ThemeLanguageControls } from '../ui/ThemeLanguageControls';
 
 export const LicenseGateScreen: React.FC = () => {
   const { user, accessGrant, activateLicenseCode, logout, notify } = useStore();
+  const { t } = usePreferences();
   const [codeInput, setCodeInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -69,7 +72,7 @@ export const LicenseGateScreen: React.FC = () => {
                 UsahaKu
               </span>
               <span className="block text-xs text-white/75 mt-1">
-                Akses Eksklusif Pembeli Resmi
+                {t('Akses Eksklusif Pembeli Resmi', 'Exclusive Official Buyer Access')}
               </span>
             </div>
           </div>
@@ -77,13 +80,19 @@ export const LicenseGateScreen: React.FC = () => {
           <div className="mt-10 space-y-3 max-w-md">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/15 border border-white/20 text-xs font-semibold text-[#DDF7EC]">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Lisensi 1 Kode = 1 Akun Google</span>
+              <span>{t('Lisensi 1 Kode = 1 Akun Google', 'License 1 Code = 1 Google Account')}</span>
             </span>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-snug text-white">
-              Aktifkan lisensi Anda untuk mulai mencatat usaha.
+              {t(
+                'Aktifkan lisensi Anda untuk mulai mencatat usaha.',
+                'Activate your license to start managing your business.'
+              )}
             </h1>
             <p className="text-sm text-white/80 leading-relaxed">
-              Setiap kode lisensi dari Lynk.id terikat secara eksklusif ke satu akun Google agar tidak bisa disalahgunakan atau disebarluaskan.
+              {t(
+                'Setiap kode lisensi dari Lynk.id terikat secara eksklusif ke satu akun Google agar tidak bisa disalahgunakan atau disebarluaskan.',
+                'Each Lynk.id license key is exclusively bound to one Google account to prevent unauthorized sharing.'
+              )}
             </p>
           </div>
         </div>
@@ -91,7 +100,7 @@ export const LicenseGateScreen: React.FC = () => {
         <div className="mt-8 space-y-3 max-w-md">
           <div className="p-4 rounded-2xl bg-white/10 border border-white/15 space-y-2.5">
             <p className="text-xs font-bold text-[#DDF7EC] uppercase tracking-wider">
-              Cara Aktivasi Pembeli Lynk.id
+              {t('Cara Aktivasi Pembeli Lynk.id', 'Lynk.id Buyer Activation Steps')}
             </p>
             <ol className="space-y-2 text-xs text-white/85 leading-relaxed">
               <li className="flex items-start gap-2">
@@ -99,8 +108,10 @@ export const LicenseGateScreen: React.FC = () => {
                   1
                 </span>
                 <span>
-                  Buka email / halaman produk digital Anda di <strong>Lynk.id</strong> dan salin{' '}
-                  <strong>Kode Lisensi</strong> (contoh: <code className="font-mono">USK-XXXX-XXXX-XXXX</code>).
+                  {t(
+                    'Buka email / halaman produk digital Anda di Lynk.id dan salin Kode Lisensi (contoh: USK-XXXX-XXXX-XXXX).',
+                    'Open your Lynk.id purchase email/digital product page and copy your License Key (e.g., USK-XXXX-XXXX-XXXX).'
+                  )}
                 </span>
               </li>
               <li className="flex items-start gap-2">
@@ -108,7 +119,10 @@ export const LicenseGateScreen: React.FC = () => {
                   2
                 </span>
                 <span>
-                  Tempelkan kode pada formulir di samping lalu klik <strong>Aktifkan Lisensi</strong>.
+                  {t(
+                    'Tempelkan kode pada formulir di samping lalu klik Aktifkan Lisensi.',
+                    'Paste the code into the form and click Activate License.'
+                  )}
                 </span>
               </li>
               <li className="flex items-start gap-2">
@@ -116,7 +130,10 @@ export const LicenseGateScreen: React.FC = () => {
                   3
                 </span>
                 <span>
-                  Jika penjual mendaftarkan email Google Anda ke whitelist, cukup masuk ulang atau hubungi penjual dengan menyalin email Anda.
+                  {t(
+                    'Jika penjual mendaftarkan email Google Anda ke whitelist, cukup masuk ulang atau hubungi penjual dengan menyalin email Anda.',
+                    'If the seller whitelisted your Google email, simply sign in again or contact the seller with your email.'
+                  )}
                 </span>
               </li>
             </ol>
@@ -125,7 +142,10 @@ export const LicenseGateScreen: React.FC = () => {
       </div>
 
       {/* Right Activation Card */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-12">
+      <div className="flex-1 flex flex-col items-center justify-center p-6 sm:p-12">
+        <div className="w-full max-w-md flex justify-end mb-3">
+          <ThemeLanguageControls variant="auth" />
+        </div>
         <div className="w-full max-w-md bg-white border border-[#DCE5DF] rounded-2xl p-7 sm:p-9 shadow-[0_8px_28px_rgba(15,61,46,0.08)] space-y-6">
           {/* Active Google Account */}
           <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F8FBF9] border border-[#E6EBE8]">
@@ -166,7 +186,7 @@ export const LicenseGateScreen: React.FC = () => {
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#5D677B] hover:text-[#DC2626] hover:bg-[#FEF2F2] rounded-lg transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>Ganti</span>
+                <span>{t('Ganti', 'Switch')}</span>
               </button>
             </div>
           </div>
@@ -177,9 +197,14 @@ export const LicenseGateScreen: React.FC = () => {
                 <KeyRound className="w-4 h-4" />
               </span>
               <div>
-                <h2 className="text-lg font-bold text-[#182230]">Aktivasi Lisensi UsahaKu</h2>
+                <h2 className="text-lg font-bold text-[#182230]">
+                  {t('Aktivasi Lisensi UsahaKu', 'Activate UsahaKu License')}
+                </h2>
                 <p className="text-xs text-[#5D677B]">
-                  Masukkan kode lisensi pembelian Anda dari Lynk.id.
+                  {t(
+                    'Masukkan kode lisensi pembelian Anda dari Lynk.id.',
+                    'Enter your purchase license key from Lynk.id.'
+                  )}
                 </p>
               </div>
             </div>
@@ -189,7 +214,10 @@ export const LicenseGateScreen: React.FC = () => {
             <div className="p-3.5 rounded-xl bg-[#FEF5E7] border border-[#F5A623]/40 text-xs text-[#92400E] flex items-start gap-2.5 leading-relaxed">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#D97706]" />
               <span>
-                Akses lisensi sebelumnya pada akun ini sedang dinonaktifkan oleh penjual. Anda dapat memasukkan kode lisensi baru atau menghubungi penjual.
+                {t(
+                  'Akses lisensi sebelumnya pada akun ini sedang dinonaktifkan oleh penjual. Anda dapat memasukkan kode lisensi baru atau menghubungi penjual.',
+                  'The previous license on this account has been revoked by the seller. Enter a new license key or contact the seller.'
+                )}
               </span>
             </div>
           )}
@@ -206,7 +234,7 @@ export const LicenseGateScreen: React.FC = () => {
                 htmlFor="license-code-input"
                 className="block text-xs font-semibold text-[#182230] mb-1.5"
               >
-                Kode Lisensi Resmi
+                {t('Kode Lisensi Resmi', 'Official License Key')}
               </label>
               <input
                 id="license-code-input"
@@ -229,7 +257,11 @@ export const LicenseGateScreen: React.FC = () => {
               className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_6px_16px_rgba(21,128,61,0.24)] transition-colors disabled:opacity-55 disabled:cursor-not-allowed min-h-[46px]"
             >
               <Sparkles className="w-4 h-4 shrink-0" />
-              <span>{submitting ? 'Memverifikasi Lisensi...' : 'Aktifkan Lisensi Sekarang'}</span>
+              <span>
+                {submitting
+                  ? t('Memverifikasi Lisensi...', 'Verifying License...')
+                  : t('Aktifkan Lisensi Sekarang', 'Activate License Now')}
+              </span>
             </button>
           </form>
 
@@ -237,7 +269,10 @@ export const LicenseGateScreen: React.FC = () => {
             <div className="flex items-start gap-2.5 text-xs text-[#5D677B]">
               <MailCheck className="w-4 h-4 text-[#15803D] shrink-0 mt-0.5" />
               <p className="leading-relaxed">
-                Membeli via pendaftaran email di Lynk.id? Pastikan akun Google yang login di atas sama persis dengan email saat checkout.
+                {t(
+                  'Membeli via pendaftaran email di Lynk.id? Pastikan akun Google yang login di atas sama persis dengan email saat checkout.',
+                  'Purchased via email registration on Lynk.id? Make sure the Google account signed in above matches your checkout email.'
+                )}
               </p>
             </div>
             <div className="flex justify-center pt-1">

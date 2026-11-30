@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { usePreferences } from '../../context/PreferencesContext';
 
 interface ModalProps {
   isOpen: boolean;
@@ -18,6 +19,8 @@ export const Modal: React.FC<ModalProps> = ({
   maxWidthClass = 'max-w-xl',
   children,
 }) => {
+  const { t } = usePreferences();
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -58,7 +61,7 @@ export const Modal: React.FC<ModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup jendela"
+            aria-label={t('Tutup jendela', 'Close dialog')}
             className="p-2 -mr-1.5 text-[#5D677B] hover:text-[#182230] hover:bg-white border border-transparent hover:border-[#E6EBE8] rounded-xl transition-colors shrink-0"
           >
             <X className="w-4 h-4" />

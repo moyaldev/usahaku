@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Modal } from './Modal';
+import { usePreferences } from '../../context/PreferencesContext';
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -19,10 +20,14 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onConfirm,
   title,
   description,
-  confirmLabel = 'Ya, Lanjutkan',
-  cancelLabel = 'Batal',
+  confirmLabel,
+  cancelLabel,
   tone = 'danger',
 }) => {
+  const { t } = usePreferences();
+  const resolvedConfirm = confirmLabel ?? t('Ya, Lanjutkan', 'Yes, Continue');
+  const resolvedCancel = cancelLabel ?? t('Batal', 'Cancel');
+
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} maxWidthClass="max-w-md">
       <div className="flex items-start gap-3.5">
@@ -44,7 +49,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           onClick={onClose}
           className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E6EBE8] rounded-xl hover:bg-[#F4F8F5] transition-colors whitespace-nowrap shrink-0"
         >
-          {cancelLabel}
+          {resolvedCancel}
         </button>
         <button
           type="button"
@@ -58,7 +63,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               : 'bg-[#D97706] hover:bg-[#B45309]'
           }`}
         >
-          {confirmLabel}
+          {resolvedConfirm}
         </button>
       </div>
     </Modal>

@@ -11,6 +11,7 @@ import {
 } from '../../utils/dateSearch';
 import { toISODateLocal } from '../../utils/formatters';
 import { SearchableSelect } from './SearchableSelect';
+import { usePreferences } from '../../context/PreferencesContext';
 
 interface SmartDateInputProps {
   value: string;
@@ -26,11 +27,13 @@ export const SmartDateInput: React.FC<SmartDateInputProps> = ({
   value,
   onChange,
   required = false,
-  placeholder = 'Pilih tanggal',
+  placeholder,
   ariaLabel,
   className = '',
   align = 'left',
 }) => {
+  const { t } = usePreferences();
+  const resolvedPlaceholder = placeholder ?? t('Pilih tanggal', 'Select date');
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -208,13 +211,13 @@ export const SmartDateInput: React.FC<SmartDateInputProps> = ({
       <button
         ref={triggerRef}
         type="button"
-        aria-label={ariaLabel || placeholder}
+        aria-label={ariaLabel || resolvedPlaceholder}
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
         className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm font-mono text-[#182230] bg-white border border-[#DCE5DF] hover:border-[#15803D]/60 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all text-left"
       >
         <span className="truncate">
-          {value ? formatReadableDateWithDay(value) : placeholder}
+          {value ? formatReadableDateWithDay(value) : resolvedPlaceholder}
         </span>
         <Calendar className="w-4 h-4 text-[#15803D] shrink-0" />
       </button>
@@ -241,7 +244,7 @@ export const SmartDateInput: React.FC<SmartDateInputProps> = ({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={handleSearchKeyDown}
-                  placeholder="Cari tgl, hari, bulan, tahun (cth: 17 Agu 2026 / Jumat)"
+                  placeholder={t('Cari tgl, hari, bulan, tahun (cth: 17 Agu 2026 / Jumat)', 'Search date, day, month, year...')}
                   className="w-full pl-8 pr-7 py-2 text-xs border border-[#DCE5DF] rounded-xl bg-[#FAFDFB] text-[#182230] placeholder:text-[#5D677B]/75 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
                   autoFocus
                 />
@@ -249,7 +252,7 @@ export const SmartDateInput: React.FC<SmartDateInputProps> = ({
                   <button
                     type="button"
                     onClick={() => setQuery('')}
-                    aria-label="Hapus pencarian tanggal"
+                    aria-label={t('Hapus pencarian tanggal', 'Clear date search')}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5D677B] hover:text-[#182230]"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -389,14 +392,14 @@ export const SmartDateInput: React.FC<SmartDateInputProps> = ({
                 onClick={() => handleSelectIso(todayIso)}
                 className="px-2.5 py-1 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-md transition-colors"
               >
-                Hari Ini
+                {t('Hari Ini', 'Today')}
               </button>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 className="px-2.5 py-1 text-xs font-medium text-[#5D677B] hover:text-[#182230]"
               >
-                Tutup
+                {t('Tutup', 'Close')}
               </button>
             </div>
           </div>,

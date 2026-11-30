@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { usePreferences } from '../context/PreferencesContext';
 import { OrderAgenda, OrderStatus } from '../types/business';
 import { formatDateID, formatIDR, toISODateLocal } from '../utils/formatters';
 import {
@@ -28,17 +29,42 @@ import { SmartDateInput } from '../components/ui/SmartDateInput';
 import { CollapsibleCard } from '../components/ui/CollapsibleCard';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
 
-const STATUS_OPTIONS: { value: OrderStatus; label: string; colorClass: string }[] = [
-  { value: 'menunggu', label: 'Menunggu', colorClass: 'text-amber-700' },
-  { value: 'diproses', label: 'Diproses', colorClass: 'text-[#0F766E]' },
-  { value: 'selesai', label: 'Selesai', colorClass: 'text-[#16A36A]' },
-  { value: 'dibatalkan', label: 'Dibatalkan', colorClass: 'text-[#EF5350]' },
+const STATUS_OPTIONS: { value: OrderStatus; labelId: string; labelEn: string; colorClass: string }[] = [
+  { value: 'menunggu', labelId: 'Menunggu', labelEn: 'Pending', colorClass: 'text-amber-700' },
+  { value: 'diproses', labelId: 'Diproses', labelEn: 'Processing', colorClass: 'text-[#0F766E]' },
+  { value: 'selesai', labelId: 'Selesai', labelEn: 'Completed', colorClass: 'text-[#16A36A]' },
+  { value: 'dibatalkan', labelId: 'Dibatalkan', labelEn: 'Cancelled', colorClass: 'text-[#EF5350]' },
 ];
 
 const WEEKDAYS_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const WEEKDAYS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MONTH_NAMES_EN = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const WEEKDAY_NAMES_EN = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 
 export const OrdersCalendarPage: React.FC = () => {
   const { data, addOrder, updateOrder, updateOrderStatus, deleteOrder } = useStore();
+  const { t, language } = usePreferences();
 
   const [viewMode, setViewMode] = useState<'daftar' | 'kalender'>('kalender');
   const [statusFilter, setStatusFilter] = useState<'semua' | OrderStatus>('semua');
@@ -141,7 +167,7 @@ export const OrdersCalendarPage: React.FC = () => {
       judul: judul.trim(),
       tipe,
       customerId: customerId || undefined,
-      customerName: customerName.trim() || 'Internal / Umum',
+      customerName: customerName.trim() || t('Internal / Umum', 'Internal / General'),
       kontak: kontak.trim(),
       produkRingkasan: produkRingkasan.trim(),
       estimasiNilai: Math.max(0, Number(estimasiNilai) || 0),
@@ -231,7 +257,7 @@ export const OrdersCalendarPage: React.FC = () => {
     return '';
   }, [selectedDate, cursorYear, cursorMonth]);
 
-  const monthLabel = new Intl.DateTimeFormat('id-ID', {
+  const monthLabel = new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'id-ID', {
     month: 'long',
     year: 'numeric',
   }).format(calendarCursor);
@@ -244,13 +270,22 @@ export const OrdersCalendarPage: React.FC = () => {
     [data.orders, todayStr]
   );
 
+  const weekdaysHeader = language === 'en' ? WEEKDAYS_EN : WEEKDAYS_ID;
+  const monthNames = language === 'en' ? MONTH_NAMES_EN : MONTH_NAMES_ID;
+  const weekdayNames = language === 'en' ? WEEKDAY_NAMES_EN : WEEKDAY_NAMES_ID;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-[#182230]">Pesanan &amp; Kalender Agenda Usaha</h2>
+          <h2 className="text-xl font-bold text-[#182230]">
+            {t('Pesanan & Kalender Agenda Usaha', 'Orders & Business Agenda Calendar')}
+          </h2>
           <p className="text-sm text-[#5D677B] mt-0.5">
-            Kelola pre-order pelanggan, tenggat waktu pengiriman, dan pengingat aktivitas usaha.
+            {t(
+              'Kelola pre-order pelanggan, tenggat waktu pengiriman, dan pengingat aktivitas usaha.',
+              'Manage customer pre-orders, delivery deadlines, and business activity reminders.'
+            )}
           </p>
         </div>
         <button
@@ -259,16 +294,19 @@ export const OrdersCalendarPage: React.FC = () => {
           className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
-          <span>Tambah Pesanan / Agenda</span>
+          <span>{t('Tambah Pesanan / Agenda', 'Add Order / Agenda')}</span>
         </button>
       </div>
 
       {/* Pengingat Aktif Hari Ini (Dropdown List, bukan box alert) */}
       {urgentReminders.length > 0 && (
         <CollapsibleCard
-          title="Perlu Perhatian Hari Ini"
-          subtitle="Klik untuk melihat pesanan atau agenda yang jatuh tempo hari ini"
-          countLabel={`${urgentReminders.length} item`}
+          title={t('Perlu Perhatian Hari Ini', 'Needs Attention Today')}
+          subtitle={t(
+            'Klik untuk melihat pesanan atau agenda yang jatuh tempo hari ini',
+            'Click to view orders or agenda items due today'
+          )}
+          countLabel={t(`${urgentReminders.length} item`, `${urgentReminders.length} items`)}
           tone="warning"
           defaultOpen={false}
           icon={<Clock className="w-4 h-4 text-[#D97706]" />}
@@ -282,7 +320,7 @@ export const OrdersCalendarPage: React.FC = () => {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#182230] truncate">{u.judul}</p>
                   <p className="text-xs text-[#5D677B]">
-                    {u.customerName} · Tenggat{' '}
+                    {u.customerName} · {t('Tenggat', 'Due')}{' '}
                     <span className="font-mono font-medium">{formatDateID(u.tenggatWaktu)}</span>
                   </p>
                 </div>
@@ -297,7 +335,7 @@ export const OrdersCalendarPage: React.FC = () => {
                     }}
                     className="px-3 py-1.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-lg transition-colors whitespace-nowrap"
                   >
-                    Lihat Tanggal
+                    {t('Lihat Tanggal', 'View Date')}
                   </button>
                 </div>
               </li>
@@ -318,7 +356,7 @@ export const OrdersCalendarPage: React.FC = () => {
                 : 'text-[#5D677B] hover:text-[#182230]'
             }`}
           >
-            Kalender &amp; Daftar
+            {t('Kalender & Daftar', 'Calendar & List')}
           </button>
           <button
             type="button"
@@ -332,7 +370,7 @@ export const OrdersCalendarPage: React.FC = () => {
                 : 'text-[#5D677B] hover:text-[#182230]'
             }`}
           >
-            Tabel Lengkap ({data.orders.length})
+            {t('Tabel Lengkap', 'Full Table')} ({data.orders.length})
           </button>
         </div>
 
@@ -343,21 +381,21 @@ export const OrdersCalendarPage: React.FC = () => {
               onClick={() => setSelectedDate('')}
               className="px-2.5 py-1.5 text-xs font-medium text-[#15803D] bg-[#E8F8F0] border border-[#15803D]/20 rounded-lg"
             >
-              Tanggal: {formatDateID(selectedDate)} ×
+              {t('Tanggal:', 'Date:')} {formatDateID(selectedDate)} ×
             </button>
           )}
           <SearchableSelect
             className="w-44"
             size="sm"
-            ariaLabel="Filter status agenda"
+            ariaLabel={t('Filter status agenda', 'Filter agenda status')}
             value={statusFilter}
             onChange={(val) => setStatusFilter(val as 'semua' | OrderStatus)}
-            searchPlaceholder="Cari status..."
+            searchPlaceholder={t('Cari status...', 'Search status...')}
             options={[
-              { value: 'semua', label: 'Semua Status' },
+              { value: 'semua', label: t('Semua Status', 'All Statuses') },
               ...STATUS_OPTIONS.map((s) => ({
                 value: s.value,
-                label: `Status: ${s.label}`,
+                label: `${t('Status:', 'Status:')} ${language === 'en' ? s.labelEn : s.labelId}`,
               })),
             ]}
           />
@@ -379,7 +417,7 @@ export const OrdersCalendarPage: React.FC = () => {
                       (prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
                     )
                   }
-                  aria-label="Bulan sebelumnya"
+                  aria-label={t('Bulan sebelumnya', 'Previous month')}
                   className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F4F8F5] border border-[#E6EBE8] rounded-xl transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -391,7 +429,7 @@ export const OrdersCalendarPage: React.FC = () => {
                     type="button"
                     onClick={() => setDateSearchOpen((prev) => !prev)}
                     aria-expanded={dateSearchOpen}
-                    aria-label="Buka card cari tanggal"
+                    aria-label={t('Buka card cari tanggal', 'Open date search card')}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-colors ${
                       dateSearchOpen
                         ? 'bg-[#15803D] text-white border-[#15803D] shadow-xs'
@@ -399,29 +437,32 @@ export const OrdersCalendarPage: React.FC = () => {
                     }`}
                   >
                     <CalendarIcon className="w-3.5 h-3.5" />
-                    <span>Hari Ini</span>
+                    <span>{t('Hari Ini', 'Today')}</span>
                   </button>
 
                   {dateSearchOpen && (
                     <div
                       role="dialog"
-                      aria-label="Card Pencarian Tanggal"
+                      aria-label={t('Card Pencarian Tanggal', 'Date Search Card')}
                       className="absolute right-0 mt-2 w-[min(90vw,400px)] bg-white border border-[#DCE5DF] rounded-2xl shadow-[0_20px_48px_-10px_rgba(15,61,46,0.22)] overflow-hidden z-40 animate-modal-in"
                     >
                       <div className="h-1 w-full bg-gradient-to-r from-[#0F3D2E] via-[#15803D] to-[#16A34A]" />
                       <div className="px-4 py-3 bg-[#F8FBF9] border-b border-[#E6EBE8] flex items-start justify-between gap-3">
                         <div>
                           <h4 className="text-sm font-bold text-[#0F3D2E]">
-                            Cari Tanggal, Hari, Bulan &amp; Tahun
+                            {t('Cari Tanggal, Hari, Bulan & Tahun', 'Search Date, Day, Month & Year')}
                           </h4>
                           <p className="text-[11px] text-[#5D677B] mt-0.5">
-                            Ketik langsung atau pilih komponen tanggal yang ingin dituju.
+                            {t(
+                              'Ketik langsung atau pilih komponen tanggal yang ingin dituju.',
+                              'Type directly or choose date components to jump to.'
+                            )}
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => setDateSearchOpen(false)}
-                          aria-label="Tutup card cari tanggal"
+                          aria-label={t('Tutup card cari tanggal', 'Close date search card')}
                           className="p-1.5 text-[#5D677B] hover:text-[#182230] hover:bg-white rounded-lg border border-transparent hover:border-[#E6EBE8] transition-colors shrink-0"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -449,15 +490,21 @@ export const OrdersCalendarPage: React.FC = () => {
                                 }
                               }
                             }}
-                            placeholder="Cth: 17 Agu 2026, Jumat, Desember 2026..."
-                            aria-label="Cari tanggal, hari, bulan, dan tahun pada kalender"
+                            placeholder={t(
+                              'Cth: 17 Agu 2026, Jumat, Desember 2026...',
+                              'E.g.: 17 Aug 2026, Friday, December 2026...'
+                            )}
+                            aria-label={t(
+                              'Cari tanggal, hari, bulan, dan tahun pada kalender',
+                              'Search date, day, month, and year on calendar'
+                            )}
                             className="w-full pl-8 pr-8 py-2 text-xs border border-[#DCE5DF] rounded-xl bg-[#FAFDFB] text-[#182230] placeholder:text-[#5D677B]/75 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
                           />
                           {calendarSearch && (
                             <button
                               type="button"
                               onClick={() => setCalendarSearch('')}
-                              aria-label="Hapus pencarian kalender"
+                              aria-label={t('Hapus pencarian kalender', 'Clear calendar search')}
                               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5D677B] hover:text-[#182230]"
                             >
                               <X className="w-3.5 h-3.5" />
@@ -469,25 +516,25 @@ export const OrdersCalendarPage: React.FC = () => {
                         <div className="grid grid-cols-2 gap-2">
                           <div>
                             <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
-                              Tanggal
+                              {t('Tanggal', 'Date')}
                             </label>
                             <SearchableSelect
                               size="sm"
                               minDropdownWidth={160}
-                              ariaLabel="Lompat langsung ke tanggal"
+                              ariaLabel={t('Lompat langsung ke tanggal', 'Jump to date')}
                               value={selectedDayInCursorMonth}
                               onChange={(val) => {
                                 if (val) handleJumpToDay(Number(val));
                                 else setSelectedDate('');
                               }}
-                              placeholder="Pilih Tgl"
-                              searchPlaceholder="Cari tanggal..."
+                              placeholder={t('Pilih Tgl', 'Select Date')}
+                              searchPlaceholder={t('Cari tanggal...', 'Search date...')}
                               options={[
-                                { value: '', label: 'Pilih Tgl' },
+                                { value: '', label: t('Pilih Tgl', 'Select Date') },
                                 ...Array.from({ length: daysInCursorMonth }, (_, i) => i + 1).map(
                                   (d) => ({
                                     value: String(d),
-                                    label: `Tanggal ${d}`,
+                                    label: t(`Tanggal ${d}`, `Day ${d}`),
                                   })
                                 ),
                               ]}
@@ -496,12 +543,12 @@ export const OrdersCalendarPage: React.FC = () => {
 
                           <div>
                             <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
-                              Hari
+                              {t('Hari', 'Weekday')}
                             </label>
                             <SearchableSelect
                               size="sm"
                               minDropdownWidth={160}
-                              ariaLabel="Cari berdasarkan hari"
+                              ariaLabel={t('Cari berdasarkan hari', 'Search by weekday')}
                               value={
                                 parsedCalendarSearch.targetWeekday !== undefined
                                   ? String(parsedCalendarSearch.targetWeekday)
@@ -519,11 +566,11 @@ export const OrdersCalendarPage: React.FC = () => {
                                   );
                                 }
                               }}
-                              placeholder="Semua Hari"
-                              searchPlaceholder="Cari nama hari..."
+                              placeholder={t('Semua Hari', 'All Days')}
+                              searchPlaceholder={t('Cari nama hari...', 'Search weekday...')}
                               options={[
-                                { value: '', label: 'Semua Hari' },
-                                ...WEEKDAY_NAMES_ID.map((wName, idx) => ({
+                                { value: '', label: t('Semua Hari', 'All Days') },
+                                ...weekdayNames.map((wName, idx) => ({
                                   value: String(idx),
                                   label: wName,
                                 })),
@@ -533,18 +580,18 @@ export const OrdersCalendarPage: React.FC = () => {
 
                           <div>
                             <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
-                              Bulan
+                              {t('Bulan', 'Month')}
                             </label>
                             <SearchableSelect
                               size="sm"
                               minDropdownWidth={170}
-                              ariaLabel="Lompat langsung ke bulan"
+                              ariaLabel={t('Lompat langsung ke bulan', 'Jump to month')}
                               value={String(cursorMonth)}
                               onChange={(val) =>
                                 setCalendarCursor(new Date(cursorYear, Number(val), 1))
                               }
-                              searchPlaceholder="Cari bulan..."
-                              options={MONTH_NAMES_ID.map((mName, idx) => ({
+                              searchPlaceholder={t('Cari bulan...', 'Search month...')}
+                              options={monthNames.map((mName, idx) => ({
                                 value: String(idx),
                                 label: mName,
                               }))}
@@ -553,17 +600,17 @@ export const OrdersCalendarPage: React.FC = () => {
 
                           <div>
                             <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
-                              Tahun
+                              {t('Tahun', 'Year')}
                             </label>
                             <SearchableSelect
                               size="sm"
                               minDropdownWidth={150}
-                              ariaLabel="Lompat langsung ke tahun"
+                              ariaLabel={t('Lompat langsung ke tahun', 'Jump to year')}
                               value={String(cursorYear)}
                               onChange={(val) =>
                                 setCalendarCursor(new Date(Number(val), cursorMonth, 1))
                               }
-                              searchPlaceholder="Cari tahun..."
+                              searchPlaceholder={t('Cari tahun...', 'Search year...')}
                               options={calendarYearOptions.map((y) => ({
                                 value: String(y),
                                 label: String(y),
@@ -578,7 +625,8 @@ export const OrdersCalendarPage: React.FC = () => {
                             {parsedCalendarSearch.matchingIsosInView.length > 0 ? (
                               <div className="space-y-1.5">
                                 <span className="block text-[11px] font-semibold text-[#5D677B]">
-                                  Tanggal ditemukan ({parsedCalendarSearch.matchingIsosInView.length}):
+                                  {t('Tanggal ditemukan', 'Matching dates')} (
+                                  {parsedCalendarSearch.matchingIsosInView.length}):
                                 </span>
                                 <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
                                   {parsedCalendarSearch.matchingIsosInView.map((iso) => (
@@ -603,8 +651,14 @@ export const OrdersCalendarPage: React.FC = () => {
                             ) : (
                               <p className="text-[11px] text-[#5D677B]">
                                 {parsedCalendarSearch.hint
-                                  ? `Menampilkan ${parsedCalendarSearch.hint}. Pilih tanggal langsung atau ketik angka tanggal.`
-                                  : 'Ketik angka tanggal, nama hari, bulan, atau tahun.'}
+                                  ? t(
+                                      `Menampilkan ${parsedCalendarSearch.hint}. Pilih tanggal langsung atau ketik angka tanggal.`,
+                                      `Showing ${parsedCalendarSearch.hint}. Pick a date directly or type a day number.`
+                                    )
+                                  : t(
+                                      'Ketik angka tanggal, nama hari, bulan, atau tahun.',
+                                      'Type a day number, weekday, month, or year.'
+                                    )}
                               </p>
                             )}
                           </div>
@@ -623,14 +677,14 @@ export const OrdersCalendarPage: React.FC = () => {
                             }}
                             className="px-3 py-1.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-xl transition-colors"
                           >
-                            Pilih Hari Ini ({formatReadableDateWithDay(todayStr)})
+                            {t('Pilih Hari Ini', 'Pick Today')} ({formatReadableDateWithDay(todayStr)})
                           </button>
                           <button
                             type="button"
                             onClick={() => setDateSearchOpen(false)}
                             className="px-3 py-1.5 text-xs font-medium text-[#5D677B] hover:text-[#182230] hover:bg-[#F4F8F5] rounded-xl transition-colors"
                           >
-                            Tutup
+                            {t('Tutup', 'Close')}
                           </button>
                         </div>
                       </div>
@@ -645,7 +699,7 @@ export const OrdersCalendarPage: React.FC = () => {
                       (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
                     )
                   }
-                  aria-label="Bulan berikutnya"
+                  aria-label={t('Bulan berikutnya', 'Next month')}
                   className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F4F8F5] border border-[#E6EBE8] rounded-xl transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -654,7 +708,7 @@ export const OrdersCalendarPage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-7 gap-1 mt-4 text-center text-xs font-semibold text-[#5D677B]">
-              {WEEKDAYS_ID.map((w) => (
+              {weekdaysHeader.map((w) => (
                 <div key={w} className="py-1.5">
                   {w}
                 </div>
@@ -699,7 +753,7 @@ export const OrdersCalendarPage: React.FC = () => {
                     {dayOrders.length > 0 && (
                       <div className="space-y-0.5 overflow-hidden">
                         <p className="text-[10px] font-semibold text-[#16A36A] truncate">
-                          {dayOrders.length} agenda
+                          {dayOrders.length} {t('agenda', 'items')}
                         </p>
                       </div>
                     )}
@@ -713,9 +767,11 @@ export const OrdersCalendarPage: React.FC = () => {
           <div className="xl:col-span-5">
             <CollapsibleCard
               title={
-                selectedDate ? `Agenda ${formatDateID(selectedDate)}` : 'Daftar Agenda & Pesanan'
+                selectedDate
+                  ? `${t('Agenda', 'Agenda')} ${formatDateID(selectedDate)}`
+                  : t('Daftar Agenda & Pesanan', 'Agenda & Orders List')
               }
-              countLabel={`${filteredOrders.length} item`}
+              countLabel={t(`${filteredOrders.length} item`, `${filteredOrders.length} items`)}
               headerAction={
                 selectedDate ? (
                   <button
@@ -723,7 +779,7 @@ export const OrdersCalendarPage: React.FC = () => {
                     onClick={() => openAdd(selectedDate)}
                     className="text-xs font-semibold text-[#15803D] hover:underline whitespace-nowrap"
                   >
-                    + Tambah
+                    + {t('Tambah', 'Add')}
                   </button>
                 ) : undefined
               }
@@ -731,7 +787,10 @@ export const OrdersCalendarPage: React.FC = () => {
               {filteredOrders.length === 0 ? (
                 <div className="py-10 text-center">
                   <p className="text-sm text-[#5D677B]">
-                    Tidak ada agenda atau pesanan di filter ini.
+                    {t(
+                      'Tidak ada agenda atau pesanan di filter ini.',
+                      'No agenda or orders match this filter.'
+                    )}
                   </p>
                 </div>
               ) : (
@@ -741,8 +800,11 @@ export const OrdersCalendarPage: React.FC = () => {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="text-xs text-[#5D677B]">
-                            {ord.tipe === 'pengingat' ? 'Pengingat Usaha' : 'Pesanan Pelanggan'} ·
-                            Tenggat <span className="font-mono">{formatDateID(ord.tenggatWaktu)}</span>
+                            {ord.tipe === 'pengingat'
+                              ? t('Pengingat Usaha', 'Business Reminder')
+                              : t('Pesanan Pelanggan', 'Customer Order')}{' '}
+                            · {t('Tenggat', 'Due')}{' '}
+                            <span className="font-mono">{formatDateID(ord.tenggatWaktu)}</span>
                           </p>
                           <p className="text-sm font-semibold text-[#182230] mt-0.5">{ord.judul}</p>
                           <p className="text-xs text-[#5D677B] mt-0.5">
@@ -762,15 +824,15 @@ export const OrdersCalendarPage: React.FC = () => {
                           className="w-36"
                           size="sm"
                           minDropdownWidth={165}
-                          ariaLabel={`Ubah status ${ord.judul}`}
+                          ariaLabel={t(`Ubah status ${ord.judul}`, `Change status ${ord.judul}`)}
                           value={ord.status}
                           onChange={(val) =>
                             updateOrderStatus(ord.id, val as OrderStatus)
                           }
-                          searchPlaceholder="Cari status..."
+                          searchPlaceholder={t('Cari status...', 'Search status...')}
                           options={STATUS_OPTIONS.map((st) => ({
                             value: st.value,
-                            label: st.label,
+                            label: language === 'en' ? st.labelEn : st.labelId,
                           }))}
                         />
 
@@ -778,7 +840,7 @@ export const OrdersCalendarPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openEdit(ord)}
-                            aria-label={`Edit ${ord.judul}`}
+                            aria-label={`${t('Edit', 'Edit')} ${ord.judul}`}
                             className="p-1.5 text-[#5D677B]/75 hover:text-[#182230] rounded-lg"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
@@ -786,7 +848,7 @@ export const OrdersCalendarPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(ord)}
-                            aria-label={`Hapus ${ord.judul}`}
+                            aria-label={`${t('Hapus', 'Delete')} ${ord.judul}`}
                             className="p-1.5 text-[#5D677B]/75 hover:text-[#EF5350] rounded-lg"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -803,9 +865,12 @@ export const OrdersCalendarPage: React.FC = () => {
       ) : filteredOrders.length === 0 ? (
         <EmptyState
           icon={CalendarIcon}
-          title="Belum ada pesanan atau agenda"
-          description="Catat pesanan pre-order pelanggan atau pengingat jadwal restok agar tidak ada yang terlewat."
-          actionLabel="Tambah Pesanan / Agenda"
+          title={t('Belum ada pesanan atau agenda', 'No orders or agenda yet')}
+          description={t(
+            'Catat pesanan pre-order pelanggan atau pengingat jadwal restok agar tidak ada yang terlewat.',
+            'Record customer pre-orders or restock reminders so nothing gets missed.'
+          )}
+          actionLabel={t('Tambah Pesanan / Agenda', 'Add Order / Agenda')}
           onAction={() => openAdd(todayStr)}
         />
       ) : (
@@ -814,13 +879,13 @@ export const OrdersCalendarPage: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
-                  <th className="py-3 px-4">Agenda / Pesanan</th>
-                  <th className="py-3 px-4">Pelanggan</th>
-                  <th className="py-3 px-4">Tgl Pesan</th>
-                  <th className="py-3 px-4">Tenggat</th>
-                  <th className="py-3 px-4 text-right">Estimasi Nilai</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Aksi</th>
+                  <th className="py-3 px-4">{t('Agenda / Pesanan', 'Agenda / Order')}</th>
+                  <th className="py-3 px-4">{t('Pelanggan', 'Customer')}</th>
+                  <th className="py-3 px-4">{t('Tgl Pesan', 'Order Date')}</th>
+                  <th className="py-3 px-4">{t('Tenggat', 'Due Date')}</th>
+                  <th className="py-3 px-4 text-right">{t('Estimasi Nilai', 'Est. Value')}</th>
+                  <th className="py-3 px-4">{t('Status', 'Status')}</th>
+                  <th className="py-3 px-4 text-right">{t('Aksi', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E8EBF2] text-sm">
@@ -845,15 +910,15 @@ export const OrdersCalendarPage: React.FC = () => {
                         className="w-36"
                         size="sm"
                         minDropdownWidth={165}
-                        ariaLabel={`Ubah status ${ord.judul}`}
+                        ariaLabel={t(`Ubah status ${ord.judul}`, `Change status ${ord.judul}`)}
                         value={ord.status}
                         onChange={(val) =>
                           updateOrderStatus(ord.id, val as OrderStatus)
                         }
-                        searchPlaceholder="Cari status..."
+                        searchPlaceholder={t('Cari status...', 'Search status...')}
                         options={STATUS_OPTIONS.map((st) => ({
                           value: st.value,
-                          label: st.label,
+                          label: language === 'en' ? st.labelEn : st.labelId,
                         }))}
                       />
                     </td>
@@ -862,7 +927,7 @@ export const OrdersCalendarPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => openEdit(ord)}
-                          aria-label={`Edit ${ord.judul}`}
+                          aria-label={`${t('Edit', 'Edit')} ${ord.judul}`}
                           className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px]"
                         >
                           <Edit2 className="w-4 h-4" />
@@ -870,7 +935,7 @@ export const OrdersCalendarPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(ord)}
-                          aria-label={`Hapus ${ord.judul}`}
+                          aria-label={`${t('Hapus', 'Delete')} ${ord.judul}`}
                           className="p-2 text-[#5D677B] hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -889,8 +954,15 @@ export const OrdersCalendarPage: React.FC = () => {
       <Modal
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
-        title={editing ? 'Edit Pesanan / Agenda' : 'Tambah Pesanan atau Agenda'}
-        subtitle="Catat jadwal pesanan pelanggan atau pengingat aktivitas penting usaha Anda."
+        title={
+          editing
+            ? t('Edit Pesanan / Agenda', 'Edit Order / Agenda')
+            : t('Tambah Pesanan atau Agenda', 'Add Order or Agenda')
+        }
+        subtitle={t(
+          'Catat jadwal pesanan pelanggan atau pengingat aktivitas penting usaha Anda.',
+          'Schedule customer orders or important business activity reminders.'
+        )}
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div className="flex items-center gap-1 p-1 bg-[#F4F8F5] border border-[#E6EBE8] rounded-xl">
@@ -903,7 +975,7 @@ export const OrdersCalendarPage: React.FC = () => {
                   : 'text-[#5D677B] hover:text-[#182230]'
               }`}
             >
-              Pesanan Pelanggan
+              {t('Pesanan Pelanggan', 'Customer Order')}
             </button>
             <button
               type="button"
@@ -914,20 +986,23 @@ export const OrdersCalendarPage: React.FC = () => {
                   : 'text-[#5D677B] hover:text-[#182230]'
               }`}
             >
-              Pengingat Aktivitas Usaha
+              {t('Pengingat Aktivitas Usaha', 'Business Activity Reminder')}
             </button>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-              Judul Pesanan / Agenda *
+              {t('Judul Pesanan / Agenda *', 'Order / Agenda Title *')}
             </label>
             <input
               type="text"
               required
               value={judul}
               onChange={(e) => setJudul(e.target.value)}
-              placeholder="Contoh: Pre-Order 10 Box Brownies atau Restok Kemasan"
+              placeholder={t(
+                'Contoh: Pre-Order 10 Box Brownies atau Restok Kemasan',
+                'Example: Pre-Order 10 Boxes Brownies or Packaging Restock'
+              )}
               className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
@@ -935,17 +1010,20 @@ export const OrdersCalendarPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Pelanggan Terdaftar (Opsional)
+                {t('Pelanggan Terdaftar (Opsional)', 'Registered Customer (Optional)')}
               </label>
               <SearchableSelect
-                ariaLabel="Pelanggan Terdaftar"
+                ariaLabel={t('Pelanggan Terdaftar', 'Registered Customer')}
                 value={customerId}
                 onChange={handleSelectCustomer}
-                placeholder="-- Input manual --"
-                searchPlaceholder="Cari nama atau kontak pelanggan..."
-                emptyText="Pelanggan tidak ditemukan."
+                placeholder={t('-- Input manual --', '-- Manual input --')}
+                searchPlaceholder={t(
+                  'Cari nama atau kontak pelanggan...',
+                  'Search customer name or contact...'
+                )}
+                emptyText={t('Pelanggan tidak ditemukan.', 'Customer not found.')}
                 options={[
-                  { value: '', label: '-- Input manual --' },
+                  { value: '', label: t('-- Input manual --', '-- Manual input --') },
                   ...data.customers.map((c) => ({
                     value: c.id,
                     label: c.nama,
@@ -957,13 +1035,13 @@ export const OrdersCalendarPage: React.FC = () => {
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Nama Kontak / Pihak Terkait
+                {t('Nama Kontak / Pihak Terkait', 'Contact Name / Party')}
               </label>
               <input
                 type="text"
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="Nama pemesan atau pemasok"
+                placeholder={t('Nama pemesan atau pemasok', 'Customer or supplier name')}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
@@ -972,19 +1050,19 @@ export const OrdersCalendarPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Ringkasan Produk / Item
+                {t('Ringkasan Produk / Item', 'Product / Item Summary')}
               </label>
               <input
                 type="text"
                 value={produkRingkasan}
                 onChange={(e) => setProdukRingkasan(e.target.value)}
-                placeholder="Contoh: 10x Brownies Almond"
+                placeholder={t('Contoh: 10x Brownies Almond', 'Example: 10x Almond Brownies')}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Estimasi Nilai (IDR)
+                {t('Estimasi Nilai (IDR)', 'Estimated Value (IDR)')}
               </label>
               <input
                 type="number"
@@ -1000,47 +1078,54 @@ export const OrdersCalendarPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Tanggal Pesan
+                {t('Tanggal Pesan', 'Order Date')}
               </label>
               <SmartDateInput
-                ariaLabel="Tanggal Pesan"
+                ariaLabel={t('Tanggal Pesan', 'Order Date')}
                 value={tanggalPesan}
                 onChange={setTanggalPesan}
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Tenggat Waktu *
+                {t('Tenggat Waktu *', 'Due Date *')}
               </label>
               <SmartDateInput
-                ariaLabel="Tenggat Waktu"
+                ariaLabel={t('Tenggat Waktu', 'Due Date')}
                 required
                 value={tenggatWaktu}
                 onChange={setTenggatWaktu}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">Status</label>
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+                {t('Status', 'Status')}
+              </label>
               <SearchableSelect
-                ariaLabel="Status Pesanan"
+                ariaLabel={t('Status Pesanan', 'Order Status')}
                 value={status}
                 onChange={(val) => setStatus(val as OrderStatus)}
-                searchPlaceholder="Cari status..."
+                searchPlaceholder={t('Cari status...', 'Search status...')}
                 options={STATUS_OPTIONS.map((s) => ({
                   value: s.value,
-                  label: s.label,
+                  label: language === 'en' ? s.labelEn : s.labelId,
                 }))}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1.5">Catatan</label>
+            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              {t('Catatan', 'Notes')}
+            </label>
             <textarea
               rows={2}
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
-              placeholder="Detail pengiriman, jam ambil, atau instruksi khusus"
+              placeholder={t(
+                'Detail pengiriman, jam ambil, atau instruksi khusus',
+                'Delivery details, pickup time, or special instructions'
+              )}
               className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
@@ -1051,13 +1136,13 @@ export const OrdersCalendarPage: React.FC = () => {
               onClick={() => setIsFormOpen(false)}
               className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
             >
-              Batal
+              {t('Batal', 'Cancel')}
             </button>
             <button
               type="submit"
               className="px-5 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
             >
-              Simpan
+              {t('Simpan', 'Save')}
             </button>
           </div>
         </form>
@@ -1069,9 +1154,12 @@ export const OrdersCalendarPage: React.FC = () => {
         onConfirm={() => {
           if (deleteTarget) deleteOrder(deleteTarget.id);
         }}
-        title="Hapus Pesanan / Agenda?"
-        description={`"${deleteTarget?.judul || ''}" akan dihapus dari kalender dan daftar agenda usaha.`}
-        confirmLabel="Hapus"
+        title={t('Hapus Pesanan / Agenda?', 'Delete Order / Agenda?')}
+        description={t(
+          `"${deleteTarget?.judul || ''}" akan dihapus dari kalender dan daftar agenda usaha.`,
+          `"${deleteTarget?.judul || ''}" will be removed from the calendar and agenda list.`
+        )}
+        confirmLabel={t('Hapus', 'Delete')}
       />
     </div>
   );

@@ -1,14 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Building2, Cloud, Download, FileSpreadsheet, KeyRound, LogOut, Save, ShieldAlert, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import { BookOpen, Building2, CheckCircle2, ChevronDown, Cloud, Download, FileJson, FileSpreadsheet, KeyRound, LogOut, Palette, Save, ShieldAlert, ShieldCheck, Trash2, Upload, XCircle } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { usePreferences } from '../context/PreferencesContext';
 import { formatDateTimeID, toISODateLocal } from '../utils/formatters';
-import { exportBackupSpreadsheet, parseBackupSpreadsheet } from '../utils/spreadsheet';
+import { exportBackupSpreadsheet, exportToJson } from '../utils/spreadsheet';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { PWAInstallButton } from '../components/ui/PWAInstallButton';
+import { ThemeLanguageControls } from '../components/ui/ThemeLanguageControls';
 
 export const SettingsBackupPage: React.FC = () => {
   const { data, user, logout, updateProfile, importBackupData, clearAllData, notify, isAdmin, accessGrant, setActivePage } =
     useStore();
+  const { t } = usePreferences();
 
   const [namaUsaha, setNamaUsaha] = useState(data.profile.namaUsaha);
   const [taglineUsaha, setTaglineUsaha] = useState(data.profile.taglineUsaha);
@@ -20,6 +23,7 @@ export const SettingsBackupPage: React.FC = () => {
   const [batasStok, setBatasStok] = useState(String(data.profile.batasStokMenipisDefault));
 
   const [confirmClear, setConfirmClear] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -51,13 +55,57 @@ export const SettingsBackupPage: React.FC = () => {
 
   const handleExportSpreadsheet = () => {
     exportBackupSpreadsheet(`backup-usahaku-${toISODateLocal(new Date())}`, data);
-    notify('success', 'File backup Spreadsheet (.xlsx) berhasil diunduh');
+    notify(
+      'success',
+      t(
+        'File backup Spreadsheet (.xlsx) berhasil diunduh',
+        'Spreadsheet (.xlsx) export downloaded'
+      )
+    );
+  };
+
+  const handleExportJson = () => {
+    exportToJson(`backup-usahaku-${toISODateLocal(new Date())}`, data);
+    notify(
+      'success',
+      t(
+        'File backup JSON (.json) berhasil diunduh',
+        'JSON backup (.json) downloaded'
+      )
+    );
   };
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const isSpreadsheet = /\.(xlsx|xls)$/i.test(file.name);
+    const isJson = /\.json$/i.test(file.name);
+
+    if (isSpreadsheet) {
+      notify(
+        'error',
+        t('File XLSX tidak dapat diimpor', 'XLSX file cannot be imported'),
+        t(
+          'File Spreadsheet (.xlsx) hanya untuk arsip & dibuka di Excel/Google Sheets. Gunakan file hasil Ekspor JSON (.json) untuk memulihkan atau memindahkan data ke akun lain.',
+          'Spreadsheet (.xlsx) files are for archiving & viewing in Excel/Google Sheets only. Use a .json file from Export JSON to restore or migrate data.'
+        )
+      );
+      e.target.value = '';
+      return;
+    }
+
+    if (!isJson) {
+      notify(
+        'error',
+        t('Format file tidak didukung', 'Unsupported file format'),
+        t(
+          'Hanya file backup berformat .json hasil Ekspor JSON yang dapat diimpor ke akun ini atau akun lain.',
+          'Only .json backup files from Export JSON can be imported into this or another account.'
+        )
+      );
+      e.target.value = '';
+      return;
+    }
 
     const syncProfileFields = (profile?: typeof data.profile) => {
       if (!profile) return;
@@ -72,46 +120,33 @@ export const SettingsBackupPage: React.FC = () => {
     };
 
     const reader = new FileReader();
-    if (isSpreadsheet) {
-      reader.onload = () => {
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      const res = importBackupData(content);
+      if (res.ok) {
         try {
-          const buffer = reader.result as ArrayBuffer;
-          const parsed = parseBackupSpreadsheet(buffer);
-          const res = importBackupData(parsed);
-          if (res.ok) syncProfileFields(parsed.profile);
+          const loaded = JSON.parse(content);
+          syncProfileFields(loaded?.profile);
         } catch {
-          notify(
-            'error',
-            'Gagal membaca file Spreadsheet',
-            'Pastikan file .xlsx berasal dari ekspor backup UsahaKu.'
-          );
+          // noop
         }
-      };
-      reader.readAsArrayBuffer(file);
-    } else {
-      reader.onload = () => {
-        const content = typeof reader.result === 'string' ? reader.result : '';
-        const res = importBackupData(content);
-        if (res.ok) {
-          try {
-            const loaded = JSON.parse(content);
-            syncProfileFields(loaded?.profile);
-          } catch {
-            // noop
-          }
-        }
-      };
-      reader.readAsText(file);
-    }
+      }
+    };
+    reader.readAsText(file);
     e.target.value = '';
   };
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold text-[#182230]">Backup Data &amp; Pengaturan Usaha</h2>
+        <h2 className="text-xl font-bold text-[#182230]">
+          {t('Backup Data & Pengaturan Usaha', 'Backup Data & Business Settings')}
+        </h2>
         <p className="text-sm text-[#5D677B] mt-0.5">
-          Atur identitas usaha, profil pemilik, preferensi mata uang Rupiah (IDR), serta cadangkan data ke file Spreadsheet (.xlsx).
+          {t(
+            'Atur tampilan tema, bahasa, identitas usaha, profil pemilik, serta cadangkan dan pulihkan data dalam format JSON maupun Spreadsheet (.xlsx).',
+            'Customize theme, language, business profile, and back up or restore your data in JSON or Spreadsheet (.xlsx).'
+          )}
         </p>
       </div>
 
@@ -126,9 +161,14 @@ export const SettingsBackupPage: React.FC = () => {
               <Building2 className="w-4 h-4" />
             </span>
             <div>
-              <h3 className="text-base font-bold text-[#182230]">Profil Usaha &amp; Pemilik</h3>
+              <h3 className="text-base font-bold text-[#182230]">
+                {t('Profil Usaha & Pemilik', 'Business & Owner Profile')}
+              </h3>
               <p className="text-xs text-[#5D677B] mt-0.5">
-                Informasi ini ditampilkan pada header aplikasi dan ringkasan usaha Anda.
+                {t(
+                  'Informasi ini ditampilkan pada header aplikasi dan ringkasan usaha Anda.',
+                  'This information appears in the app header and your business summary.'
+                )}
               </p>
             </div>
           </div>
@@ -136,7 +176,7 @@ export const SettingsBackupPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Nama Usaha *
+                {t('Nama Usaha *', 'Business Name *')}
               </label>
               <input
                 type="text"
@@ -149,7 +189,7 @@ export const SettingsBackupPage: React.FC = () => {
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Tagline / Deskripsi Singkat Usaha
+                {t('Tagline / Deskripsi Singkat Usaha', 'Business Tagline / Short Description')}
               </label>
               <input
                 type="text"
@@ -161,7 +201,7 @@ export const SettingsBackupPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Bidang / Kategori Usaha
+                {t('Bidang / Kategori Usaha', 'Business Category')}
               </label>
               <input
                 type="text"
@@ -173,7 +213,7 @@ export const SettingsBackupPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Nomor Telepon Usaha
+                {t('Nomor Telepon Usaha', 'Business Phone')}
               </label>
               <input
                 type="text"
@@ -185,7 +225,7 @@ export const SettingsBackupPage: React.FC = () => {
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Alamat Usaha
+                {t('Alamat Usaha', 'Business Address')}
               </label>
               <input
                 type="text"
@@ -197,7 +237,7 @@ export const SettingsBackupPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Nama Pemilik / Pengguna *
+                {t('Nama Pemilik / Pengguna *', 'Owner / User Name *')}
               </label>
               <input
                 type="text"
@@ -210,7 +250,7 @@ export const SettingsBackupPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Email Pemilik
+                {t('Email Pemilik', 'Owner Email')}
               </label>
               <input
                 type="email"
@@ -222,7 +262,7 @@ export const SettingsBackupPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Mata Uang Utama
+                {t('Mata Uang Utama', 'Primary Currency')}
               </label>
               <input
                 type="text"
@@ -234,7 +274,7 @@ export const SettingsBackupPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Batas Default Stok Menipis
+                {t('Batas Default Stok Menipis', 'Default Low-Stock Threshold')}
               </label>
               <input
                 type="number"
@@ -252,20 +292,35 @@ export const SettingsBackupPage: React.FC = () => {
               className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
             >
               <Save className="w-4 h-4" />
-              <span>Simpan Pengaturan</span>
+              <span>{t('Simpan Pengaturan', 'Save Settings')}</span>
             </button>
           </div>
         </form>
 
-        {/* Backup & Penyimpanan Cloud */}
+        {/* Backup, Tampilan & Penyimpanan Cloud */}
         <div className="lg:col-span-5 space-y-6">
+          {/* Tampilan & Bahasa */}
+          <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-[#E6EBE8]">
+              <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+                <Palette className="w-4 h-4" />
+              </span>
+              <h3 className="text-base font-bold text-[#182230]">
+                {t('Tampilan & Bahasa', 'Appearance & Language')}
+              </h3>
+            </div>
+            <ThemeLanguageControls variant="card" />
+          </div>
+
           {/* Akun Google & Sinkronisasi Cloud */}
           <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
             <div className="flex items-center gap-3 pb-3 border-b border-[#E6EBE8]">
               <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
                 <Cloud className="w-4 h-4" />
               </span>
-              <h3 className="text-base font-bold text-[#182230]">Akun &amp; Sinkronisasi Cloud</h3>
+              <h3 className="text-base font-bold text-[#182230]">
+                {t('Akun & Sinkronisasi Cloud', 'Account & Cloud Sync')}
+              </h3>
             </div>
 
             <div className="flex items-center justify-between gap-3 py-2.5 border-b border-[#E6EBE8]">
@@ -283,12 +338,15 @@ export const SettingsBackupPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#182230] bg-white hover:bg-[#F4F8F5] border border-[#DCE5DF] rounded-xl transition-colors shrink-0"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>Keluar</span>
+                <span>{t('Keluar', 'Sign Out')}</span>
               </button>
             </div>
 
             <p className="text-xs text-[#5D677B] leading-relaxed">
-              Seluruh pencatatan produk, penjualan, pelanggan, dan keuangan tersimpan otomatis di database cloud yang terhubung ke akun Google ini sehingga bisa diakses dari perangkat mana saja.
+              {t(
+                'Seluruh pencatatan produk, penjualan, pelanggan, dan keuangan tersimpan otomatis di database cloud yang terhubung ke akun Google ini sehingga bisa diakses dari perangkat mana saja.',
+                'All products, sales, customers, and financial entries are automatically saved to the cloud under this Google account for multi-device access.'
+              )}
             </p>
           </div>
 
@@ -298,23 +356,27 @@ export const SettingsBackupPage: React.FC = () => {
               <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-4 h-4" />
               </span>
-              <h3 className="text-base font-bold text-[#182230]">Lisensi &amp; Aplikasi Perangkat</h3>
+              <h3 className="text-base font-bold text-[#182230]">
+                {t('Lisensi & Aplikasi Perangkat', 'License & Device App')}
+              </h3>
             </div>
 
             <div className="p-3.5 rounded-xl bg-[#F8FBF9] border border-[#E6EBE8] space-y-1.5 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#5D677B]">Status Akses</span>
+                <span className="text-[#5D677B]">{t('Status Akses', 'Access Status')}</span>
                 <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E8F8F0] text-[#15803D] font-bold">
-                  {isAdmin ? 'Pemilik / Admin Lynk.id' : 'Lisensi Resmi Aktif'}
+                  {isAdmin
+                    ? t('Pemilik / Admin Lynk.id', 'Owner / Lynk.id Admin')
+                    : t('Lisensi Resmi Aktif', 'Official License Active')}
                 </span>
               </div>
               {!isAdmin && accessGrant && (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#5D677B]">Metode Aktivasi</span>
+                  <span className="text-[#5D677B]">{t('Metode Aktivasi', 'Activation Method')}</span>
                   <span className="font-mono font-semibold text-[#182230]">
                     {accessGrant.grantedBy === 'license' && accessGrant.licenseCode
                       ? accessGrant.licenseCode
-                      : 'Email Whitelist Resmi'}
+                      : t('Email Whitelist Resmi', 'Official Email Whitelist')}
                   </span>
                 </div>
               )}
@@ -327,7 +389,7 @@ export const SettingsBackupPage: React.FC = () => {
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] rounded-xl transition-colors"
               >
                 <KeyRound className="w-4 h-4" />
-                <span>Buka Panel Kelola Lisensi Lynk.id</span>
+                <span>{t('Buka Panel Kelola Lisensi Lynk.id', 'Open Lynk.id License Panel')}</span>
               </button>
             )}
 
@@ -339,53 +401,128 @@ export const SettingsBackupPage: React.FC = () => {
               <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
                 <FileSpreadsheet className="w-4 h-4" />
               </span>
-              <h3 className="text-base font-bold text-[#182230]">Backup &amp; Restore Spreadsheet</h3>
+              <h3 className="text-base font-bold text-[#182230]">
+                {t('Backup & Restore (JSON & XLSX)', 'Backup & Restore (JSON & XLSX)')}
+              </h3>
             </div>
 
             <p className="text-xs text-[#5D677B] leading-relaxed">
-              Selain tersimpan di cloud, Anda juga dapat mengunduh salinan cadangan (backup) berformat Spreadsheet (.xlsx) secara berkala atau memulihkannya kapan saja.
+              {t(
+                'Unduh cadangan data usaha Anda dalam format JSON (.json) atau Spreadsheet (.xlsx).',
+                'Download a copy of your business data in JSON (.json) or Spreadsheet (.xlsx) format.'
+              )}
             </p>
+
+            <div className="rounded-xl border border-[#DCE5DF] bg-[#F8FBF9] overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowGuide((prev) => !prev)}
+                aria-expanded={showGuide}
+                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#F1F8F4] transition-colors"
+              >
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#182230]">
+                  <BookOpen className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
+                  <span>{t('Panduan Ekspor & Impor (JSON vs XLSX)', 'Export & Import Guide (JSON vs XLSX)')}</span>
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#5D677B] transition-transform duration-200 shrink-0 ${
+                    showGuide ? 'rotate-180' : 'rotate-0'
+                  }`}
+                />
+              </button>
+
+              {showGuide && (
+                <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[#DCE5DF] space-y-2.5 text-xs bg-white">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0 mt-0.5" />
+                    <p className="text-[#182230] leading-relaxed">
+                      <strong>{t('Ekspor JSON (.json):', 'Export JSON (.json):')}</strong>{' '}
+                      {t(
+                        'Cadangan lengkap yang dapat diimpor kembali di akun ini maupun diimpor pada akun Google lain.',
+                        'Full backup that can be re-imported into this account or imported into another Google account.'
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <XCircle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+                    <p className="text-[#5D677B] leading-relaxed">
+                      <strong className="text-[#182230]">{t('Ekspor XLSX (.xlsx):', 'Export XLSX (.xlsx):')}</strong>{' '}
+                      {t(
+                        'Khusus untuk dibaca atau dicetak di Excel/Google Sheets dan tidak dapat diimpor ke aplikasi.',
+                        'For reading or printing in Excel/Google Sheets only and cannot be imported back into the app.'
+                      )}
+                    </p>
+                  </div>
+                  <div className="pt-2 border-t border-[#E6EBE8] text-[#5D677B] space-y-1">
+                    <p className="font-semibold text-[#182230]">
+                      {t('Cara Pindah Akun / Restore:', 'How to Migrate Account / Restore:')}
+                    </p>
+                    <p>
+                      {t(
+                        '1. Klik Ekspor JSON pada akun sumber untuk menyimpan file .json.',
+                        '1. Click Export JSON on the source account to download the .json file.'
+                      )}
+                    </p>
+                    <p>
+                      {t(
+                        '2. Login ke akun tujuan, lalu klik Impor JSON dan pilih file tersebut (data akun tujuan akan digantikan oleh isi backup).',
+                        '2. Sign in to the target account, click Import JSON, and select that file (target account data will be replaced).'
+                      )}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <div className="text-xs text-[#5D677B] py-3 border-y border-[#E6EBE8] space-y-1.5">
               <p className="flex justify-between gap-2">
-                <span>Terakhir diperbarui</span>
+                <span>{t('Terakhir diperbarui', 'Last updated')}</span>
                 <span className="font-mono text-[#182230] font-medium">
                   {formatDateTimeID(data.lastUpdated)}
                 </span>
               </p>
               <p className="flex justify-between gap-2">
-                <span>Ringkasan data</span>
+                <span>{t('Ringkasan data', 'Data summary')}</span>
                 <span className="font-mono text-[#182230] font-medium">
-                  {data.products.length} produk · {data.sales.length} penjualan ·{' '}
-                  {data.customers.length} pelanggan
+                  {data.products.length} {t('produk', 'products')} · {data.sales.length} {t('penjualan', 'sales')} ·{' '}
+                  {data.customers.length} {t('pelanggan', 'customers')}
                 </span>
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={handleExportJson}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-sm font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] border border-[#15803D]/20 rounded-xl transition-colors"
+              >
+                <FileJson className="w-4 h-4" />
+                <span>{t('Ekspor JSON', 'Export JSON')}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={handleExportSpreadsheet}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
               >
                 <Download className="w-4 h-4" />
-                <span>Ekspor Spreadsheet</span>
+                <span>{t('Ekspor XLSX', 'Export XLSX')}</span>
               </button>
 
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".xlsx,.xls,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json"
+                accept=".json,application/json"
                 onChange={handleImportFile}
                 className="hidden"
               />
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
               >
-                <Upload className="w-4 h-4" />
-                <span>Impor Backup</span>
+                <Upload className="w-4 h-4 text-[#15803D]" />
+                <span>{t('Impor JSON', 'Import JSON')}</span>
               </button>
             </div>
           </div>
@@ -396,10 +533,15 @@ export const SettingsBackupPage: React.FC = () => {
               <span className="w-9 h-9 rounded-xl bg-[#FEF2F2] text-[#EF5350] flex items-center justify-center shrink-0">
                 <ShieldAlert className="w-4 h-4" />
               </span>
-              <h3 className="text-base font-bold text-[#182230]">Pengaturan Data</h3>
+              <h3 className="text-base font-bold text-[#182230]">
+                {t('Pengaturan Data', 'Data Management')}
+              </h3>
             </div>
             <p className="text-xs text-[#5D677B] leading-relaxed">
-              Gunakan opsi di bawah ini jika Anda ingin memulai ulang pencatatan usaha dari awal.
+              {t(
+                'Gunakan opsi di bawah ini jika Anda ingin memulai ulang pencatatan usaha dari awal.',
+                'Use the option below if you want to wipe your business records and start fresh.'
+              )}
             </p>
             <div>
               <button
@@ -408,7 +550,7 @@ export const SettingsBackupPage: React.FC = () => {
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#DC2626] bg-white border border-[#FECACA] hover:bg-[#FEF2F2] rounded-xl transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
-                <span>Kosongkan Semua Data Transaksi</span>
+                <span>{t('Kosongkan Semua Data Transaksi', 'Clear All Transaction Data')}</span>
               </button>
             </div>
           </div>
@@ -419,9 +561,13 @@ export const SettingsBackupPage: React.FC = () => {
         isOpen={confirmClear}
         onClose={() => setConfirmClear(false)}
         onConfirm={clearAllData}
-        title="Kosongkan Seluruh Data Usaha?"
-        description="Semua produk, transaksi penjualan, pelanggan, pemasok, keuangan, dan pesanan akan dihapus permanen dari penyimpanan cloud akun Anda."
-        confirmLabel="Ya, Kosongkan Semua Data"
+        title={t('Kosongkan Seluruh Data Usaha?', 'Clear All Business Data?')}
+        description={t(
+          'Semua produk, transaksi penjualan, pelanggan, pemasok, keuangan, dan pesanan akan dihapus permanen dari penyimpanan cloud akun Anda.',
+          'All products, sales, customers, suppliers, finance entries, and orders will be permanently deleted from your cloud account.'
+        )}
+        confirmLabel={t('Ya, Kosongkan Semua Data', 'Yes, Clear All Data')}
+        cancelLabel={t('Batal', 'Cancel')}
         tone="danger"
       />
     </div>

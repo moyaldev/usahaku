@@ -18,6 +18,7 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
+import { usePreferences } from '../../context/PreferencesContext';
 import { PageKey } from '../../types/business';
 
 interface SidebarProps {
@@ -27,40 +28,46 @@ interface SidebarProps {
 }
 
 interface NavGroup {
-  label: string;
-  items: { key: PageKey; title: string; icon: React.ComponentType<{ className?: string }> }[];
+  labelId: string;
+  labelEn: string;
+  items: { key: PageKey; titleId: string; titleEn: string; icon: React.ComponentType<{ className?: string }> }[];
 }
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: 'OVERVIEW',
-    items: [{ key: 'dashboard', title: 'Dashboard', icon: LayoutDashboard }],
+    labelId: 'OVERVIEW',
+    labelEn: 'OVERVIEW',
+    items: [{ key: 'dashboard', titleId: 'Dashboard', titleEn: 'Dashboard', icon: LayoutDashboard }],
   },
   {
-    label: 'MANAJEMEN USAHA',
+    labelId: 'MANAJEMEN USAHA',
+    labelEn: 'OPERATIONS',
     items: [
-      { key: 'penjualan', title: 'Penjualan', icon: ShoppingBag },
-      { key: 'produk', title: 'Produk & Stok', icon: Package },
-      { key: 'pesanan', title: 'Pesanan & Agenda', icon: CalendarClock },
-      { key: 'pelanggan', title: 'Pelanggan & Utang', icon: Users },
-      { key: 'pemasok', title: 'Pemasok', icon: Truck },
-      { key: 'pembelian', title: 'Pembelian Stok', icon: ClipboardList },
+      { key: 'penjualan', titleId: 'Penjualan', titleEn: 'Sales', icon: ShoppingBag },
+      { key: 'produk', titleId: 'Produk & Stok', titleEn: 'Products & Stock', icon: Package },
+      { key: 'pesanan', titleId: 'Pesanan & Agenda', titleEn: 'Orders & Schedule', icon: CalendarClock },
+      { key: 'pelanggan', titleId: 'Pelanggan & Utang', titleEn: 'Customers & Credit', icon: Users },
+      { key: 'pemasok', titleId: 'Pemasok', titleEn: 'Suppliers', icon: Truck },
+      { key: 'pembelian', titleId: 'Pembelian Stok', titleEn: 'Stock Purchases', icon: ClipboardList },
     ],
   },
   {
-    label: 'KEUANGAN',
+    labelId: 'KEUANGAN',
+    labelEn: 'FINANCE',
     items: [
-      { key: 'keuangan', title: 'Keuangan', icon: Wallet },
-      { key: 'kalkulator', title: 'Kalkulator Harga', icon: Calculator },
+      { key: 'keuangan', titleId: 'Keuangan', titleEn: 'Finance', icon: Wallet },
+      { key: 'kalkulator', titleId: 'Kalkulator Harga', titleEn: 'Pricing Calculator', icon: Calculator },
     ],
   },
   {
-    label: 'ANALITIK',
-    items: [{ key: 'laporan', title: 'Laporan & Ekspor', icon: BarChart3 }],
+    labelId: 'ANALITIK',
+    labelEn: 'ANALYTICS',
+    items: [{ key: 'laporan', titleId: 'Laporan & Ekspor', titleEn: 'Reports & Export', icon: BarChart3 }],
   },
   {
-    label: 'LAINNYA',
-    items: [{ key: 'pengaturan', title: 'Pengaturan', icon: Settings }],
+    labelId: 'LAINNYA',
+    labelEn: 'OTHER',
+    items: [{ key: 'pengaturan', titleId: 'Pengaturan', titleEn: 'Settings', icon: Settings }],
   },
 ];
 
@@ -70,6 +77,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   collapsed,
 }) => {
   const { activePage, setActivePage, data, lowStockProducts, logout, isAdmin } = useStore();
+  const { t } = usePreferences();
   const pendingOrdersCount = data.orders.filter(
     (o) => o.status === 'menunggu' || o.status === 'diproses'
   ).length;
@@ -108,7 +116,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   UsahaKu
                 </span>
                 <span className="block text-[11px] font-medium text-[#5D677B] leading-tight truncate">
-                  Kelola Usaha Lebih Mudah
+                  {t('Kelola Usaha Lebih Mudah', 'Manage Business Easier')}
                 </span>
               </div>
             )}
@@ -118,7 +126,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               onClick={onCloseMobile}
-              aria-label="Tutup menu navigasi"
+              aria-label={t('Tutup menu navigasi', 'Close navigation menu')}
               className="lg:hidden p-2 -mr-1 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] rounded-[10px]"
             >
               <X className="w-5 h-5" />
@@ -129,22 +137,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Navigation Groups */}
         <nav
           className="flex-1 min-h-0 overflow-y-auto sidebar-scroll py-4 px-3 space-y-5"
-          aria-label="Menu utama"
+          aria-label={t('Menu utama', 'Main menu')}
         >
           {(isAdmin
             ? [
                 ...NAV_GROUPS,
                 {
-                  label: 'ADMIN LYNK.ID',
-                  items: [{ key: 'lisensi' as PageKey, title: 'Kelola Lisensi', icon: KeyRound }],
+                  labelId: 'ADMIN LYNK.ID',
+                  labelEn: 'LYNK.ID ADMIN',
+                  items: [{ key: 'lisensi' as PageKey, titleId: 'Kelola Lisensi', titleEn: 'Manage Licenses', icon: KeyRound }],
                 },
               ]
             : NAV_GROUPS
           ).map((group) => (
-            <div key={group.label}>
+            <div key={group.labelId}>
               {!isCompact && (
                 <p className="px-3 mb-2 text-[11px] font-bold text-[#5D677B] uppercase tracking-[0.06em]">
-                  {group.label}
+                  {t(group.labelId, group.labelEn)}
                 </p>
               )}
               <ul className="space-y-0.5">
@@ -157,13 +166,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       : item.key === 'pesanan'
                       ? pendingOrdersCount
                       : 0;
+                  const itemTitle = t(item.titleId, item.titleEn);
 
                   return (
                     <li key={item.key}>
                       <button
                         type="button"
                         onClick={() => handleSelect(item.key)}
-                        title={isCompact ? item.title : undefined}
+                        title={isCompact ? itemTitle : undefined}
                         className={`relative w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-[10px] text-[13px] transition-colors min-h-[42px] lg:min-h-[38px] ${
                           isCompact ? 'justify-center px-0' : ''
                         } ${
@@ -189,7 +199,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             }`}
                           />
                           {!isCompact && (
-                            <span className="truncate whitespace-nowrap">{item.title}</span>
+                            <span className="truncate whitespace-nowrap">{itemTitle}</span>
                           )}
                         </span>
                         {!isCompact && badgeCount > 0 && (
@@ -245,8 +255,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 onClick={() => void logout()}
-                title="Keluar dari akun"
-                aria-label="Keluar dari akun"
+                title={t('Keluar dari akun', 'Sign out')}
+                aria-label={t('Keluar dari akun', 'Sign out')}
                 className="p-2.5 text-[#5D677B] hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-[10px] transition-colors shrink-0"
               >
                 <LogOut className="w-4 h-4" />

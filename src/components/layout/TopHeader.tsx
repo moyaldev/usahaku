@@ -16,9 +16,11 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
+import { usePreferences } from '../../context/PreferencesContext';
 import { PageKey } from '../../types/business';
 import { formatDateID, formatIDR } from '../../utils/formatters';
 import { PWAInstallButton } from '../ui/PWAInstallButton';
+import { ThemeLanguageControls } from '../ui/ThemeLanguageControls';
 
 interface TopHeaderProps {
   onOpenMobileMenu: () => void;
@@ -26,19 +28,22 @@ interface TopHeaderProps {
   onQuickSale: () => void;
 }
 
-const PAGE_META: Record<PageKey, { title: string; group: string }> = {
-  dashboard: { title: 'Dashboard', group: 'OVERVIEW' },
-  penjualan: { title: 'Manajemen Penjualan', group: 'MANAJEMEN USAHA' },
-  produk: { title: 'Produk & Stok', group: 'MANAJEMEN USAHA' },
-  pesanan: { title: 'Pesanan & Agenda', group: 'MANAJEMEN USAHA' },
-  pelanggan: { title: 'Pelanggan & Utang', group: 'MANAJEMEN USAHA' },
-  pemasok: { title: 'Pemasok', group: 'MANAJEMEN USAHA' },
-  pembelian: { title: 'Pembelian Stok', group: 'MANAJEMEN USAHA' },
-  keuangan: { title: 'Keuangan & Arus Kas', group: 'KEUANGAN' },
-  kalkulator: { title: 'Kalkulator Harga', group: 'KEUANGAN' },
-  laporan: { title: 'Laporan & Analisis', group: 'ANALITIK' },
-  pengaturan: { title: 'Pengaturan Usaha', group: 'LAINNYA' },
-  lisensi: { title: 'Kelola Lisensi Lynk.id', group: 'ADMIN LYNK.ID' },
+const PAGE_META: Record<
+  PageKey,
+  { titleId: string; titleEn: string; groupId: string; groupEn: string }
+> = {
+  dashboard: { titleId: 'Dashboard', titleEn: 'Dashboard', groupId: 'OVERVIEW', groupEn: 'OVERVIEW' },
+  penjualan: { titleId: 'Manajemen Penjualan', titleEn: 'Sales Management', groupId: 'MANAJEMEN USAHA', groupEn: 'OPERATIONS' },
+  produk: { titleId: 'Produk & Stok', titleEn: 'Products & Stock', groupId: 'MANAJEMEN USAHA', groupEn: 'OPERATIONS' },
+  pesanan: { titleId: 'Pesanan & Agenda', titleEn: 'Orders & Schedule', groupId: 'MANAJEMEN USAHA', groupEn: 'OPERATIONS' },
+  pelanggan: { titleId: 'Pelanggan & Utang', titleEn: 'Customers & Credit', groupId: 'MANAJEMEN USAHA', groupEn: 'OPERATIONS' },
+  pemasok: { titleId: 'Pemasok', titleEn: 'Suppliers', groupId: 'MANAJEMEN USAHA', groupEn: 'OPERATIONS' },
+  pembelian: { titleId: 'Pembelian Stok', titleEn: 'Stock Purchases', groupId: 'MANAJEMEN USAHA', groupEn: 'OPERATIONS' },
+  keuangan: { titleId: 'Keuangan & Arus Kas', titleEn: 'Finance & Cashflow', groupId: 'KEUANGAN', groupEn: 'FINANCE' },
+  kalkulator: { titleId: 'Kalkulator Harga', titleEn: 'Pricing Calculator', groupId: 'KEUANGAN', groupEn: 'FINANCE' },
+  laporan: { titleId: 'Laporan & Analisis', titleEn: 'Reports & Analytics', groupId: 'ANALITIK', groupEn: 'ANALYTICS' },
+  pengaturan: { titleId: 'Pengaturan Usaha', titleEn: 'Business Settings', groupId: 'LAINNYA', groupEn: 'OTHER' },
+  lisensi: { titleId: 'Kelola Lisensi Lynk.id', titleEn: 'Lynk.id Licenses', groupId: 'ADMIN LYNK.ID', groupEn: 'LYNK.ID ADMIN' },
 };
 
 interface SearchResultItem {
@@ -64,6 +69,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     isSyncingWrite,
     isAdmin,
   } = useStore();
+  const { t } = usePreferences();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
@@ -101,8 +107,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         results.push({
           id: `prd_${p.id}`,
           title: p.nama,
-          subtitle: `${formatIDR(p.hargaJual)} · Stok ${p.stok} ${p.satuan}`,
-          badge: 'Produk',
+          subtitle: `${formatIDR(p.hargaJual)} · ${t('Stok', 'Stock')} ${p.stok} ${p.satuan}`,
+          badge: t('Produk', 'Product'),
           page: 'produk',
         });
       }
@@ -115,8 +121,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         results.push({
           id: `cust_${c.id}`,
           title: c.nama,
-          subtitle: c.totalUtang > 0 ? `Utang ${formatIDR(c.totalUtang)}` : c.kontak || 'Pelanggan',
-          badge: 'Pelanggan',
+          subtitle: c.totalUtang > 0 ? `${t('Utang', 'Debt')} ${formatIDR(c.totalUtang)}` : c.kontak || t('Pelanggan', 'Customer'),
+          badge: t('Pelanggan', 'Customer'),
           page: 'pelanggan',
         });
       }
@@ -132,7 +138,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           id: `sale_${s.id}`,
           title: `${s.nomorInvoice} · ${s.customerName}`,
           subtitle: `${formatIDR(s.totalHarga)} · ${s.metodePembayaran}`,
-          badge: 'Penjualan',
+          badge: t('Penjualan', 'Sale'),
           page: 'penjualan',
         });
       }
@@ -144,15 +150,15 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         results.push({
           id: `ord_${o.id}`,
           title: o.judul,
-          subtitle: `${o.customerName} · Tenggat ${formatDateID(o.tenggatWaktu)}`,
-          badge: 'Pesanan',
+          subtitle: `${o.customerName} · ${t('Tenggat', 'Due')} ${formatDateID(o.tenggatWaktu)}`,
+          badge: t('Pesanan', 'Order'),
           page: 'pesanan',
         });
       }
     }
 
     return results.slice(0, 8);
-  }, [data.customers, data.orders, data.products, data.sales, searchQuery]);
+  }, [data.customers, data.orders, data.products, data.sales, searchQuery, t]);
 
   const pendingOrders = useMemo(
     () =>
@@ -194,18 +200,18 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
         <div className="min-w-0">
           <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-semibold text-[#5D677B] tracking-[0.04em]">
-            <span>{pageInfo.group}</span>
+            <span>{t(pageInfo.groupId, pageInfo.groupEn)}</span>
             <span>/</span>
-            <span className="text-[#15803D] truncate">{pageInfo.title}</span>
+            <span className="text-[#15803D] truncate">{t(pageInfo.titleId, pageInfo.titleEn)}</span>
           </div>
           <h1 className="text-[16px] lg:text-[17px] font-bold text-[#182230] truncate whitespace-nowrap leading-tight">
-            {pageInfo.title}
+            {t(pageInfo.titleId, pageInfo.titleEn)}
           </h1>
         </div>
       </div>
 
       {/* Center / Right Controls */}
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         {/* Global Search */}
         <div ref={searchRef} className="relative hidden md:block">
           <Search className="w-4 h-4 text-[#5D677B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -217,15 +223,15 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               setSearchQuery(e.target.value);
               setSearchFocused(true);
             }}
-            placeholder="Cari produk, pelanggan, transaksi..."
-            aria-label="Pencarian cepat"
-            className="w-56 xl:w-76 pl-9 pr-8 py-2 text-xs bg-[#F7F8FC] border border-[#E8EBF2] rounded-[10px] text-[#182230] placeholder:text-[#5D677B]/70 focus:outline-none focus:bg-white focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/15 transition-all"
+            placeholder={t('Cari produk, pelanggan, transaksi...', 'Search products, customers, sales...')}
+            aria-label={t('Pencarian cepat', 'Quick search')}
+            className="w-52 xl:w-72 pl-9 pr-8 py-2 text-xs bg-[#F7F8FC] border border-[#E8EBF2] rounded-[10px] text-[#182230] placeholder:text-[#5D677B]/70 focus:outline-none focus:bg-white focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/15 transition-all"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              aria-label="Hapus pencarian"
+              aria-label={t('Hapus pencarian', 'Clear search')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5D677B] hover:text-[#182230]"
             >
               <X className="w-3.5 h-3.5" />
@@ -235,11 +241,11 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           {searchFocused && searchQuery.trim().length > 0 && (
             <div className="absolute right-0 mt-2 w-80 bg-white border border-[#DCE5DF] rounded-2xl shadow-[0_16px_40px_rgba(15,61,46,0.14)] overflow-hidden z-50">
               <div className="px-3.5 py-2.5 bg-[#F8FBF9] border-b border-[#E6EBE8] text-[11px] font-semibold text-[#5D677B]">
-                Hasil Pencarian ({searchResults.length})
+                {t('Hasil Pencarian', 'Search Results')} ({searchResults.length})
               </div>
               {searchResults.length === 0 ? (
                 <div className="p-4 text-xs text-center text-[#5D677B]">
-                  Tidak ditemukan data yang cocok dengan &ldquo;{searchQuery}&rdquo;.
+                  {t('Tidak ditemukan data yang cocok dengan', 'No matching records found for')} &ldquo;{searchQuery}&rdquo;.
                 </div>
               ) : (
                 <ul className="divide-y divide-[#E8EBF2] max-h-72 overflow-y-auto">
@@ -274,6 +280,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           )}
         </div>
 
+        {/* Language & Theme Toggles */}
+        <ThemeLanguageControls variant="header" />
+
         {/* PWA Install Action */}
         <PWAInstallButton variant="header" />
 
@@ -299,15 +308,20 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           {notifOpen && (
             <div className="absolute right-0 mt-2 w-80 bg-white border border-[#DCE5DF] rounded-2xl shadow-[0_16px_40px_rgba(15,61,46,0.14)] overflow-hidden z-50">
               <div className="px-4 py-3 bg-[#F8FBF9] border-b border-[#E6EBE8] flex items-center justify-between">
-                <span className="text-xs font-bold text-[#182230]">Notifikasi Usaha</span>
+                <span className="text-xs font-bold text-[#182230]">
+                  {t('Notifikasi Usaha', 'Business Notifications')}
+                </span>
                 <span className="text-[11px] font-medium text-[#5D677B]">
-                  {totalNotifCount} perhatian
+                  {totalNotifCount} {t('perhatian', 'alerts')}
                 </span>
               </div>
 
               {totalNotifCount === 0 ? (
                 <div className="p-6 text-center text-xs text-[#5D677B]">
-                  Semua stok aman dan tidak ada pesanan tertunda saat ini.
+                  {t(
+                    'Semua stok aman dan tidak ada pesanan tertunda saat ini.',
+                    'All stock levels are healthy and no pending orders right now.'
+                  )}
                 </div>
               ) : (
                 <div className="max-h-80 overflow-y-auto divide-y divide-[#E8EBF2]">
@@ -326,10 +340,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold text-[#182230] truncate">
-                          Stok Menipis: {p.nama}
+                          {t('Stok Menipis', 'Low Stock')}: {p.nama}
                         </p>
                         <p className="text-[11px] text-[#5D677B] mt-0.5">
-                          Tersisa {p.stok} {p.satuan} (batas min {p.stokMinimum})
+                          {t('Tersisa', 'Remaining')} {p.stok} {p.satuan} ({t('batas min', 'min')} {p.stokMinimum})
                         </p>
                       </div>
                     </button>
@@ -352,7 +366,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                           {o.judul}
                         </p>
                         <p className="text-[11px] text-[#5D677B] mt-0.5">
-                          {o.customerName} · Tenggat {formatDateID(o.tenggatWaktu)}
+                          {o.customerName} · {t('Tenggat', 'Due')} {formatDateID(o.tenggatWaktu)}
                         </p>
                       </div>
                     </button>
@@ -370,8 +384,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-[10px] shadow-[0_4px_12px_rgba(21,128,61,0.22)] transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
         >
           <Plus className="w-4 h-4 shrink-0" />
-          <span className="hidden sm:inline">Tambah Penjualan</span>
-          <span className="sm:hidden">Jual</span>
+          <span className="hidden sm:inline">{t('Tambah Penjualan', 'New Sale')}</span>
+          <span className="sm:hidden">{t('Jual', 'Sell')}</span>
         </button>
 
         {/* User Profile Dropdown */}
@@ -382,7 +396,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               setProfileOpen((prev) => !prev);
               setNotifOpen(false);
             }}
-            aria-label="Menu akun pengguna"
+            aria-label={t('Menu akun pengguna', 'User account menu')}
             className="flex items-center gap-2 p-1 rounded-[10px] hover:bg-[#F2F4FA] transition-colors"
           >
             <div className="w-8 h-8 rounded-[10px] bg-[#E8F8F0] text-[#15803D] border border-[#E8EBF2] overflow-hidden flex items-center justify-center text-xs font-bold shrink-0">
@@ -412,7 +426,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   {user?.email || data.profile.emailPemilik}
                 </p>
                 <p className="text-[10px] font-medium text-[#16A36A] mt-1">
-                  {isSyncingWrite ? 'Menyinkronkan ke cloud...' : 'Terhubung ke Cloud'}
+                  {isSyncingWrite
+                    ? t('Menyinkronkan ke cloud...', 'Syncing to cloud...')
+                    : t('Terhubung ke Cloud', 'Connected to Cloud')}
                 </p>
               </div>
               <div className="p-1.5 space-y-0.5">
@@ -425,7 +441,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#182230] hover:bg-[#F2F4FA] rounded-[8px] transition-colors"
                 >
                   <Settings className="w-4 h-4 text-[#5D677B]" />
-                  <span>Pengaturan &amp; Backup</span>
+                  <span>{t('Pengaturan & Backup', 'Settings & Backup')}</span>
                 </button>
                 <button
                   type="button"
@@ -436,7 +452,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#182230] hover:bg-[#F2F4FA] rounded-[8px] transition-colors"
                 >
                   <Users className="w-4 h-4 text-[#5D677B]" />
-                  <span>Pelanggan &amp; Utang</span>
+                  <span>{t('Pelanggan & Utang', 'Customers & Credit')}</span>
                 </button>
                 <button
                   type="button"
@@ -447,7 +463,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#182230] hover:bg-[#F2F4FA] rounded-[8px] transition-colors"
                 >
                   <Package className="w-4 h-4 text-[#5D677B]" />
-                  <span>Produk &amp; Stok</span>
+                  <span>{t('Produk & Stok', 'Products & Stock')}</span>
                 </button>
                 <button
                   type="button"
@@ -458,7 +474,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#182230] hover:bg-[#F2F4FA] rounded-[8px] transition-colors"
                 >
                   <ShoppingBag className="w-4 h-4 text-[#5D677B]" />
-                  <span>Riwayat Penjualan</span>
+                  <span>{t('Riwayat Penjualan', 'Sales History')}</span>
                 </button>
                 {isAdmin && (
                   <button
@@ -470,7 +486,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                     className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-[#15803D] hover:bg-[#E8F8F0] rounded-[8px] transition-colors"
                   >
                     <KeyRound className="w-4 h-4 text-[#15803D]" />
-                    <span>Kelola Lisensi Lynk.id</span>
+                    <span>{t('Kelola Lisensi Lynk.id', 'Lynk.id Licenses')}</span>
                   </button>
                 )}
                 <div className="my-1 border-t border-[#E8EBF2]" />
@@ -483,7 +499,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-[#EF5350] hover:bg-[#FDECEC] rounded-[8px] transition-colors"
                 >
                   <LogOut className="w-4 h-4" />
-                  <span>Keluar Akun</span>
+                  <span>{t('Keluar Akun', 'Sign Out')}</span>
                 </button>
               </div>
             </div>

@@ -1,6 +1,8 @@
 import React from 'react';
 import { Cloud, CheckCircle2, ShieldCheck, Smartphone, Store } from 'lucide-react';
+import { usePreferences } from '../../context/PreferencesContext';
 import { PWAInstallButton } from '../ui/PWAInstallButton';
+import { ThemeLanguageControls } from '../ui/ThemeLanguageControls';
 
 interface LoginScreenProps {
   onLogin: () => Promise<void>;
@@ -13,6 +15,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   isLoading,
   errorMessage,
 }) => {
+  const { t } = usePreferences();
+
   return (
     <div className="min-h-screen bg-[#F7F8FC] flex flex-col lg:flex-row">
       {/* Left Brand Panel */}
@@ -27,17 +31,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 UsahaKu
               </span>
               <span className="block text-xs text-white/75 mt-1">
-                Kelola Usaha Lebih Mudah
+                {t('Kelola Usaha Lebih Mudah', 'Manage Your Business Easier')}
               </span>
             </div>
           </div>
 
           <div className="mt-12 space-y-4 max-w-md">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-snug text-white">
-              Catatan usaha tersimpan aman dan bisa dibuka dari mana saja.
+              {t(
+                'Catatan usaha tersimpan aman dan bisa dibuka dari mana saja.',
+                'Your business records saved safely and accessible from anywhere.'
+              )}
             </h1>
             <p className="text-sm text-white/80 leading-relaxed">
-              Masuk dengan akun Google untuk menyinkronkan penjualan, stok produk, piutang pelanggan, dan arus kas secara otomatis ke cloud.
+              {t(
+                'Masuk dengan akun Google untuk menyinkronkan penjualan, stok produk, piutang pelanggan, dan arus kas secara otomatis ke cloud.',
+                'Sign in with Google to automatically sync sales, product inventory, customer receivables, and cashflow to the cloud.'
+              )}
             </p>
           </div>
         </div>
@@ -46,9 +56,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <div className="flex items-start gap-3 p-3.5 rounded-[14px] bg-white/10 border border-white/15 backdrop-blur-xs">
             <Cloud className="w-5 h-5 text-[#DDF7EC] shrink-0 mt-0.5" />
             <div>
-              <p className="text-xs font-semibold text-white">Tersimpan Otomatis di Cloud</p>
+              <p className="text-xs font-semibold text-white">
+                {t('Tersimpan Otomatis di Cloud', 'Automatically Saved to Cloud')}
+              </p>
               <p className="text-xs text-white/75 mt-0.5">
-                Riwayat transaksi dan stok tidak hilang saat browser dibersihkan atau berganti perangkat.
+                {t(
+                  'Riwayat transaksi dan stok tidak hilang saat browser dibersihkan atau berganti perangkat.',
+                  'Transaction history and inventory stay safe even when clearing browser data or switching devices.'
+                )}
               </p>
             </div>
           </div>
@@ -56,9 +71,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <div className="flex items-start gap-3 p-3.5 rounded-[14px] bg-white/10 border border-white/15 backdrop-blur-xs">
             <Smartphone className="w-5 h-5 text-[#DDF7EC] shrink-0 mt-0.5" />
             <div>
-              <p className="text-xs font-semibold text-white">Akses Multi-Perangkat Real-Time</p>
+              <p className="text-xs font-semibold text-white">
+                {t('Akses Multi-Perangkat Real-Time', 'Real-Time Multi-Device Access')}
+              </p>
               <p className="text-xs text-white/75 mt-0.5">
-                Buka pencatatan usaha yang sama dari laptop toko, tablet kasir, maupun ponsel Anda.
+                {t(
+                  'Buka pencatatan usaha yang sama dari laptop toko, tablet kasir, maupun ponsel Anda.',
+                  'Open the same business workspace from your store laptop, POS tablet, or phone.'
+                )}
               </p>
             </div>
           </div>
@@ -66,9 +86,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <div className="flex items-start gap-3 p-3.5 rounded-[14px] bg-white/10 border border-white/15 backdrop-blur-xs">
             <ShieldCheck className="w-5 h-5 text-[#DDF7EC] shrink-0 mt-0.5" />
             <div>
-              <p className="text-xs font-semibold text-white">Data Terpisah Per Akun</p>
+              <p className="text-xs font-semibold text-white">
+                {t('Data Terpisah Per Akun', 'Isolated Data Per Account')}
+              </p>
               <p className="text-xs text-white/75 mt-0.5">
-                Setiap akun Google hanya dapat mengakses catatan usaha miliknya sendiri.
+                {t(
+                  'Setiap akun Google hanya dapat mengakses catatan usaha miliknya sendiri.',
+                  'Each Google account can only access its own private business records.'
+                )}
               </p>
             </div>
           </div>
@@ -76,15 +101,24 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       </div>
 
       {/* Right Sign-In Card */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-12">
+      <div className="flex-1 flex flex-col items-center justify-center p-6 sm:p-12 relative">
+        <div className="w-full max-w-md flex justify-end mb-3">
+          <ThemeLanguageControls variant="auth" />
+        </div>
+
         <div className="w-full max-w-md bg-white border border-[#E8EBF2] rounded-[18px] p-7 sm:p-9 shadow-[0_8px_28px_rgba(15,61,46,0.08)] space-y-6">
           <div className="space-y-1.5">
             <span className="inline-flex items-center px-2.5 py-1 rounded-[8px] bg-[#E8F8F0] text-[#15803D] text-xs font-semibold">
-              Manajemen UMKM · Cloud Sync
+              {t('Manajemen UMKM · Cloud Sync', 'MSME Management · Cloud Sync')}
             </span>
-            <h2 className="text-xl font-bold text-[#182230] pt-1">Masuk ke UsahaKu</h2>
+            <h2 className="text-xl font-bold text-[#182230] pt-1">
+              {t('Masuk ke UsahaKu', 'Sign in to UsahaKu')}
+            </h2>
             <p className="text-sm text-[#5D677B]">
-              Gunakan akun Google Anda untuk mulai mencatat atau melanjutkan riwayat usaha Anda.
+              {t(
+                'Gunakan akun Google Anda untuk mulai mencatat atau melanjutkan riwayat usaha Anda.',
+                'Use your Google account to start recording or continue managing your business.'
+              )}
             </p>
           </div>
 
@@ -118,17 +152,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
               />
             </svg>
-            <span>{isLoading ? 'Menghubungkan ke Google...' : 'Masuk dengan Google'}</span>
+            <span>
+              {isLoading
+                ? t('Menghubungkan ke Google...', 'Connecting to Google...')
+                : t('Masuk dengan Google', 'Sign in with Google')}
+            </span>
           </button>
 
           <div className="pt-4 border-t border-[#E8EBF2] space-y-2 text-xs text-[#5D677B]">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#16A36A] shrink-0" />
-              <span>Mendukung ekspor &amp; impor backup Spreadsheet (.xlsx) kapan saja</span>
+              <span>
+                {t(
+                  'Ekspor backup JSON (dapat diimpor ke akun lain) & ekspor laporan XLSX',
+                  'JSON backup export (importable to other accounts) & XLSX report export'
+                )}
+              </span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#16A36A] shrink-0" />
-              <span>Dilindungi sistem lisensi eksklusif per akun Google pembeli</span>
+              <span>
+                {t(
+                  'Dilindungi sistem lisensi eksklusif per akun Google pembeli',
+                  'Protected by exclusive licensing per buyer Google account'
+                )}
+              </span>
             </div>
           </div>
 

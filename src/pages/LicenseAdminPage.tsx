@@ -15,6 +15,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { usePreferences } from '../context/PreferencesContext';
 import { LicensePlan, LicenseStatus } from '../types/business';
 import { formatDateTimeID, toISODateLocal } from '../utils/formatters';
 import { exportLicensesSpreadsheet } from '../utils/spreadsheet';
@@ -33,6 +34,7 @@ export const LicenseAdminPage: React.FC = () => {
     deleteWhitelistedEmail,
     notify,
   } = useStore();
+  const { t } = usePreferences();
 
   // Generator state
   const [genCount, setGenCount] = useState('5');
@@ -94,14 +96,17 @@ export const LicenseAdminPage: React.FC = () => {
     });
   }, [adminWhitelist, searchWl]);
 
-  const handleCopyText = async (text: string, label = 'Disalin ke clipboard') => {
+  const handleCopyText = async (
+    text: string,
+    label = t('Disalin ke clipboard', 'Copied to clipboard')
+  ) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedCode(text);
       notify('info', label);
       window.setTimeout(() => setCopiedCode(null), 2000);
     } catch {
-      notify('error', 'Gagal menyalin ke clipboard');
+      notify('error', t('Gagal menyalin ke clipboard', 'Failed to copy to clipboard'));
     }
   };
 
@@ -135,7 +140,13 @@ export const LicenseAdminPage: React.FC = () => {
 
   const handleExportLicenses = () => {
     exportLicensesSpreadsheet(`lisensi-usahaku-lynkid-${toISODateLocal(new Date())}`, adminLicenses);
-    notify('success', 'Daftar lisensi berhasil diekspor ke Spreadsheet (.xlsx)');
+    notify(
+      'success',
+      t(
+        'Daftar lisensi berhasil diekspor ke Spreadsheet (.xlsx)',
+        'License list exported to Spreadsheet (.xlsx)'
+      )
+    );
   };
 
   return (
@@ -145,13 +156,16 @@ export const LicenseAdminPage: React.FC = () => {
         <div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#E8F8F0] text-[#15803D] text-[11px] font-bold uppercase tracking-wider">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Panel Penjual Lynk.id</span>
+            <span>{t('Panel Penjual Lynk.id', 'Lynk.id Seller Panel')}</span>
           </span>
           <h2 className="text-xl font-bold text-[#182230] mt-1.5">
-            Kelola Kode Lisensi &amp; Whitelist Pembeli
+            {t('Kelola Kode Lisensi & Whitelist Pembeli', 'Manage License Codes & Buyer Whitelist')}
           </h2>
           <p className="text-sm text-[#5D677B] mt-0.5">
-            Buat kode unik 1 akun = 1 lisensi untuk produk digital di Lynk.id, atau daftarkan email Google pembeli secara langsung.
+            {t(
+              'Buat kode unik 1 akun = 1 lisensi untuk produk digital di Lynk.id, atau daftarkan email Google pembeli secara langsung.',
+              'Create unique 1-account = 1-license codes for Lynk.id digital products, or whitelist buyer Google emails directly.'
+            )}
           </p>
         </div>
 
@@ -162,26 +176,26 @@ export const LicenseAdminPage: React.FC = () => {
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors disabled:opacity-50 shrink-0"
         >
           <FileSpreadsheet className="w-4 h-4" />
-          <span>Ekspor Lisensi (.xlsx)</span>
+          <span>{t('Ekspor Lisensi (.xlsx)', 'Export Licenses (.xlsx)')}</span>
         </button>
       </div>
 
       {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
-          <p className="text-xs font-medium text-[#5D677B]">Total Kode Lisensi</p>
+          <p className="text-xs font-medium text-[#5D677B]">{t('Total Kode Lisensi', 'Total License Codes')}</p>
           <p className="text-2xl font-bold font-mono text-[#182230] mt-1">{stats.total}</p>
         </div>
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
-          <p className="text-xs font-medium text-[#5D677B]">Siap Jual (Tersedia)</p>
+          <p className="text-xs font-medium text-[#5D677B]">{t('Siap Jual (Tersedia)', 'Ready to Sell (Available)')}</p>
           <p className="text-2xl font-bold font-mono text-[#15803D] mt-1">{stats.available}</p>
         </div>
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
-          <p className="text-xs font-medium text-[#5D677B]">Aktif Terklaim</p>
+          <p className="text-xs font-medium text-[#5D677B]">{t('Aktif Terklaim', 'Active Claimed')}</p>
           <p className="text-2xl font-bold font-mono text-[#0F3D2E] mt-1">{stats.active}</p>
         </div>
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
-          <p className="text-xs font-medium text-[#5D677B]">Email Whitelist Aktif</p>
+          <p className="text-xs font-medium text-[#5D677B]">{t('Email Whitelist Aktif', 'Active Whitelist Emails')}</p>
           <p className="text-2xl font-bold font-mono text-[#15803D] mt-1">{stats.wlActive}</p>
         </div>
       </div>
@@ -198,9 +212,14 @@ export const LicenseAdminPage: React.FC = () => {
               <KeyRound className="w-4 h-4" />
             </span>
             <div>
-              <h3 className="text-base font-bold text-[#182230]">Buat Kode Lisensi Lynk.id</h3>
+              <h3 className="text-base font-bold text-[#182230]">
+                {t('Buat Kode Lisensi Lynk.id', 'Generate Lynk.id License Codes')}
+              </h3>
               <p className="text-xs text-[#5D677B] mt-0.5">
-                Buat 1 atau beberapa kode acak untuk stok voucher/kode di halaman produk Lynk.id.
+                {t(
+                  'Buat 1 atau beberapa kode acak untuk stok voucher/kode di halaman produk Lynk.id.',
+                  'Generate 1 or more random codes for voucher/code stock on your Lynk.id product page.'
+                )}
               </p>
             </div>
           </div>
@@ -208,7 +227,7 @@ export const LicenseAdminPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Jumlah Kode (1 - 50)
+                {t('Jumlah Kode (1 - 50)', 'Number of Codes (1 - 50)')}
               </label>
               <input
                 type="number"
@@ -222,28 +241,28 @@ export const LicenseAdminPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Paket Lisensi
+                {t('Paket Lisensi', 'License Plan')}
               </label>
               <SearchableSelect
                 value={genPlan}
                 onChange={(val) => setGenPlan(val === 'personal' ? 'personal' : 'pro')}
                 options={[
-                  { value: 'pro', label: 'Paket Pro (Penuh)' },
-                  { value: 'personal', label: 'Paket Personal' },
+                  { value: 'pro', label: t('Paket Pro (Penuh)', 'Pro Plan (Full)') },
+                  { value: 'personal', label: t('Paket Personal', 'Personal Plan') },
                 ]}
-                placeholder="Pilih paket"
+                placeholder={t('Pilih paket', 'Select plan')}
               />
             </div>
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Label Batch / Catatan Pembeli
+                {t('Label Batch / Catatan Pembeli', 'Batch Label / Buyer Note')}
               </label>
               <input
                 type="text"
                 value={genLabel}
                 onChange={(e) => setGenLabel(e.target.value)}
-                placeholder="Misal: Batch Promo Lynk.id Mei"
+                placeholder={t('Misal: Batch Promo Lynk.id Mei', 'E.g.: May Lynk.id Promo Batch')}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
               />
             </div>
@@ -255,24 +274,31 @@ export const LicenseAdminPage: React.FC = () => {
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors disabled:opacity-50"
           >
             <Plus className="w-4 h-4" />
-            <span>{genBusy ? 'Membuat Kode...' : 'Generate Kode Lisensi'}</span>
+            <span>
+              {genBusy
+                ? t('Membuat Kode...', 'Generating Codes...')
+                : t('Generate Kode Lisensi', 'Generate License Codes')}
+            </span>
           </button>
 
           {latestCodes.length > 0 && (
             <div className="p-4 rounded-xl bg-[#F8FBF9] border border-[#DCE5DF] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold text-[#15803D]">
-                  Kode Baru Dibuat ({latestCodes.length})
+                  {t('Kode Baru Dibuat', 'Newly Created Codes')} ({latestCodes.length})
                 </p>
                 <button
                   type="button"
                   onClick={() =>
-                    void handleCopyText(latestCodes.join('\n'), `${latestCodes.length} kode disalin`)
+                    void handleCopyText(
+                      latestCodes.join('\n'),
+                      t(`${latestCodes.length} kode disalin`, `${latestCodes.length} codes copied`)
+                    )
                   }
                   className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] rounded-lg transition-colors"
                 >
                   <Copy className="w-3 h-3" />
-                  <span>Salin Semua</span>
+                  <span>{t('Salin Semua', 'Copy All')}</span>
                 </button>
               </div>
               <div className="max-h-32 overflow-y-auto space-y-1 font-mono text-xs text-[#182230]">
@@ -281,10 +307,12 @@ export const LicenseAdminPage: React.FC = () => {
                     <span>{c}</span>
                     <button
                       type="button"
-                      onClick={() => void handleCopyText(c, `Kode ${c} disalin`)}
+                      onClick={() =>
+                        void handleCopyText(c, t(`Kode ${c} disalin`, `Code ${c} copied`))
+                      }
                       className="text-[11px] text-[#5D677B] hover:text-[#15803D]"
                     >
-                      Salin
+                      {t('Salin', 'Copy')}
                     </button>
                   </div>
                 ))}
@@ -303,9 +331,14 @@ export const LicenseAdminPage: React.FC = () => {
               <MailPlus className="w-4 h-4" />
             </span>
             <div>
-              <h3 className="text-base font-bold text-[#182230]">Whitelist Email Pembeli</h3>
+              <h3 className="text-base font-bold text-[#182230]">
+                {t('Whitelist Email Pembeli', 'Whitelist Buyer Email')}
+              </h3>
               <p className="text-xs text-[#5D677B] mt-0.5">
-                Jika pembeli menulis email Gmail saat checkout Lynk.id, tambahkan di sini agar otomatis terbuka saat login Google.
+                {t(
+                  'Jika pembeli menulis email Gmail saat checkout Lynk.id, tambahkan di sini agar otomatis terbuka saat login Google.',
+                  'If the buyer provides a Gmail address during Lynk.id checkout, add it here so access unlocks automatically on Google sign-in.'
+                )}
               </p>
             </div>
           </div>
@@ -313,14 +346,14 @@ export const LicenseAdminPage: React.FC = () => {
           <div className="space-y-3.5">
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Email Google Pembeli *
+                {t('Email Google Pembeli *', 'Buyer Google Email *')}
               </label>
               <input
                 type="email"
                 required
                 value={wlEmail}
                 onChange={(e) => setWlEmail(e.target.value)}
-                placeholder="pembeli@gmail.com"
+                placeholder="buyer@gmail.com"
                 className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
               />
             </div>
@@ -328,29 +361,29 @@ export const LicenseAdminPage: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                  Nama Pembeli / No Order
+                  {t('Nama Pembeli / No Order', 'Buyer Name / Order No.')}
                 </label>
                 <input
                   type="text"
                   value={wlName}
                   onChange={(e) => setWlName(e.target.value)}
-                  placeholder="Misal: Ibu Sari (#LYNK-102)"
+                  placeholder={t('Misal: Ibu Sari (#LYNK-102)', 'E.g.: Sari (#LYNK-102)')}
                   className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                  Paket Akses
+                  {t('Paket Akses', 'Access Plan')}
                 </label>
                 <SearchableSelect
                   value={wlPlan}
                   onChange={(val) => setWlPlan(val === 'personal' ? 'personal' : 'pro')}
                   options={[
-                    { value: 'pro', label: 'Paket Pro (Penuh)' },
-                    { value: 'personal', label: 'Paket Personal' },
+                    { value: 'pro', label: t('Paket Pro (Penuh)', 'Pro Plan (Full)') },
+                    { value: 'personal', label: t('Paket Personal', 'Personal Plan') },
                   ]}
-                  placeholder="Pilih paket"
+                  placeholder={t('Pilih paket', 'Select plan')}
                 />
               </div>
             </div>
@@ -362,11 +395,18 @@ export const LicenseAdminPage: React.FC = () => {
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0F3D2E] hover:bg-[#14532D] rounded-xl shadow-[0_4px_12px_rgba(15,61,46,0.18)] transition-colors disabled:opacity-50"
           >
             <UserCheck className="w-4 h-4" />
-            <span>{wlBusy ? 'Menyimpan...' : 'Daftarkan Email Pembeli'}</span>
+            <span>
+              {wlBusy
+                ? t('Menyimpan...', 'Saving...')
+                : t('Daftarkan Email Pembeli', 'Register Buyer Email')}
+            </span>
           </button>
 
           <div className="p-3.5 rounded-xl bg-[#F8FBF9] border border-[#E6EBE8] text-xs text-[#5D677B] leading-relaxed">
-            Tip jualan di Lynk.id: Anda bisa mencantumkan link aplikasi ini beserta <strong>panduan aktivasi</strong> di file PDF produk digital Anda, lalu kirimkan kode lisensi unik atau daftarkan email pembelinya.
+            {t(
+              'Tip jualan di Lynk.id: Anda bisa mencantumkan link aplikasi ini beserta panduan aktivasi di file PDF produk digital Anda, lalu kirimkan kode lisensi unik atau daftarkan email pembelinya.',
+              'Lynk.id selling tip: Include this app link and activation guide inside your digital product PDF, then send a unique license code or whitelist the buyer email.'
+            )}
           </div>
         </form>
       </div>
@@ -375,9 +415,14 @@ export const LicenseAdminPage: React.FC = () => {
       <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold text-[#182230]">Daftar Kode Lisensi</h3>
+            <h3 className="text-base font-bold text-[#182230]">
+              {t('Daftar Kode Lisensi', 'License Codes List')}
+            </h3>
             <p className="text-xs text-[#5D677B]">
-              Pantau kode yang masih tersedia, sudah diklaim pembeli, atau cabut akses bila diperlukan.
+              {t(
+                'Pantau kode yang masih tersedia, sudah diklaim pembeli, atau cabut akses bila diperlukan.',
+                'Track codes that are available, claimed by buyers, or revoke access if needed.'
+              )}
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
@@ -387,7 +432,7 @@ export const LicenseAdminPage: React.FC = () => {
                 type="text"
                 value={searchLic}
                 onChange={(e) => setSearchLic(e.target.value)}
-                placeholder="Cari kode atau label..."
+                placeholder={t('Cari kode atau label...', 'Search code or label...')}
                 className="w-full sm:w-52 pl-9 pr-3 py-2 text-xs border border-[#DCE5DF] rounded-xl bg-[#F8FBF9] focus:outline-none focus:bg-white focus:border-[#15803D]"
               />
             </div>
@@ -396,12 +441,12 @@ export const LicenseAdminPage: React.FC = () => {
                 value={statusFilter}
                 onChange={(v) => setStatusFilter(v as 'all' | LicenseStatus)}
                 options={[
-                  { value: 'all', label: 'Semua Status' },
-                  { value: 'available', label: 'Tersedia' },
-                  { value: 'active', label: 'Aktif Terklaim' },
-                  { value: 'revoked', label: 'Dicabut' },
+                  { value: 'all', label: t('Semua Status', 'All Statuses') },
+                  { value: 'available', label: t('Tersedia', 'Available') },
+                  { value: 'active', label: t('Aktif Terklaim', 'Active Claimed') },
+                  { value: 'revoked', label: t('Dicabut', 'Revoked') },
                 ]}
-                placeholder="Filter status"
+                placeholder={t('Filter status', 'Filter status')}
               />
             </div>
           </div>
@@ -409,18 +454,21 @@ export const LicenseAdminPage: React.FC = () => {
 
         {filteredLicenses.length === 0 ? (
           <div className="py-10 text-center text-xs text-[#5D677B] border border-dashed border-[#DCE5DF] rounded-xl">
-            Belum ada kode lisensi yang sesuai filter saat ini.
+            {t(
+              'Belum ada kode lisensi yang sesuai filter saat ini.',
+              'No license codes match the current filter.'
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#E6EBE8] text-[11px] font-bold text-[#5D677B] uppercase tracking-wider">
-                  <th className="py-2.5 pr-4">Kode Lisensi</th>
-                  <th className="py-2.5 px-3">Label / Batch</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Akun Pengklaim</th>
-                  <th className="py-2.5 pl-3 text-right">Aksi</th>
+                  <th className="py-2.5 pr-4">{t('Kode Lisensi', 'License Code')}</th>
+                  <th className="py-2.5 px-3">{t('Label / Batch', 'Label / Batch')}</th>
+                  <th className="py-2.5 px-3">{t('Status', 'Status')}</th>
+                  <th className="py-2.5 px-3">{t('Akun Pengklaim', 'Claimed Account')}</th>
+                  <th className="py-2.5 pl-3 text-right">{t('Aksi', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E6EBE8] text-xs">
@@ -431,8 +479,13 @@ export const LicenseAdminPage: React.FC = () => {
                         <span className="font-mono font-bold text-[#182230]">{lic.code}</span>
                         <button
                           type="button"
-                          onClick={() => void handleCopyText(lic.code, `Kode ${lic.code} disalin`)}
-                          title="Salin kode"
+                          onClick={() =>
+                            void handleCopyText(
+                              lic.code,
+                              t(`Kode ${lic.code} disalin`, `Code ${lic.code} copied`)
+                            )
+                          }
+                          title={t('Salin kode', 'Copy code')}
                           className="p-1 text-[#5D677B] hover:text-[#15803D] rounded-md hover:bg-[#E8F8F0]"
                         >
                           {copiedCode === lic.code ? (
@@ -443,24 +496,24 @@ export const LicenseAdminPage: React.FC = () => {
                         </button>
                       </div>
                       <span className="text-[10px] text-[#5D677B]">
-                        Paket {lic.plan === 'pro' ? 'Pro' : 'Personal'} · {formatDateTimeID(lic.createdAt)}
+                        {t('Paket', 'Plan')} {lic.plan === 'pro' ? 'Pro' : 'Personal'} · {formatDateTimeID(lic.createdAt)}
                       </span>
                     </td>
                     <td className="py-3 px-3 text-[#182230]">{lic.buyerLabel || '-'}</td>
                     <td className="py-3 px-3">
                       {lic.status === 'available' && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E8F8F0] text-[#15803D] font-semibold">
-                          Tersedia
+                          {t('Tersedia', 'Available')}
                         </span>
                       )}
                       {lic.status === 'active' && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0F3D2E] text-white font-semibold">
-                          Aktif
+                          {t('Aktif', 'Active')}
                         </span>
                       )}
                       {lic.status === 'revoked' && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#DC2626] font-semibold">
-                          Dicabut
+                          {t('Dicabut', 'Revoked')}
                         </span>
                       )}
                     </td>
@@ -471,11 +524,11 @@ export const LicenseAdminPage: React.FC = () => {
                             UID: {lic.claimedByUid.slice(0, 12)}...
                           </span>
                           <span className="block text-[10px]">
-                            Diklaim {formatDateTimeID(lic.claimedAt)}
+                            {t('Diklaim', 'Claimed')} {formatDateTimeID(lic.claimedAt)}
                           </span>
                         </div>
                       ) : (
-                        'Belum diklaim'
+                        t('Belum diklaim', 'Unclaimed')
                       )}
                     </td>
                     <td className="py-3 pl-3">
@@ -484,11 +537,11 @@ export const LicenseAdminPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => void updateLicenseStatus(lic.code, 'revoked')}
-                            title="Cabut akses lisensi ini"
+                            title={t('Cabut akses lisensi ini', 'Revoke this license')}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#B45309] bg-[#FEF5E7] hover:bg-[#FDE68A]/50 transition-colors"
                           >
                             <Ban className="w-3 h-3" />
-                            <span>Cabut</span>
+                            <span>{t('Cabut', 'Revoke')}</span>
                           </button>
                         )}
                         {lic.status === 'revoked' && (
@@ -500,28 +553,28 @@ export const LicenseAdminPage: React.FC = () => {
                                 lic.claimedByUid ? 'active' : 'available'
                               )
                             }
-                            title="Aktifkan kembali"
+                            title={t('Aktifkan kembali', 'Restore license')}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] transition-colors"
                           >
                             <CheckCircle2 className="w-3 h-3" />
-                            <span>Pulihkan</span>
+                            <span>{t('Pulihkan', 'Restore')}</span>
                           </button>
                         )}
                         {lic.status !== 'available' && (
                           <button
                             type="button"
                             onClick={() => void updateLicenseStatus(lic.code, 'available')}
-                            title="Reset kode agar bisa dipakai akun baru"
+                            title={t('Reset kode agar bisa dipakai akun baru', 'Reset code for reuse')}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#5D677B] bg-[#F2F4FA] hover:bg-[#E8EBF2] transition-colors"
                           >
                             <RefreshCw className="w-3 h-3" />
-                            <span>Reset</span>
+                            <span>{t('Reset', 'Reset')}</span>
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteLic(lic.code)}
-                          title="Hapus kode lisensi"
+                          title={t('Hapus kode lisensi', 'Delete license code')}
                           className="p-1.5 text-[#5D677B] hover:text-[#DC2626] hover:bg-[#FEF2F2] rounded-lg transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -540,9 +593,14 @@ export const LicenseAdminPage: React.FC = () => {
       <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold text-[#182230]">Daftar Email Whitelist</h3>
+            <h3 className="text-base font-bold text-[#182230]">
+              {t('Daftar Email Whitelist', 'Whitelisted Emails')}
+            </h3>
             <p className="text-xs text-[#5D677B]">
-              Pembeli di daftar ini otomatis mendapatkan akses saat login dengan akun Google mereka.
+              {t(
+                'Pembeli di daftar ini otomatis mendapatkan akses saat login dengan akun Google mereka.',
+                'Buyers on this list automatically receive access when signing in with their Google account.'
+              )}
             </p>
           </div>
           <div className="relative">
@@ -551,7 +609,7 @@ export const LicenseAdminPage: React.FC = () => {
               type="text"
               value={searchWl}
               onChange={(e) => setSearchWl(e.target.value)}
-              placeholder="Cari email atau nama pembeli..."
+              placeholder={t('Cari email atau nama pembeli...', 'Search email or buyer name...')}
               className="w-full sm:w-64 pl-9 pr-3 py-2 text-xs border border-[#DCE5DF] rounded-xl bg-[#F8FBF9] focus:outline-none focus:bg-white focus:border-[#15803D]"
             />
           </div>
@@ -559,18 +617,21 @@ export const LicenseAdminPage: React.FC = () => {
 
         {filteredWhitelist.length === 0 ? (
           <div className="py-10 text-center text-xs text-[#5D677B] border border-dashed border-[#DCE5DF] rounded-xl">
-            Belum ada email pembeli yang ditambahkan ke whitelist.
+            {t(
+              'Belum ada email pembeli yang ditambahkan ke whitelist.',
+              'No buyer emails added to the whitelist yet.'
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#E6EBE8] text-[11px] font-bold text-[#5D677B] uppercase tracking-wider">
-                  <th className="py-2.5 pr-4">Email Pembeli</th>
-                  <th className="py-2.5 px-3">Nama / Order</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Status Klaim</th>
-                  <th className="py-2.5 pl-3 text-right">Aksi</th>
+                  <th className="py-2.5 pr-4">{t('Email Pembeli', 'Buyer Email')}</th>
+                  <th className="py-2.5 px-3">{t('Nama / Order', 'Name / Order')}</th>
+                  <th className="py-2.5 px-3">{t('Status', 'Status')}</th>
+                  <th className="py-2.5 px-3">{t('Status Klaim', 'Claim Status')}</th>
+                  <th className="py-2.5 pl-3 text-right">{t('Aksi', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E6EBE8] text-xs">
@@ -579,23 +640,25 @@ export const LicenseAdminPage: React.FC = () => {
                     <td className="py-3 pr-4">
                       <span className="font-semibold text-[#182230]">{wl.email}</span>
                       <span className="block text-[10px] text-[#5D677B]">
-                        Paket {wl.plan === 'pro' ? 'Pro' : 'Personal'}
+                        {t('Paket', 'Plan')} {wl.plan === 'pro' ? 'Pro' : 'Personal'}
                       </span>
                     </td>
                     <td className="py-3 px-3 text-[#182230]">{wl.buyerName || '-'}</td>
                     <td className="py-3 px-3">
                       {wl.status === 'active' ? (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E8F8F0] text-[#15803D] font-semibold">
-                          Aktif
+                          {t('Aktif', 'Active')}
                         </span>
                       ) : (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#DC2626] font-semibold">
-                          Dicabut
+                          {t('Dicabut', 'Revoked')}
                         </span>
                       )}
                     </td>
                     <td className="py-3 px-3 text-[11px] text-[#5D677B]">
-                      {wl.claimedByUid ? 'Sudah Login & Aktif' : 'Menunggu Login Pertama'}
+                      {wl.claimedByUid
+                        ? t('Sudah Login & Aktif', 'Signed In & Active')
+                        : t('Menunggu Login Pertama', 'Awaiting First Sign-In')}
                     </td>
                     <td className="py-3 pl-3">
                       <div className="flex items-center justify-end gap-1.5">
@@ -606,7 +669,7 @@ export const LicenseAdminPage: React.FC = () => {
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#B45309] bg-[#FEF5E7] hover:bg-[#FDE68A]/50 transition-colors"
                           >
                             <Ban className="w-3 h-3" />
-                            <span>Cabut</span>
+                            <span>{t('Cabut', 'Revoke')}</span>
                           </button>
                         ) : (
                           <button
@@ -615,13 +678,13 @@ export const LicenseAdminPage: React.FC = () => {
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] transition-colors"
                           >
                             <CheckCircle2 className="w-3 h-3" />
-                            <span>Aktifkan</span>
+                            <span>{t('Aktifkan', 'Activate')}</span>
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteWl({ id: wl.id, email: wl.email })}
-                          title="Hapus email dari whitelist"
+                          title={t('Hapus email dari whitelist', 'Remove email from whitelist')}
                           className="p-1.5 text-[#5D677B] hover:text-[#DC2626] hover:bg-[#FEF2F2] rounded-lg transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -642,9 +705,15 @@ export const LicenseAdminPage: React.FC = () => {
         onConfirm={() => {
           if (confirmDeleteLic) void deleteLicenseCode(confirmDeleteLic);
         }}
-        title={`Hapus Kode Lisensi ${confirmDeleteLic || ''}?`}
-        description="Jika kode ini sudah diklaim pembeli, akses akun pembeli tersebut akan otomatis dicabut."
-        confirmLabel="Ya, Hapus Lisensi"
+        title={t(
+          `Hapus Kode Lisensi ${confirmDeleteLic || ''}?`,
+          `Delete License Code ${confirmDeleteLic || ''}?`
+        )}
+        description={t(
+          'Jika kode ini sudah diklaim pembeli, akses akun pembeli tersebut akan otomatis dicabut.',
+          'If this code was already claimed by a buyer, their account access will be revoked automatically.'
+        )}
+        confirmLabel={t('Ya, Hapus Lisensi', 'Yes, Delete License')}
         tone="danger"
       />
 
@@ -654,9 +723,15 @@ export const LicenseAdminPage: React.FC = () => {
         onConfirm={() => {
           if (confirmDeleteWl) void deleteWhitelistedEmail(confirmDeleteWl.id);
         }}
-        title={`Hapus ${confirmDeleteWl?.email || ''} dari Whitelist?`}
-        description="Akses akun pembeli terkait akan otomatis dicabut bila sebelumnya aktif lewat whitelist."
-        confirmLabel="Ya, Hapus Email"
+        title={t(
+          `Hapus ${confirmDeleteWl?.email || ''} dari Whitelist?`,
+          `Remove ${confirmDeleteWl?.email || ''} from Whitelist?`
+        )}
+        description={t(
+          'Akses akun pembeli terkait akan otomatis dicabut bila sebelumnya aktif lewat whitelist.',
+          'Access for the associated buyer account will be revoked automatically if previously active via whitelist.'
+        )}
+        confirmLabel={t('Ya, Hapus Email', 'Yes, Remove Email')}
         tone="danger"
       />
     </div>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Store } from 'lucide-react';
+import { PreferencesProvider, usePreferences } from './context/PreferencesContext';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopHeader } from './components/layout/TopHeader';
@@ -37,6 +38,7 @@ const UsahaKuShell: React.FC = () => {
     activePage,
     setActivePage,
   } = useStore();
+  const { t } = usePreferences();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [openQuickSaleModal, setOpenQuickSaleModal] = useState(false);
@@ -49,13 +51,16 @@ const UsahaKuShell: React.FC = () => {
         </div>
         <p className="text-sm font-bold text-[#0F3D2E]">
           {authLoading
-            ? 'Memeriksa sesi akun...'
+            ? t('Memeriksa sesi akun...', 'Checking account session...')
             : licenseLoading
-            ? 'Memverifikasi lisensi akses...'
-            : 'Menyinkronkan data usaha dari cloud...'}
+            ? t('Memverifikasi lisensi akses...', 'Verifying access license...')
+            : t('Menyinkronkan data usaha dari cloud...', 'Syncing business data from cloud...')}
         </p>
         <p className="text-xs text-[#5D677B] mt-1">
-          Mohon tunggu sebentar, pencatatan Anda sedang disiapkan.
+          {t(
+            'Mohon tunggu sebentar, pencatatan Anda sedang disiapkan.',
+            'Please wait a moment while your workspace is being prepared.'
+          )}
         </p>
       </div>
     );
@@ -148,9 +153,16 @@ const UsahaKuShell: React.FC = () => {
         </main>
 
         <footer className="hidden lg:flex px-6 py-4 border-t border-[#E8EBF2] bg-white/80 text-xs text-[#5D677B] items-center justify-between gap-2">
-          <span>UsahaKu — Kelola Usaha Lebih Mudah, Kembangkan Lebih Cepat.</span>
           <span>
-            {isSyncingWrite ? 'Menyimpan perubahan ke cloud...' : 'Tersinkronisasi ke Cloud · Mata Uang IDR'}
+            {t(
+              'UsahaKu — Kelola Usaha Lebih Mudah, Kembangkan Lebih Cepat.',
+              'UsahaKu — Manage Your Business Easier, Grow Faster.'
+            )}
+          </span>
+          <span>
+            {isSyncingWrite
+              ? t('Menyimpan perubahan ke cloud...', 'Saving changes to cloud...')
+              : t('Tersinkronisasi ke Cloud · Mata Uang IDR', 'Synced to Cloud · Currency IDR')}
           </span>
         </footer>
         </div>
@@ -165,9 +177,11 @@ const UsahaKuShell: React.FC = () => {
 export default function App() {
   return (
     <ErrorBoundary>
-      <StoreProvider>
-        <UsahaKuShell />
-      </StoreProvider>
+      <PreferencesProvider>
+        <StoreProvider>
+          <UsahaKuShell />
+        </StoreProvider>
+      </PreferencesProvider>
     </ErrorBoundary>
   );
 }

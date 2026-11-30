@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { usePreferences } from '../context/PreferencesContext';
 import { formatIDR, formatNumberID, generateId } from '../utils/formatters';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
 
@@ -28,22 +29,23 @@ type CalcTab = 'profit' | 'bep' | 'grosir';
 
 export const PricingCalculatorPage: React.FC = () => {
   const { data, updateProduct, notify } = useStore();
+  const { t } = usePreferences();
   const [activeTab, setActiveTab] = useState<CalcTab>('profit');
   const [selectedProductId, setSelectedProductId] = useState('');
 
   // --- TAB 1: HITUNG LABA & MARGIN DARI HARGA JUAL SENDIRI ---
-  const [costComponents, setCostComponents] = useState<CostComponent[]>([
-    { id: 'c_1', nama: 'Modal Bahan / Harga Beli Barang', nominal: 0 },
-    { id: 'c_2', nama: 'Kemasan, Label & Stiker', nominal: 0 },
+  const [costComponents, setCostComponents] = useState<CostComponent[]>(() => [
+    { id: 'c_1', nama: t('Modal Bahan / Harga Beli Barang', 'Material / Purchase Cost'), nominal: 0 },
+    { id: 'c_2', nama: t('Kemasan, Label & Stiker', 'Packaging, Label & Sticker'), nominal: 0 },
   ]);
   const [channelFeePct, setChannelFeePct] = useState(0);
   const [discountPerUnit, setDiscountPerUnit] = useState(0);
   const [sellingPriceInput, setSellingPriceInput] = useState(0);
 
   // --- TAB 2: ANALISIS IMPAS (BEP) & TARGET BULANAN ---
-  const [fixedCosts, setFixedCosts] = useState<FixedCostComponent[]>([
-    { id: 'fc_1', nama: 'Sewa Tempat / Operasional', nominal: 0 },
-    { id: 'fc_2', nama: 'Listrik, Air & Internet', nominal: 0 },
+  const [fixedCosts, setFixedCosts] = useState<FixedCostComponent[]>(() => [
+    { id: 'fc_1', nama: t('Sewa Tempat / Operasional', 'Rent / Operations'), nominal: 0 },
+    { id: 'fc_2', nama: t('Listrik, Air & Internet', 'Electricity, Water & Internet'), nominal: 0 },
   ]);
   const [targetMonthlyUnits, setTargetMonthlyUnits] = useState(100);
 
@@ -59,8 +61,8 @@ export const PricingCalculatorPage: React.FC = () => {
     if (!prod) return;
 
     setCostComponents([
-      { id: generateId('c'), nama: `Modal ${prod.nama}`, nominal: prod.hargaModal },
-      { id: generateId('c'), nama: 'Kemasan & Operasional Tambahan', nominal: 0 },
+      { id: generateId('c'), nama: `${t('Modal', 'Cost')} ${prod.nama}`, nominal: prod.hargaModal },
+      { id: generateId('c'), nama: t('Kemasan & Operasional Tambahan', 'Packaging & Extra Ops'), nominal: 0 },
     ]);
     setSellingPriceInput(prod.hargaJual);
     setBundleManualPrice(prod.hargaJual * bundleQty);
@@ -210,20 +212,26 @@ export const PricingCalculatorPage: React.FC = () => {
   const addCostRow = () => {
     setCostComponents((prev) => [
       ...prev,
-      { id: generateId('c'), nama: 'Biaya Tambahan', nominal: 0 },
+      { id: generateId('c'), nama: t('Biaya Tambahan', 'Additional Cost'), nominal: 0 },
     ]);
   };
 
   const addFixedCostRow = () => {
     setFixedCosts((prev) => [
       ...prev,
-      { id: generateId('fc'), nama: 'Biaya Tetap Lainnya', nominal: 0 },
+      { id: generateId('fc'), nama: t('Biaya Tetap Lainnya', 'Other Fixed Cost'), nominal: 0 },
     ]);
   };
 
   const handleApplyToProduct = () => {
     if (!selectedProductId) {
-      notify('warning', 'Pilih produk di dropdown atas untuk menyimpan perubahan harga');
+      notify(
+        'warning',
+        t(
+          'Pilih produk di dropdown atas untuk menyimpan perubahan harga',
+          'Select a product in the dropdown above to save price changes'
+        )
+      );
       return;
     }
     const prod = data.products.find((p) => p.id === selectedProductId);
@@ -234,10 +242,11 @@ export const PricingCalculatorPage: React.FC = () => {
     });
     notify(
       'success',
-      `Data harga ${prod.nama} diperbarui`,
-      `Modal ${formatIDR(profitAnalysis.totalModalUnit)} · Harga jual ${formatIDR(
-        profitAnalysis.grossPrice
-      )}`
+      t(`Data harga ${prod.nama} diperbarui`, `Price data for ${prod.nama} updated`),
+      `${t('Modal', 'Cost')} ${formatIDR(profitAnalysis.totalModalUnit)} · ${t(
+        'Harga jual',
+        'Selling price'
+      )} ${formatIDR(profitAnalysis.grossPrice)}`
     );
   };
 
@@ -247,28 +256,34 @@ export const PricingCalculatorPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-[#182230]">
-            Kalkulator Harga, Margin &amp; Titik Impas
+            {t('Kalkulator Harga, Margin & Titik Impas', 'Pricing, Margin & Break-Even Calculator')}
           </h2>
           <p className="text-sm text-[#5D677B] mt-0.5">
-            Hitung rincian modal, potongan channel penjualan, margin keuntungan, titik impas (BEP), dan paket grosir berdasarkan angka yang Anda tentukan sendiri.
+            {t(
+              'Hitung rincian modal, potongan channel penjualan, margin keuntungan, titik impas (BEP), dan paket grosir berdasarkan angka yang Anda tentukan sendiri.',
+              'Calculate unit cost breakdown, sales channel fees, profit margin, break-even point (BEP), and wholesale bundles from your own numbers.'
+            )}
           </p>
         </div>
 
         {/* Pilih Produk Katalog */}
         <div className="w-full sm:w-72 shrink-0">
           <SearchableSelect
-            ariaLabel="Muat data dari produk katalog"
+            ariaLabel={t('Muat data dari produk katalog', 'Load data from catalog product')}
             value={selectedProductId}
             onChange={handleLoadProduct}
-            placeholder="Input manual / Muat dari produk katalog"
-            searchPlaceholder="Cari nama produk atau SKU..."
-            emptyText="Produk tidak ditemukan."
+            placeholder={t('Input manual / Muat dari produk katalog', 'Manual input / Load from catalog')}
+            searchPlaceholder={t('Cari nama produk atau SKU...', 'Search product name or SKU...')}
+            emptyText={t('Produk tidak ditemukan.', 'Product not found.')}
             options={[
-              { value: '', label: 'Input manual / Muat dari produk katalog' },
+              {
+                value: '',
+                label: t('Input manual / Muat dari produk katalog', 'Manual input / Load from catalog'),
+              },
               ...data.products.map((p) => ({
                 value: p.id,
                 label: p.nama,
-                sublabel: `Modal: ${formatIDR(p.hargaModal)} · Jual: ${formatIDR(p.hargaJual)}`,
+                sublabel: `${t('Modal:', 'Cost:')} ${formatIDR(p.hargaModal)} · ${t('Jual:', 'Sell:')} ${formatIDR(p.hargaJual)}`,
                 keywords: `${p.sku || ''} ${p.kategori || ''}`,
               })),
             ]}
@@ -288,7 +303,7 @@ export const PricingCalculatorPage: React.FC = () => {
           }`}
         >
           <Calculator className="w-3.5 h-3.5" />
-          <span>1. Hitung Laba &amp; Margin</span>
+          <span>{t('1. Hitung Laba & Margin', '1. Profit & Margin')}</span>
         </button>
         <button
           type="button"
@@ -300,7 +315,7 @@ export const PricingCalculatorPage: React.FC = () => {
           }`}
         >
           <Scale className="w-3.5 h-3.5" />
-          <span>2. Analisis Impas (BEP)</span>
+          <span>{t('2. Analisis Impas (BEP)', '2. Break-Even (BEP)')}</span>
         </button>
         <button
           type="button"
@@ -312,7 +327,7 @@ export const PricingCalculatorPage: React.FC = () => {
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
-          <span>3. Kalkulator Grosir &amp; Paket</span>
+          <span>{t('3. Kalkulator Grosir & Paket', '3. Wholesale & Bundles')}</span>
         </button>
       </div>
 
@@ -324,10 +339,13 @@ export const PricingCalculatorPage: React.FC = () => {
             <div className="flex items-center justify-between pb-3 border-b border-[#E6EBE8]">
               <div>
                 <h3 className="text-sm font-bold text-[#182230]">
-                  Rincian Modal per Unit
+                  {t('Rincian Modal per Unit', 'Unit Cost Breakdown')}
                 </h3>
                 <p className="text-xs text-[#5D677B] mt-0.5">
-                  Tambahkan seluruh komponen bahan, kemasan, atau biaya produksi satuan.
+                  {t(
+                    'Tambahkan seluruh komponen bahan, kemasan, atau biaya produksi satuan.',
+                    'Add all material, packaging, or per-unit production costs.'
+                  )}
                 </p>
               </div>
               <button
@@ -336,7 +354,7 @@ export const PricingCalculatorPage: React.FC = () => {
                 className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-xl transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Baris Biaya</span>
+                <span>{t('Baris Biaya', 'Add Cost')}</span>
               </button>
             </div>
 
@@ -353,7 +371,7 @@ export const PricingCalculatorPage: React.FC = () => {
                         )
                       )
                     }
-                    placeholder="Nama komponen biaya"
+                    placeholder={t('Nama komponen biaya', 'Cost component name')}
                     className="flex-1 px-3 py-2 text-xs sm:text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
                   />
                   <input
@@ -378,7 +396,7 @@ export const PricingCalculatorPage: React.FC = () => {
                       onClick={() =>
                         setCostComponents((prev) => prev.filter((c) => c.id !== comp.id))
                       }
-                      aria-label={`Hapus ${comp.nama}`}
+                      aria-label={`${t('Hapus', 'Remove')} ${comp.nama}`}
                       className="p-2 text-[#5D677B]/75 hover:text-[#EF5350] rounded-lg"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -389,7 +407,9 @@ export const PricingCalculatorPage: React.FC = () => {
             </div>
 
             <div className="flex items-center justify-between pt-2 border-t border-[#E8EBF2] text-sm">
-              <span className="font-semibold text-[#5D677B]">Total Modal per Unit</span>
+              <span className="font-semibold text-[#5D677B]">
+                {t('Total Modal per Unit', 'Total Cost per Unit')}
+              </span>
               <span className="font-mono tabular-nums font-bold text-[#182230]">
                 {formatIDR(profitAnalysis.totalModalUnit)}
               </span>
@@ -399,14 +419,14 @@ export const PricingCalculatorPage: React.FC = () => {
             <div className="pt-4 border-t border-[#E8EBF2] space-y-4">
               <div>
                 <label className="block text-xs font-bold text-[#182230] mb-1.5">
-                  Harga Jual yang Anda Tetapkan (IDR)
+                  {t('Harga Jual yang Anda Tetapkan (IDR)', 'Your Selling Price (IDR)')}
                 </label>
                 <input
                   type="number"
                   min={0}
                   value={sellingPriceInput}
                   onChange={(e) => setSellingPriceInput(Math.max(0, Number(e.target.value)))}
-                  placeholder="Masukkan harga jual Anda, misal 25000"
+                  placeholder={t('Masukkan harga jual Anda, misal 25000', 'Enter selling price, e.g. 25000')}
                   className="w-full px-3.5 py-2.5 text-base font-mono font-bold text-[#182230] border border-[#CBD5E1] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
                 />
               </div>
@@ -414,7 +434,7 @@ export const PricingCalculatorPage: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[#5D677B] mb-1">
-                    Biaya Admin / Channel (%)
+                    {t('Biaya Admin / Channel (%)', 'Admin / Channel Fee (%)')}
                   </label>
                   <input
                     type="number"
@@ -427,10 +447,10 @@ export const PricingCalculatorPage: React.FC = () => {
                   />
                   <div className="flex flex-wrap gap-1.5 mt-1.5">
                     {[
-                      { label: 'Tunai 0%', val: 0 },
+                      { label: t('Tunai 0%', 'Cash 0%'), val: 0 },
                       { label: 'QRIS 0.7%', val: 0.7 },
                       { label: 'Admin 6%', val: 6 },
-                      { label: 'Ojol 20%', val: 20 },
+                      { label: t('Ojol 20%', 'Delivery 20%'), val: 20 },
                     ].map((preset) => (
                       <button
                         key={preset.label}
@@ -450,7 +470,7 @@ export const PricingCalculatorPage: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-semibold text-[#5D677B] mb-1">
-                    Diskon / Potongan Promo (IDR)
+                    {t('Diskon / Potongan Promo (IDR)', 'Discount / Promo Deduction (IDR)')}
                   </label>
                   <input
                     type="number"
@@ -460,7 +480,7 @@ export const PricingCalculatorPage: React.FC = () => {
                     className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
                   />
                   <p className="text-[11px] text-[#5D677B] mt-1.5">
-                    Harga efektif dibayar pembeli:{' '}
+                    {t('Harga efektif dibayar pembeli:', 'Effective price paid by buyer:')}{' '}
                     <span className="font-mono font-semibold text-[#182230]">
                       {formatIDR(profitAnalysis.effectivePrice)}
                     </span>
@@ -476,7 +496,7 @@ export const PricingCalculatorPage: React.FC = () => {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold text-[#5D677B]">
-                    Laba Bersih per Unit Terjual
+                    {t('Laba Bersih per Unit Terjual', 'Net Profit per Unit Sold')}
                   </p>
                   <p
                     className={`text-3xl sm:text-4xl font-bold font-mono tabular-nums mt-2 ${
@@ -501,12 +521,12 @@ export const PricingCalculatorPage: React.FC = () => {
                   }`}
                 >
                   {profitAnalysis.status === 'rugi'
-                    ? 'Rugi'
+                    ? t('Rugi', 'Loss')
                     : profitAnalysis.status === 'untung'
-                    ? 'Untung'
+                    ? t('Untung', 'Profit')
                     : profitAnalysis.status === 'impas'
-                    ? 'Impas (0)'
-                    : 'Masukkan Angka'}
+                    ? t('Impas (0)', 'Break-even (0)')
+                    : t('Masukkan Angka', 'Enter Numbers')}
                 </span>
               </div>
 
@@ -516,7 +536,10 @@ export const PricingCalculatorPage: React.FC = () => {
                     <AlertTriangle className="w-3.5 h-3.5" />
                   </span>
                   <span className="leading-relaxed pt-0.5">
-                    Harga jual setelah diskon &amp; biaya admin lebih rendah dari total modal. Setiap penjualan akan mengurangi kas sebesar{' '}
+                    {t(
+                      'Harga jual setelah diskon & biaya admin lebih rendah dari total modal. Setiap penjualan akan mengurangi kas sebesar ',
+                      'Selling price after discount & channel fee is below total cost. Each sale reduces cash by '
+                    )}
                     <strong className="font-mono">{formatIDR(Math.abs(profitAnalysis.netProfit))}</strong>.
                   </span>
                 </div>
@@ -525,25 +548,25 @@ export const PricingCalculatorPage: React.FC = () => {
               {/* Metrik Rincian */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-5 border-t border-[#E6EBE8]">
                 <div>
-                  <p className="text-[11px] text-[#5D677B]">Margin Bersih</p>
+                  <p className="text-[11px] text-[#5D677B]">{t('Margin Bersih', 'Net Margin')}</p>
                   <p className="text-base font-bold font-mono tabular-nums text-[#182230] mt-0.5">
                     {profitAnalysis.marginPct}%
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-[#5D677B]">Markup Modal</p>
+                  <p className="text-[11px] text-[#5D677B]">{t('Markup Modal', 'Cost Markup')}</p>
                   <p className="text-base font-bold font-mono tabular-nums text-[#182230] mt-0.5">
                     {profitAnalysis.markupPct}%
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-[#5D677B]">Potongan Admin</p>
+                  <p className="text-[11px] text-[#5D677B]">{t('Potongan Admin', 'Channel Fee')}</p>
                   <p className="text-base font-bold font-mono tabular-nums text-[#182230] mt-0.5">
                     {formatIDR(profitAnalysis.channelFeeRp)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-[#5D677B]">Masuk ke Kas</p>
+                  <p className="text-[11px] text-[#5D677B]">{t('Masuk ke Kas', 'Net Received')}</p>
                   <p className="text-base font-bold font-mono tabular-nums text-[#182230] mt-0.5">
                     {formatIDR(profitAnalysis.netReceived)}
                   </p>
@@ -554,37 +577,40 @@ export const PricingCalculatorPage: React.FC = () => {
               {profitAnalysis.effectivePrice > 0 && (
                 <div className="mt-6 pt-5 border-t border-[#E8EBF2] space-y-2">
                   <div className="flex justify-between text-xs text-[#5D677B]">
-                    <span>Komposisi Harga Efektif ({formatIDR(profitAnalysis.effectivePrice)})</span>
+                    <span>
+                      {t('Komposisi Harga Efektif', 'Effective Price Composition')} (
+                      {formatIDR(profitAnalysis.effectivePrice)})
+                    </span>
                   </div>
                   <div className="h-3 w-full rounded-md bg-slate-100 overflow-hidden flex">
                     <div
                       style={{ width: `${profitAnalysis.modalSharePct}%` }}
                       className="bg-[#0F3D2E] h-full"
-                      title={`Modal: ${profitAnalysis.modalSharePct}%`}
+                      title={`${t('Modal', 'Cost')}: ${profitAnalysis.modalSharePct}%`}
                     />
                     <div
                       style={{ width: `${profitAnalysis.feeSharePct}%` }}
                       className="bg-amber-500 h-full"
-                      title={`Biaya Admin: ${profitAnalysis.feeSharePct}%`}
+                      title={`${t('Biaya Admin', 'Admin Fee')}: ${profitAnalysis.feeSharePct}%`}
                     />
                     <div
                       style={{ width: `${profitAnalysis.profitSharePct}%` }}
                       className="bg-[#16A34A] h-full"
-                      title={`Laba Bersih: ${profitAnalysis.profitSharePct}%`}
+                      title={`${t('Laba Bersih', 'Net Profit')}: ${profitAnalysis.profitSharePct}%`}
                     />
                   </div>
                   <div className="flex flex-wrap gap-4 text-[11px] text-[#5D677B] pt-1">
                     <span className="inline-flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-xs bg-[#0F3D2E]" />
-                      Modal ({profitAnalysis.modalSharePct}%)
+                      {t('Modal', 'Cost')} ({profitAnalysis.modalSharePct}%)
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-xs bg-amber-500" />
-                      Biaya Admin ({profitAnalysis.feeSharePct}%)
+                      {t('Biaya Admin', 'Admin Fee')} ({profitAnalysis.feeSharePct}%)
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-xs bg-[#16A34A]" />
-                      Laba ({profitAnalysis.profitSharePct}%)
+                      {t('Laba', 'Profit')} ({profitAnalysis.profitSharePct}%)
                     </span>
                   </div>
                 </div>
@@ -598,7 +624,12 @@ export const PricingCalculatorPage: React.FC = () => {
                     className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-lg transition-colors"
                   >
                     <Check className="w-4 h-4" />
-                    <span>Simpan Modal &amp; Harga Jual ke Produk</span>
+                    <span>
+                      {t(
+                        'Simpan Modal & Harga Jual ke Produk',
+                        'Save Cost & Selling Price to Product'
+                      )}
+                    </span>
                   </button>
                 </div>
               )}
@@ -614,10 +645,13 @@ export const PricingCalculatorPage: React.FC = () => {
             <div className="flex items-center justify-between pb-3 border-b border-[#E6EBE8]">
               <div>
                 <h3 className="text-sm font-bold text-[#182230]">
-                  Biaya Tetap Usaha per Bulan
+                  {t('Biaya Tetap Usaha per Bulan', 'Monthly Fixed Costs')}
                 </h3>
                 <p className="text-xs text-[#5D677B] mt-0.5">
-                  Biaya rutin bulanan yang tetap keluar meski penjualan sepi.
+                  {t(
+                    'Biaya rutin bulanan yang tetap keluar meski penjualan sepi.',
+                    'Recurring monthly expenses incurred regardless of sales volume.'
+                  )}
                 </p>
               </div>
               <button
@@ -626,7 +660,7 @@ export const PricingCalculatorPage: React.FC = () => {
                 className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-xl transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Tambah</span>
+                <span>{t('Tambah', 'Add')}</span>
               </button>
             </div>
 
@@ -664,7 +698,7 @@ export const PricingCalculatorPage: React.FC = () => {
                       onClick={() =>
                         setFixedCosts((prev) => prev.filter((x) => x.id !== fc.id))
                       }
-                      aria-label={`Hapus ${fc.nama}`}
+                      aria-label={`${t('Hapus', 'Remove')} ${fc.nama}`}
                       className="p-2 text-[#5D677B]/75 hover:text-[#EF5350] rounded-lg"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -676,13 +710,13 @@ export const PricingCalculatorPage: React.FC = () => {
 
             <div className="pt-3 border-t border-[#E8EBF2] space-y-3 text-sm">
               <div className="flex justify-between">
-                <span className="text-[#5D677B]">Total Biaya Tetap / Bulan</span>
+                <span className="text-[#5D677B]">{t('Total Biaya Tetap / Bulan', 'Total Fixed Cost / Month')}</span>
                 <span className="font-mono font-bold text-[#182230]">
                   {formatIDR(bepAnalysis.totalFixedCost)}
                 </span>
               </div>
               <div className="flex justify-between text-xs text-[#5D677B]">
-                <span>Kontribusi Laba per Unit (dari Tab 1)</span>
+                <span>{t('Kontribusi Laba per Unit (dari Tab 1)', 'Profit Contribution per Unit (from Tab 1)')}</span>
                 <span className="font-mono font-semibold text-[#182230]">
                   {formatIDR(bepAnalysis.contributionPerUnit)}
                 </span>
@@ -691,7 +725,7 @@ export const PricingCalculatorPage: React.FC = () => {
 
             <div className="pt-3 border-t border-[#E8EBF2]">
               <label className="block text-xs font-bold text-[#182230] mb-1.5">
-                Target Volume Penjualan per Bulan (Unit)
+                {t('Target Volume Penjualan per Bulan (Unit)', 'Monthly Sales Volume Target (Units)')}
               </label>
               <input
                 type="number"
@@ -708,24 +742,24 @@ export const PricingCalculatorPage: React.FC = () => {
           <div className="lg:col-span-7 space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
-                <p className="text-xs font-semibold text-[#5D677B]">Titik Impas (BEP Unit)</p>
+                <p className="text-xs font-semibold text-[#5D677B]">{t('Titik Impas (BEP Unit)', 'Break-Even (BEP Units)')}</p>
                 <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] mt-2">
                   {bepAnalysis.canBreakEven
-                    ? `${formatNumberID(bepAnalysis.bepUnits)} unit`
-                    : 'Belum tercapai'}
+                    ? `${formatNumberID(bepAnalysis.bepUnits)} ${t('unit', 'units')}`
+                    : t('Belum tercapai', 'Not reached')}
                 </p>
-                <p className="text-[11px] text-[#5D677B] mt-1">Minimal terjual tiap bulan</p>
+                <p className="text-[11px] text-[#5D677B] mt-1">{t('Minimal terjual tiap bulan', 'Minimum sold per month')}</p>
               </div>
               <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
-                <p className="text-xs font-semibold text-[#5D677B]">BEP Omzet Bulanan</p>
+                <p className="text-xs font-semibold text-[#5D677B]">{t('BEP Omzet Bulanan', 'Monthly BEP Revenue')}</p>
                 <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] mt-2">
                   {bepAnalysis.canBreakEven ? formatIDR(bepAnalysis.bepRevenue) : '-'}
                 </p>
-                <p className="text-[11px] text-[#5D677B] mt-1">Omzet minimal balik modal</p>
+                <p className="text-[11px] text-[#5D677B] mt-1">{t('Omzet minimal balik modal', 'Minimum revenue to break even')}</p>
               </div>
               <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
                 <p className="text-xs font-semibold text-[#5D677B]">
-                  Proyeksi Laba ({formatNumberID(targetMonthlyUnits)} unit)
+                  {t('Proyeksi Laba', 'Projected Profit')} ({formatNumberID(targetMonthlyUnits)} {t('unit', 'units')})
                 </p>
                 <p
                   className={`text-2xl font-bold font-mono tabular-nums mt-2 ${
@@ -734,31 +768,37 @@ export const PricingCalculatorPage: React.FC = () => {
                 >
                   {formatIDR(bepAnalysis.projectedNetProfit)}
                 </p>
-                <p className="text-[11px] text-[#5D677B] mt-1">Setelah potong biaya tetap</p>
+                <p className="text-[11px] text-[#5D677B] mt-1">{t('Setelah potong biaya tetap', 'After fixed costs')}</p>
               </div>
             </div>
 
             <div className="bg-white border border-[#E6EBE8] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
               <div className="px-5 py-4 border-b border-[#E6EBE8]">
                 <h3 className="text-sm font-bold text-[#182230]">
-                  Simulasi Volume Penjualan Bulanan
+                  {t('Simulasi Volume Penjualan Bulanan', 'Monthly Sales Volume Simulation')}
                 </h3>
                 <p className="text-xs text-[#5D677B] mt-0.5">
-                  Perbandingan omzet dan hasil bersih setelah biaya tetap berdasarkan jumlah penjualan.
+                  {t(
+                    'Perbandingan omzet dan hasil bersih setelah biaya tetap berdasarkan jumlah penjualan.',
+                    'Comparison of revenue and net profit after fixed costs by sales volume.'
+                  )}
                 </p>
               </div>
               {!bepAnalysis.canBreakEven ? (
                 <p className="p-6 text-xs text-[#5D677B]">
-                  Isi harga jual lebih besar dari modal di Tab 1 terlebih dahulu agar proyeksi volume penjualan dapat dihitung.
+                  {t(
+                    'Isi harga jual lebih besar dari modal di Tab 1 terlebih dahulu agar proyeksi volume penjualan dapat dihitung.',
+                    'Set a selling price higher than unit cost in Tab 1 first so volume projections can be calculated.'
+                  )}
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-sm">
                     <thead>
                       <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
-                        <th className="py-3 px-4">Volume Terjual</th>
-                        <th className="py-3 px-4 text-right">Omzet Kotor</th>
-                        <th className="py-3 px-4 text-right">Laba / Rugi Bersih</th>
+                        <th className="py-3 px-4">{t('Volume Terjual', 'Volume Sold')}</th>
+                        <th className="py-3 px-4 text-right">{t('Omzet Kotor', 'Gross Revenue')}</th>
+                        <th className="py-3 px-4 text-right">{t('Laba / Rugi Bersih', 'Net Profit / Loss')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E6EBE8]">
@@ -768,15 +808,15 @@ export const PricingCalculatorPage: React.FC = () => {
                           className={row.units === targetMonthlyUnits ? 'bg-[#E8F8F0]/70' : ''}
                         >
                           <td className="py-3 px-4 font-mono font-semibold text-[#182230]">
-                            {formatNumberID(row.units)} unit
+                            {formatNumberID(row.units)} {t('unit', 'units')}
                             {row.isBep && (
                               <span className="ml-2 text-[11px] font-sans text-[#5D677B]">
-                                · Titik Impas
+                                · {t('Titik Impas', 'Break-Even')}
                               </span>
                             )}
                             {row.units === targetMonthlyUnits && (
                               <span className="ml-2 text-[11px] font-sans text-[#15803D]">
-                                · Target Anda
+                                · {t('Target Anda', 'Your Target')}
                               </span>
                             )}
                           </td>
@@ -807,22 +847,25 @@ export const PricingCalculatorPage: React.FC = () => {
           <div className="lg:col-span-5 bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
             <div className="pb-3 border-b border-[#E6EBE8]">
               <h3 className="text-sm font-bold text-[#182230]">
-                Pengaturan Paket / Harga Grosir
+                {t('Pengaturan Paket / Harga Grosir', 'Bundle / Wholesale Price Setup')}
               </h3>
               <p className="text-xs text-[#5D677B] mt-0.5">
-                Hitung sisa keuntungan jika Anda menjual paket bundling atau harga reseller.
+                {t(
+                  'Hitung sisa keuntungan jika Anda menjual paket bundling atau harga reseller.',
+                  'Calculate net profit when offering bundle deals or reseller pricing.'
+                )}
               </p>
             </div>
 
             <div className="text-xs py-3 border-b border-[#E6EBE8] space-y-1.5">
               <div className="flex justify-between">
-                <span className="text-[#5D677B]">Modal Satuan (dari Tab 1):</span>
+                <span className="text-[#5D677B]">{t('Modal Satuan (dari Tab 1):', 'Unit Cost (from Tab 1):')}</span>
                 <span className="font-mono font-semibold text-[#182230]">
                   {formatIDR(profitAnalysis.totalModalUnit)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#5D677B]">Harga Eceran Satuan (dari Tab 1):</span>
+                <span className="text-[#5D677B]">{t('Harga Eceran Satuan (dari Tab 1):', 'Retail Unit Price (from Tab 1):')}</span>
                 <span className="font-mono font-semibold text-[#182230]">
                   {formatIDR(profitAnalysis.grossPrice)}
                 </span>
@@ -831,7 +874,7 @@ export const PricingCalculatorPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1">
-                Jumlah Unit per Paket / Minimal Beli Grosir
+                {t('Jumlah Unit per Paket / Minimal Beli Grosir', 'Units per Bundle / Wholesale Min. Qty')}
               </label>
               <input
                 type="number"
@@ -852,7 +895,7 @@ export const PricingCalculatorPage: React.FC = () => {
                     : 'text-[#5D677B]'
                 }`}
               >
-                Potongan Diskon (%)
+                {t('Potongan Diskon (%)', 'Discount (%)')}
               </button>
               <button
                 type="button"
@@ -868,14 +911,14 @@ export const PricingCalculatorPage: React.FC = () => {
                     : 'text-[#5D677B]'
                 }`}
               >
-                Input Harga Paket (Rp)
+                {t('Input Harga Paket (Rp)', 'Manual Bundle Price (Rp)')}
               </button>
             </div>
 
             {bundleInputMode === 'diskon' ? (
               <div>
                 <label className="block text-xs font-semibold text-[#182230] mb-1">
-                  Diskon Pembelian Grosir / Paket (%)
+                  {t('Diskon Pembelian Grosir / Paket (%)', 'Wholesale / Bundle Discount (%)')}
                 </label>
                 <input
                   type="number"
@@ -891,7 +934,7 @@ export const PricingCalculatorPage: React.FC = () => {
             ) : (
               <div>
                 <label className="block text-xs font-semibold text-[#182230] mb-1">
-                  Harga Total per Paket yang Anda Tetapkan (IDR)
+                  {t('Harga Total per Paket yang Anda Tetapkan (IDR)', 'Your Total Bundle Price (IDR)')}
                 </label>
                 <input
                   type="number"
@@ -908,19 +951,19 @@ export const PricingCalculatorPage: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-4 pb-5 border-b border-[#E6EBE8]">
               <div>
                 <p className="text-xs font-semibold text-[#5D677B]">
-                  Total Harga Paket ({wholesaleAnalysis.qty} unit)
+                  {t('Total Harga Paket', 'Total Bundle Price')} ({wholesaleAnalysis.qty} {t('unit', 'units')})
                 </p>
                 <p className="text-3xl font-bold font-mono tabular-nums text-[#182230] mt-1">
                   {formatIDR(wholesaleAnalysis.totalBundlePrice)}
                 </p>
                 <p className="text-xs text-[#5D677B] mt-1">
-                  Harga efektif per unit:{' '}
+                  {t('Harga efektif per unit:', 'Effective price per unit:')}{' '}
                   <span className="font-mono font-semibold text-[#182230]">
                     {formatIDR(wholesaleAnalysis.effectiveUnitPrice)}
                   </span>
                   {wholesaleAnalysis.buyerSavings > 0 && (
                     <span className="text-[#16A36A] ml-2">
-                      · Pembeli hemat {formatIDR(wholesaleAnalysis.buyerSavings)}
+                      · {t('Pembeli hemat', 'Buyer saves')} {formatIDR(wholesaleAnalysis.buyerSavings)}
                     </span>
                   )}
                 </p>
@@ -929,19 +972,21 @@ export const PricingCalculatorPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <p className="text-xs text-[#5D677B]">Total Modal Paket</p>
+                <p className="text-xs text-[#5D677B]">{t('Total Modal Paket', 'Total Bundle Cost')}</p>
                 <p className="text-lg font-bold font-mono tabular-nums text-[#182230] mt-1">
                   {formatIDR(wholesaleAnalysis.totalBundleModal)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#5D677B]">Potongan Admin ({channelFeePct}%)</p>
+                <p className="text-xs text-[#5D677B]">
+                  {t('Potongan Admin', 'Channel Fee')} ({channelFeePct}%)
+                </p>
                 <p className="text-lg font-bold font-mono tabular-nums text-[#182230] mt-1">
                   {formatIDR(wholesaleAnalysis.channelFeeBundle)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#5D677B]">Laba Bersih per Paket</p>
+                <p className="text-xs text-[#5D677B]">{t('Laba Bersih per Paket', 'Net Profit per Bundle')}</p>
                 <p
                   className={`text-lg font-bold font-mono tabular-nums mt-1 ${
                     wholesaleAnalysis.netBundleProfit >= 0 ? 'text-[#16A36A]' : 'text-[#EF5350]'
@@ -958,7 +1003,10 @@ export const PricingCalculatorPage: React.FC = () => {
                   <AlertTriangle className="w-3.5 h-3.5" />
                 </span>
                 <span className="leading-relaxed pt-0.5">
-                  Potongan harga grosir melebihi batas modal. Naikkan harga paket atau kurangi persentase diskon agar tidak rugi.
+                  {t(
+                    'Potongan harga grosir melebihi batas modal. Naikkan harga paket atau kurangi persentase diskon agar tidak rugi.',
+                    'Wholesale discount exceeds your cost floor. Increase bundle price or reduce discount percentage to avoid losses.'
+                  )}
                 </span>
               </div>
             )}

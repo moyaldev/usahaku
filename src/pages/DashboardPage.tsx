@@ -13,6 +13,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { usePreferences } from '../context/PreferencesContext';
 import { SalesTrendChart } from '../components/charts/BusinessCharts';
 import { EmptyState } from '../components/ui/EmptyState';
 import { CollapsibleCard } from '../components/ui/CollapsibleCard';
@@ -24,6 +25,7 @@ interface DashboardPageProps {
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) => {
   const { data, insights, lowStockProducts, setActivePage } = useStore();
+  const { language, t } = usePreferences();
   const [chartDays, setChartDays] = useState<7 | 14 | 30>(7);
   const [imgError, setImgError] = useState(false);
 
@@ -74,7 +76,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
       const d = new Date();
       d.setDate(d.getDate() - i);
       const iso = toISODateLocal(d);
-      const label = new Intl.DateTimeFormat('id-ID', {
+      const label = new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'id-ID', {
         day: '2-digit',
         month: 'short',
       }).format(d);
@@ -86,7 +88,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
     }
 
     return { labels, revenueSeries, profitSeries };
-  }, [activeSales, chartDays]);
+  }, [activeSales, chartDays, language]);
 
   const topProducts = useMemo(() => {
     const map = new Map<string, { id: string; name: string; qty: number; omzet: number }>();
@@ -122,14 +124,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
   const hour = new Date().getHours();
   const greeting =
     hour < 11
-      ? 'Selamat pagi'
+      ? t('Selamat pagi', 'Good morning')
       : hour < 15
-      ? 'Selamat siang'
+      ? t('Selamat siang', 'Good afternoon')
       : hour < 19
-      ? 'Selamat sore'
-      : 'Selamat malam';
+      ? t('Selamat sore', 'Good evening')
+      : t('Selamat malam', 'Good evening');
 
-  const todayFormatted = new Intl.DateTimeFormat('id-ID', {
+  const todayFormatted = new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'id-ID', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -155,10 +157,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
             )}
           </div>
           <h2 className="text-2xl lg:text-[26px] font-bold tracking-tight leading-snug">
-            {greeting}, {data.profile.namaPemilik || 'Pemilik Usaha'}!
+            {greeting}, {data.profile.namaPemilik || t('Pemilik Usaha', 'Business Owner')}!
           </h2>
           <p className="text-sm text-white/85 leading-relaxed">
-            {data.profile.taglineUsaha || 'Kelola Usaha Lebih Mudah, Kembangkan Lebih Cepat.'}
+            {data.profile.taglineUsaha ||
+              t(
+                'Kelola Usaha Lebih Mudah, Kembangkan Lebih Cepat.',
+                'Manage Your Business Easier, Grow Faster.'
+              )}
           </p>
         </div>
 
@@ -169,14 +175,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
             className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-[#0F3D2E] bg-white hover:bg-[#E8F8F0] rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>Tambah Penjualan</span>
+            <span>{t('Tambah Penjualan', 'New Sale')}</span>
           </button>
           <button
             type="button"
             onClick={() => setActivePage('produk')}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white bg-[#0F3D2E]/40 border border-white/25 hover:bg-[#0F3D2E]/60 rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
-            <span>Kelola Produk</span>
+            <span>{t('Kelola Produk', 'Manage Products')}</span>
           </button>
         </div>
       </section>
@@ -187,18 +193,26 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
           {!imgError && (
             <img
               src="./assets/empty-business.png"
-              alt="Ilustrasi pencatatan usaha UsahaKu"
+              alt={t('Ilustrasi pencatatan usaha UsahaKu', 'UsahaKu business illustration')}
               onError={() => setImgError(true)}
               className="w-40 h-40 lg:w-48 lg:h-48 object-contain shrink-0 rounded-2xl"
             />
           )}
           <div className="flex-1 text-center md:text-left space-y-2.5">
-            <p className="text-xs font-semibold text-[#15803D]">Mulai Pencatatan Usaha Anda</p>
+            <p className="text-xs font-semibold text-[#15803D]">
+              {t('Mulai Pencatatan Usaha Anda', 'Start Recording Your Business')}
+            </p>
             <h3 className="text-lg lg:text-xl font-bold text-[#182230] tracking-tight">
-              Siap mencatat produk dan transaksi pertama Anda
+              {t(
+                'Siap mencatat produk dan transaksi pertama Anda',
+                'Ready to add your first product and sale'
+              )}
             </h3>
             <p className="text-sm text-[#5D677B] max-w-2xl leading-relaxed">
-              Semua data penjualan, stok barang, pelanggan, dan laporan arus kas tersimpan aman di cloud akun Google Anda dan dapat diakses kapan saja dari perangkat apa pun.
+              {t(
+                'Semua data penjualan, stok barang, pelanggan, dan laporan arus kas tersimpan aman di cloud akun Google Anda dan dapat diakses kapan saja dari perangkat apa pun.',
+                'All sales, inventory, customer records, and cashflow reports are safely stored in your Google account cloud and accessible from any device.'
+              )}
             </p>
             <div className="pt-2 flex flex-wrap justify-center md:justify-start gap-2.5">
               <button
@@ -207,14 +221,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl transition-colors whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" />
-                <span>Tambah Produk Pertama</span>
+                <span>{t('Tambah Produk Pertama', 'Add First Product')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActivePage('kalkulator')}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#182230] bg-white border border-[#E6EBE8] hover:bg-[#F4F8F5] rounded-xl transition-colors whitespace-nowrap"
               >
-                <span>Buka Kalkulator Harga</span>
+                <span>{t('Buka Kalkulator Harga', 'Open Pricing Calculator')}</span>
               </button>
             </div>
           </div>
@@ -223,12 +237,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
 
       {/* 4 KPI Cards */}
       <section
-        aria-label="Ringkasan Metrik Usaha"
+        aria-label={t('Ringkasan Metrik Usaha', 'Business Metrics Summary')}
         className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
       >
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all duration-200 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[#5D677B]">Total Penjualan</span>
+            <span className="text-[13px] font-medium text-[#5D677B]">
+              {t('Total Penjualan', 'Total Sales')}
+            </span>
             <span className="w-10 h-10 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
               <ShoppingBag className="w-5 h-5" />
             </span>
@@ -237,17 +253,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
             {formatIDR(metrics.totalPenjualan)}
           </p>
           <p className="text-xs text-[#5D677B] mt-2 pt-2.5 border-t border-[#F0F4F1]">
-            Dari{' '}
+            {t('Dari', 'From')}{' '}
             <span className="font-mono tabular-nums font-semibold text-[#182230]">
               {activeSales.length}
             </span>{' '}
-            transaksi selesai
+            {t('transaksi selesai', 'completed sales')}
           </p>
         </div>
 
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all duration-200 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[#5D677B]">Keuntungan Penjualan</span>
+            <span className="text-[13px] font-medium text-[#5D677B]">
+              {t('Keuntungan Penjualan', 'Gross Profit')}
+            </span>
             <span className="w-10 h-10 rounded-xl bg-[#DDF7EC] text-[#0E5A3C] flex items-center justify-center shrink-0">
               <TrendingUp className="w-5 h-5" />
             </span>
@@ -256,7 +274,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
             {formatIDR(metrics.totalKeuntunganKotor)}
           </p>
           <p className="text-xs text-[#5D677B] mt-2 pt-2.5 border-t border-[#F0F4F1]">
-            Margin rata-rata{' '}
+            {t('Margin rata-rata', 'Average margin')}{' '}
             <span className="font-mono tabular-nums font-semibold text-[#182230]">
               {metrics.marginRataRata}%
             </span>
@@ -265,7 +283,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
 
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all duration-200 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[#5D677B]">Pesanan &amp; Agenda</span>
+            <span className="text-[13px] font-medium text-[#5D677B]">
+              {t('Pesanan & Agenda', 'Orders & Schedule')}
+            </span>
             <span className="w-10 h-10 rounded-xl bg-[#E6F4F1] text-[#0F766E] flex items-center justify-center shrink-0">
               <CalendarClock className="w-5 h-5" />
             </span>
@@ -277,19 +297,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
             <span className="font-mono tabular-nums font-semibold text-[#0F766E]">
               {metrics.pendingOrders}
             </span>{' '}
-            pesanan aktif / diproses
+            {t('pesanan aktif / diproses', 'active / pending orders')}
           </p>
         </div>
 
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all duration-200 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[#5D677B]">Produk &amp; Terjual</span>
+            <span className="text-[13px] font-medium text-[#5D677B]">
+              {t('Produk & Terjual', 'Products & Sold')}
+            </span>
             <span className="w-10 h-10 rounded-xl bg-[#FEF5E7] text-[#D97706] flex items-center justify-center shrink-0">
               <Package className="w-5 h-5" />
             </span>
           </div>
           <p className="text-2xl font-bold text-[#182230] font-mono tabular-nums tracking-tight mt-3">
-            {metrics.jumlahProduk} produk
+            {metrics.jumlahProduk} {t('produk', 'items')}
           </p>
           <p className="text-xs mt-2 pt-2.5 border-t border-[#F0F4F1]">
             {lowStockProducts.length > 0 ? (
@@ -298,14 +320,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
                 onClick={() => setActivePage('produk')}
                 className="text-[#B45309] hover:underline font-semibold"
               >
-                {lowStockProducts.length} produk stok menipis
+                {lowStockProducts.length} {t('produk stok menipis', 'low stock items')}
               </button>
             ) : (
               <span className="text-[#5D677B]">
                 <span className="font-mono tabular-nums font-semibold text-[#182230]">
                   {metrics.totalUnitTerjual}
                 </span>{' '}
-                unit terjual · Stok aman
+                {t('unit terjual · Stok aman', 'units sold · Stock healthy')}
               </span>
             )}
           </p>
@@ -317,9 +339,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
         <div className="xl:col-span-2 bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] flex flex-col">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E6EBE8]">
             <div>
-              <h3 className="text-[16px] font-bold text-[#182230]">Analitik Penjualan</h3>
+              <h3 className="text-[16px] font-bold text-[#182230]">
+                {t('Analitik Penjualan', 'Sales Analytics')}
+              </h3>
               <p className="text-xs text-[#5D677B] mt-0.5">
-                Pergerakan omzet dan laba kotor harian berdasarkan transaksi selesai
+                {t(
+                  'Pergerakan omzet dan laba kotor harian berdasarkan transaksi selesai',
+                  'Daily revenue and gross profit trend from completed sales'
+                )}
               </p>
             </div>
             <div className="flex items-center gap-1 p-1 bg-[#F4F8F5] border border-[#E6EBE8] rounded-xl self-start sm:self-auto">
@@ -334,7 +361,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
                       : 'text-[#5D677B] hover:text-[#182230]'
                   }`}
                 >
-                  {days} Hari
+                  {days} {t('Hari', 'Days')}
                 </button>
               ))}
             </div>
@@ -344,9 +371,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
             {activeSales.length === 0 ? (
               <EmptyState
                 icon={TrendingUp}
-                title="Belum ada grafik penjualan"
-                description="Catat transaksi penjualan pertama Anda untuk melihat grafik perkembangan omzet harian."
-                actionLabel="Catat Penjualan"
+                title={t('Belum ada grafik penjualan', 'No sales chart data yet')}
+                description={t(
+                  'Catat transaksi penjualan pertama Anda untuk melihat grafik perkembangan omzet harian.',
+                  'Record your first sale to view the daily revenue trend chart.'
+                )}
+                actionLabel={t('Catat Penjualan', 'Record Sale')}
                 onAction={onOpenNewSale}
               />
             ) : (
@@ -359,12 +389,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
           </div>
         </div>
 
-        {/* Ringkasan Arus Kas (Clean hairline rows, no alert-box styling) */}
+        {/* Ringkasan Arus Kas */}
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between pb-3.5 border-b border-[#E6EBE8]">
             <div>
-              <h3 className="text-[16px] font-bold text-[#182230]">Ringkasan Arus Kas</h3>
-              <p className="text-xs text-[#5D677B] mt-0.5">Pemasukan vs Pengeluaran usaha</p>
+              <h3 className="text-[16px] font-bold text-[#182230]">
+                {t('Ringkasan Arus Kas', 'Cashflow Summary')}
+              </h3>
+              <p className="text-xs text-[#5D677B] mt-0.5">
+                {t('Pemasukan vs Pengeluaran usaha', 'Business Income vs Expenses')}
+              </p>
             </div>
             <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4" />
@@ -377,7 +411,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
                 <span className="w-8 h-8 rounded-lg bg-[#E8F8F0] text-[#16A36A] flex items-center justify-center shrink-0">
                   <TrendingUp className="w-4 h-4" />
                 </span>
-                <span className="text-xs font-semibold text-[#182230]">Total Pemasukan</span>
+                <span className="text-xs font-semibold text-[#182230]">
+                  {t('Total Pemasukan', 'Total Income')}
+                </span>
               </div>
               <span className="text-sm font-bold font-mono tabular-nums text-[#16A36A]">
                 {formatIDR(metrics.totalPemasukan)}
@@ -389,7 +425,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
                 <span className="w-8 h-8 rounded-lg bg-[#FEF2F2] text-[#EF5350] flex items-center justify-center shrink-0">
                   <TrendingDown className="w-4 h-4" />
                 </span>
-                <span className="text-xs font-semibold text-[#182230]">Total Pengeluaran</span>
+                <span className="text-xs font-semibold text-[#182230]">
+                  {t('Total Pengeluaran', 'Total Expenses')}
+                </span>
               </div>
               <span className="text-sm font-bold font-mono tabular-nums text-[#EF5350]">
                 {formatIDR(metrics.totalPengeluaran)}
@@ -397,7 +435,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
             </div>
 
             <div className="pt-3.5 flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#5D677B]">Saldo Arus Kas Bersih</span>
+              <span className="text-xs font-semibold text-[#5D677B]">
+                {t('Saldo Arus Kas Bersih', 'Net Cashflow Balance')}
+              </span>
               <span
                 className={`text-lg font-bold font-mono tabular-nums ${
                   metrics.saldoBersih >= 0 ? 'text-[#182230]' : 'text-[#EF5350]'
@@ -413,7 +453,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
             onClick={() => setActivePage('keuangan')}
             className="w-full py-2.5 px-4 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-xl transition-colors flex items-center justify-center gap-1.5"
           >
-            <span>Lihat Laporan Keuangan</span>
+            <span>{t('Lihat Laporan Keuangan', 'View Finance Report')}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -422,8 +462,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
       {/* Bottom 3-Column Dropdown List Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
         <CollapsibleCard
-          title="Produk Terlaris"
-          countLabel={`${topProducts.length} teratas`}
+          title={t('Produk Terlaris', 'Top Selling Products')}
+          countLabel={`${topProducts.length} ${t('teratas', 'top')}`}
           icon={<TrendingUp className="w-4 h-4 text-[#15803D]" />}
           headerAction={
             <button
@@ -431,15 +471,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
               onClick={() => setActivePage('laporan')}
               className="text-xs font-semibold text-[#15803D] hover:underline whitespace-nowrap"
             >
-              Analisis
+              {t('Analisis', 'Analytics')}
             </button>
           }
         >
           {topProducts.length === 0 ? (
             <div className="py-6 text-center">
-              <p className="text-sm font-medium text-[#182230]">Belum ada produk terjual</p>
+              <p className="text-sm font-medium text-[#182230]">
+                {t('Belum ada produk terjual', 'No products sold yet')}
+              </p>
               <p className="text-xs text-[#5D677B] mt-1">
-                Catat penjualan untuk melihat produk paling diminati pelanggan.
+                {t(
+                  'Catat penjualan untuk melihat produk paling diminati pelanggan.',
+                  'Record sales to see your best-selling products.'
+                )}
               </p>
             </div>
           ) : (
@@ -453,7 +498,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-[#182230] truncate">{tp.name}</p>
                       <p className="text-xs text-[#5D677B] font-mono tabular-nums">
-                        {tp.qty} unit terjual
+                        {tp.qty} {t('unit terjual', 'units sold')}
                       </p>
                     </div>
                   </div>
@@ -467,9 +512,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
         </CollapsibleCard>
 
         <CollapsibleCard
-          title="Stok Menipis"
+          title={t('Stok Menipis', 'Low Stock')}
           countLabel={
-            lowStockProducts.length > 0 ? `${lowStockProducts.length} produk` : 'Aman'
+            lowStockProducts.length > 0
+              ? `${lowStockProducts.length} ${t('produk', 'items')}`
+              : t('Aman', 'Healthy')
           }
           tone={lowStockProducts.length > 0 ? 'warning' : 'success'}
           icon={
@@ -485,7 +532,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
               onClick={() => setActivePage('produk')}
               className="text-xs font-semibold text-[#15803D] hover:underline whitespace-nowrap"
             >
-              Kelola Stok
+              {t('Kelola Stok', 'Manage Stock')}
             </button>
           }
         >
@@ -493,13 +540,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
             <div className="py-6 text-center">
               <p className="text-sm font-medium text-[#182230]">
                 {data.products.length === 0
-                  ? 'Belum ada produk tercatat'
-                  : 'Semua stok aman'}
+                  ? t('Belum ada produk tercatat', 'No products added yet')
+                  : t('Semua stok aman', 'All stock levels healthy')}
               </p>
               <p className="text-xs text-[#5D677B] mt-1">
                 {data.products.length === 0
-                  ? 'Tambahkan produk pertama di menu Produk & Stok.'
-                  : 'Tidak ada produk di bawah batas minimum saat ini.'}
+                  ? t(
+                      'Tambahkan produk pertama di menu Produk & Stok.',
+                      'Add your first product in the Products & Stock menu.'
+                    )
+                  : t(
+                      'Tidak ada produk di bawah batas minimum saat ini.',
+                      'No products are below minimum stock right now.'
+                    )}
               </p>
             </div>
           ) : (
@@ -509,7 +562,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-[#182230] truncate">{prod.nama}</p>
                     <p className="text-xs text-[#5D677B]">
-                      {prod.kategori} · Min {prod.stokMinimum} {prod.satuan}
+                      {prod.kategori} · {t('Min', 'Min')} {prod.stokMinimum} {prod.satuan}
                     </p>
                   </div>
                   <span
@@ -526,8 +579,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
         </CollapsibleCard>
 
         <CollapsibleCard
-          title="Aktivitas & Pesanan"
-          countLabel={`${recentSales.length + upcomingOrders.length} terbaru`}
+          title={t('Aktivitas & Pesanan', 'Activity & Orders')}
+          countLabel={`${recentSales.length + upcomingOrders.length} ${t('terbaru', 'recent')}`}
           icon={<ShoppingBag className="w-4 h-4 text-[#15803D]" />}
           headerAction={
             <button
@@ -535,20 +588,22 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
               onClick={() => setActivePage('penjualan')}
               className="inline-flex items-center gap-1 text-xs font-semibold text-[#15803D] hover:underline whitespace-nowrap"
             >
-              <span>Penjualan</span>
+              <span>{t('Penjualan', 'Sales')}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           }
         >
           {recentSales.length === 0 && upcomingOrders.length === 0 ? (
             <div className="py-6 text-center">
-              <p className="text-sm font-medium text-[#182230]">Belum ada aktivitas terbaru</p>
+              <p className="text-sm font-medium text-[#182230]">
+                {t('Belum ada aktivitas terbaru', 'No recent activity')}
+              </p>
               <button
                 type="button"
                 onClick={onOpenNewSale}
                 className="mt-2.5 text-xs font-semibold text-[#15803D] hover:underline"
               >
-                + Catat Transaksi Pertama
+                {t('+ Catat Transaksi Pertama', '+ Record First Sale')}
               </button>
             </div>
           ) : (
@@ -579,7 +634,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
                         sale.status === 'dibatalkan' ? 'text-[#EF5350]' : 'text-[#16A36A]'
                       }`}
                     >
-                      {sale.status === 'dibatalkan' ? 'Dibatalkan' : 'Selesai'}
+                      {sale.status === 'dibatalkan'
+                        ? t('Dibatalkan', 'Cancelled')
+                        : t('Selesai', 'Completed')}
                     </p>
                   </div>
                 </li>
@@ -589,7 +646,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-[#182230] truncate">{ord.judul}</p>
                     <p className="text-xs text-[#5D677B] truncate">
-                      Agenda · Tenggat {formatDateID(ord.tenggatWaktu)}
+                      {t('Agenda', 'Schedule')} · {t('Tenggat', 'Due')} {formatDateID(ord.tenggatWaktu)}
                     </p>
                   </div>
                   <button
@@ -597,7 +654,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
                     onClick={() => setActivePage('pesanan')}
                     className="text-xs font-semibold text-[#15803D] hover:underline shrink-0"
                   >
-                    {ord.status === 'diproses' ? 'Diproses' : 'Menunggu'}
+                    {ord.status === 'diproses'
+                      ? t('Diproses', 'In Progress')
+                      : t('Menunggu', 'Pending')}
                   </button>
                 </li>
               ))}
@@ -606,12 +665,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
         </CollapsibleCard>
       </div>
 
-      {/* Rekomendasi & Insight Usaha (Dropdown List Card, bukan box alert) */}
+      {/* Rekomendasi & Insight Usaha */}
       {insights.length > 0 && (
         <CollapsibleCard
-          title="Rekomendasi & Insight Usaha"
-          subtitle="Ringkasan otomatis dari data usaha Anda"
-          countLabel={`${insights.length} insight`}
+          title={t('Rekomendasi & Insight Usaha', 'Business Recommendations & Insights')}
+          subtitle={t('Ringkasan otomatis dari data usaha Anda', 'Automated summary from your business data')}
+          countLabel={`${insights.length} ${t('insight', 'insights')}`}
           defaultOpen={false}
           icon={<Lightbulb className="w-4 h-4 text-[#15803D]" />}
         >

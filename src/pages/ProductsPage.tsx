@@ -17,6 +17,7 @@ import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
 import { CollapsibleCard } from '../components/ui/CollapsibleCard';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
+import { usePreferences } from '../context/PreferencesContext';
 
 export const ProductsPage: React.FC = () => {
   const {
@@ -30,6 +31,7 @@ export const ProductsPage: React.FC = () => {
     deleteStockHistory,
     clearStockHistory,
   } = useStore();
+  const { t } = usePreferences();
 
   const [activeTab, setActiveTab] = useState<'katalog' | 'riwayat'>('katalog');
   const [search, setSearch] = useState('');
@@ -154,9 +156,14 @@ export const ProductsPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-[#182230]">Manajemen Produk &amp; Stok</h2>
+          <h2 className="text-xl font-bold text-[#182230]">
+            {t('Manajemen Produk & Stok', 'Product & Inventory Management')}
+          </h2>
           <p className="text-sm text-[#5D677B] mt-0.5">
-            Pantau harga modal, harga jual, batas stok minimum, dan riwayat keluar-masuk barang.
+            {t(
+              'Pantau harga modal, harga jual, batas stok minimum, dan riwayat keluar-masuk barang.',
+              'Track cost price, selling price, minimum stock alerts, and stock movement history.'
+            )}
           </p>
         </div>
         <button
@@ -165,16 +172,19 @@ export const ProductsPage: React.FC = () => {
           className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
-          <span>Tambah Produk</span>
+          <span>{t('Tambah Produk', 'Add Product')}</span>
         </button>
       </div>
 
-      {/* Dropdown Stok Menipis (gaya list dropdown, bukan box alert) */}
+      {/* Dropdown Stok Menipis */}
       {lowStockProducts.length > 0 && (
         <CollapsibleCard
-          title="Daftar Stok Menipis"
-          subtitle="Klik untuk melihat produk yang perlu segera di-restok"
-          countLabel={`${lowStockProducts.length} produk`}
+          title={t('Daftar Stok Menipis', 'Low Stock Items')}
+          subtitle={t(
+            'Klik untuk melihat produk yang perlu segera di-restok',
+            'Click to inspect products needing immediate restock'
+          )}
+          countLabel={`${lowStockProducts.length} ${t('produk', 'items')}`}
           tone="warning"
           defaultOpen={false}
           icon={<AlertTriangle className="w-4 h-4 text-[#D97706]" />}
@@ -187,7 +197,7 @@ export const ProductsPage: React.FC = () => {
               }}
               className="px-3 py-1.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-xl transition-colors whitespace-nowrap"
             >
-              {onlyLowStock ? 'Tampilkan Semua' : 'Filter di Tabel'}
+              {onlyLowStock ? t('Tampilkan Semua', 'Show All') : t('Filter di Tabel', 'Filter Table')}
             </button>
           }
         >
@@ -200,7 +210,8 @@ export const ProductsPage: React.FC = () => {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#182230] truncate">{prod.nama}</p>
                   <p className="text-xs text-[#5D677B]">
-                    {prod.kategori} · Batas minimum {prod.stokMinimum} {prod.satuan}
+                    {prod.kategori} · {t('Batas minimum', 'Minimum limit')} {prod.stokMinimum}{' '}
+                    {prod.satuan}
                   </p>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
@@ -209,14 +220,14 @@ export const ProductsPage: React.FC = () => {
                       prod.stok <= 0 ? 'text-[#DC2626]' : 'text-[#B45309]'
                     }`}
                   >
-                    Sisa {prod.stok} {prod.satuan}
+                    {t('Sisa', 'Left')} {prod.stok} {prod.satuan}
                   </span>
                   <button
                     type="button"
                     onClick={() => openAdjustModal(prod)}
                     className="px-3 py-1.5 text-xs font-semibold text-[#182230] bg-[#F4F8F5] hover:bg-[#E8F8F0] border border-[#E6EBE8] rounded-lg transition-colors whitespace-nowrap"
                   >
-                    Sesuaikan Stok
+                    {t('Sesuaikan Stok', 'Adjust Stock')}
                   </button>
                 </div>
               </li>
@@ -232,51 +243,55 @@ export const ProductsPage: React.FC = () => {
             type="button"
             onClick={() => setActiveTab('katalog')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                activeTab === 'katalog'
-                  ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                  : 'text-[#5D677B] hover:text-[#182230]'
-              }`}
-            >
-              <Package className="w-3.5 h-3.5" />
-              <span>Daftar Produk ({data.products.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('riwayat')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                activeTab === 'riwayat'
-                  ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                  : 'text-[#5D677B] hover:text-[#182230]'
-              }`}
-            >
-              <History className="w-3.5 h-3.5" />
-              <span>Riwayat Perubahan Stok ({data.stockHistory.length})</span>
-            </button>
-          </div>
+              activeTab === 'katalog'
+                ? 'bg-white text-[#15803D] font-semibold shadow-xs'
+                : 'text-[#5D677B] hover:text-[#182230]'
+            }`}
+          >
+            <Package className="w-3.5 h-3.5" />
+            <span>
+              {t('Daftar Produk', 'Product Catalog')} ({data.products.length})
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('riwayat')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+              activeTab === 'riwayat'
+                ? 'bg-white text-[#15803D] font-semibold shadow-xs'
+                : 'text-[#5D677B] hover:text-[#182230]'
+            }`}
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>
+              {t('Riwayat Perubahan Stok', 'Stock History')} ({data.stockHistory.length})
+            </span>
+          </button>
+        </div>
 
-          {activeTab === 'katalog' ? (
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 lg:justify-end">
-              <div className="relative flex-1 max-w-xs">
-                <Search className="w-4 h-4 text-[#5D677B]/75 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari nama produk atau SKU..."
-                  className="w-full pl-9 pr-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
-                />
-              </div>
-              <SearchableSelect
-                className="w-full sm:w-52"
-                ariaLabel="Filter kategori produk"
-                value={categoryFilter}
-                onChange={setCategoryFilter}
-                searchPlaceholder="Cari kategori produk..."
-                options={categories.map((cat) => ({
-                  value: cat,
-                  label: `Kategori: ${cat}`,
-                }))}
+        {activeTab === 'katalog' ? (
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 lg:justify-end">
+            <div className="relative flex-1 max-w-xs">
+              <Search className="w-4 h-4 text-[#5D677B]/75 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('Cari nama produk atau SKU...', 'Search product name or SKU...')}
+                className="w-full pl-9 pr-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
               />
+            </div>
+            <SearchableSelect
+              className="w-full sm:w-52"
+              ariaLabel={t('Filter kategori produk', 'Filter product category')}
+              value={categoryFilter}
+              onChange={setCategoryFilter}
+              searchPlaceholder={t('Cari kategori produk...', 'Search category...')}
+              options={categories.map((cat) => ({
+                value: cat,
+                label: `${t('Kategori', 'Category')}: ${cat === 'Semua' ? t('Semua', 'All') : cat}`,
+              }))}
+            />
           </div>
         ) : (
           data.stockHistory.length > 0 && (
@@ -286,7 +301,7 @@ export const ProductsPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#EF5350] bg-[#FDECEC] border border-[#F8CACA] hover:bg-red-100 rounded-lg transition-colors self-start lg:self-auto whitespace-nowrap shrink-0"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Bersihkan Semua Riwayat</span>
+              <span>{t('Bersihkan Semua Riwayat', 'Clear All History')}</span>
             </button>
           )
         )}
@@ -297,13 +312,19 @@ export const ProductsPage: React.FC = () => {
         filteredProducts.length === 0 ? (
           <EmptyState
             icon={Package}
-            title="Belum ada produk"
+            title={t('Belum ada produk', 'No products yet')}
             description={
               data.products.length === 0
-                ? 'Tambahkan produk pertama Anda lengkap dengan harga modal, harga jual, dan jumlah stok.'
-                : 'Tidak ada produk yang cocok dengan filter atau pencarian saat ini.'
+                ? t(
+                    'Tambahkan produk pertama Anda lengkap dengan harga modal, harga jual, dan jumlah stok.',
+                    'Add your first product with cost price, selling price, and initial stock.'
+                  )
+                : t(
+                    'Tidak ada produk yang cocok dengan filter atau pencarian saat ini.',
+                    'No products match your current filter or search.'
+                  )
             }
-            actionLabel="Tambah Produk"
+            actionLabel={t('Tambah Produk', 'Add Product')}
             onAction={openAddModal}
           />
         ) : (
@@ -312,13 +333,13 @@ export const ProductsPage: React.FC = () => {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
-                    <th className="py-3 px-4">Produk &amp; SKU</th>
-                    <th className="py-3 px-4">Kategori</th>
-                    <th className="py-3 px-4 text-right">Harga Modal</th>
-                    <th className="py-3 px-4 text-right">Harga Jual</th>
-                    <th className="py-3 px-4 text-right">Untung / Unit</th>
-                    <th className="py-3 px-4 text-right">Stok</th>
-                    <th className="py-3 px-4 text-right">Aksi</th>
+                    <th className="py-3 px-4">{t('Produk & SKU', 'Product & SKU')}</th>
+                    <th className="py-3 px-4">{t('Kategori', 'Category')}</th>
+                    <th className="py-3 px-4 text-right">{t('Harga Modal', 'Cost Price')}</th>
+                    <th className="py-3 px-4 text-right">{t('Harga Jual', 'Selling Price')}</th>
+                    <th className="py-3 px-4 text-right">{t('Untung / Unit', 'Profit / Unit')}</th>
+                    <th className="py-3 px-4 text-right">{t('Stok', 'Stock')}</th>
+                    <th className="py-3 px-4 text-right">{t('Aksi', 'Actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E8EBF2] text-sm">
@@ -334,7 +355,7 @@ export const ProductsPage: React.FC = () => {
                         <td className="py-3 px-4">
                           <p className="font-semibold text-[#182230]">{prod.nama}</p>
                           <p className="text-xs text-[#5D677B] font-mono">
-                            {prod.sku} · Satuan {prod.satuan}
+                            {prod.sku} · {t('Satuan', 'Unit')} {prod.satuan}
                           </p>
                         </td>
                         <td className="py-3 px-4 text-[#5D677B] whitespace-nowrap">
@@ -366,10 +387,10 @@ export const ProductsPage: React.FC = () => {
                           </p>
                           <p className="text-[11px] text-[#5D677B]">
                             {isOut
-                              ? 'Stok habis'
+                              ? t('Stok habis', 'Out of stock')
                               : isLow
-                              ? `Menipis (min ${prod.stokMinimum})`
-                              : `Aman (min ${prod.stokMinimum})`}
+                              ? `${t('Menipis', 'Low')} (min ${prod.stokMinimum})`
+                              : `${t('Aman', 'Safe')} (min ${prod.stokMinimum})`}
                           </p>
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -377,8 +398,8 @@ export const ProductsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => openAdjustModal(prod)}
-                              title="Sesuaikan stok manual"
-                              aria-label={`Sesuaikan stok ${prod.nama}`}
+                              title={t('Sesuaikan stok manual', 'Adjust stock manually')}
+                              aria-label={`${t('Sesuaikan stok', 'Adjust stock')} ${prod.nama}`}
                               className="p-2 text-[#5D677B] hover:text-[#15803D] hover:bg-[#E8F8F0] rounded-lg transition-colors"
                             >
                               <ArrowUpDown className="w-4 h-4" />
@@ -394,7 +415,7 @@ export const ProductsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setDeleteTarget(prod)}
-                              aria-label={`Hapus ${prod.nama}`}
+                              aria-label={`${t('Hapus', 'Delete')} ${prod.nama}`}
                               className="p-2 text-[#5D677B] hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg transition-colors"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -412,8 +433,11 @@ export const ProductsPage: React.FC = () => {
       ) : data.stockHistory.length === 0 ? (
         <EmptyState
           icon={History}
-          title="Belum ada riwayat pergerakan stok"
-          description="Riwayat stok tercatat otomatis saat ada penjualan, pembelian, atau penyesuaian manual."
+          title={t('Belum ada riwayat pergerakan stok', 'No stock movement history yet')}
+          description={t(
+            'Riwayat stok tercatat otomatis saat ada penjualan, pembelian, atau penyesuaian manual.',
+            'Stock movements are recorded automatically on sales, purchases, or manual adjustments.'
+          )}
         />
       ) : (
         <div className="bg-white border border-[#E6EBE8] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
@@ -421,25 +445,25 @@ export const ProductsPage: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
-                  <th className="py-3 px-4">Waktu</th>
-                  <th className="py-3 px-4">Produk</th>
-                  <th className="py-3 px-4">Jenis</th>
-                  <th className="py-3 px-4 text-right">Perubahan</th>
-                  <th className="py-3 px-4 text-right">Stok Akhir</th>
-                  <th className="py-3 px-4">Referensi &amp; Catatan</th>
-                  <th className="py-3 px-4 text-right">Aksi</th>
+                  <th className="py-3 px-4">{t('Waktu', 'Time')}</th>
+                  <th className="py-3 px-4">{t('Produk', 'Product')}</th>
+                  <th className="py-3 px-4">{t('Jenis', 'Type')}</th>
+                  <th className="py-3 px-4 text-right">{t('Perubahan', 'Change')}</th>
+                  <th className="py-3 px-4 text-right">{t('Stok Akhir', 'Final Stock')}</th>
+                  <th className="py-3 px-4">{t('Referensi & Catatan', 'Reference & Notes')}</th>
+                  <th className="py-3 px-4 text-right">{t('Aksi', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E8EBF2] text-sm">
                 {data.stockHistory.map((h) => {
                   const tipeLabel =
                     h.tipe === 'masuk'
-                      ? 'Stok Masuk'
+                      ? t('Stok Masuk', 'Stock In')
                       : h.tipe === 'keluar'
-                      ? 'Penjualan'
+                      ? t('Penjualan', 'Sale')
                       : h.tipe === 'retur_batal'
-                      ? 'Batal Jual'
-                      : 'Penyesuaian';
+                      ? t('Batal Jual', 'Cancelled Sale')
+                      : t('Penyesuaian', 'Adjustment');
                   const delta = h.stokSesudah - h.stokSebelum;
                   return (
                     <tr key={h.id} className="hover:bg-[#F7F8FC]">
@@ -476,8 +500,8 @@ export const ProductsPage: React.FC = () => {
                               setEditingHistory(h);
                               setEditingHistoryNote(h.catatan);
                             }}
-                            title="Edit catatan"
-                            aria-label={`Edit catatan riwayat ${h.productName}`}
+                            title={t('Edit catatan', 'Edit note')}
+                            aria-label={`Edit ${h.productName}`}
                             className="p-1.5 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] transition-colors"
                           >
                             <Edit2 className="w-4 h-4" />
@@ -485,8 +509,8 @@ export const ProductsPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setDeleteHistoryTarget(h)}
-                            title="Hapus riwayat ini"
-                            aria-label={`Hapus riwayat ${h.productName}`}
+                            title={t('Hapus riwayat ini', 'Delete this entry')}
+                            aria-label={`${t('Hapus', 'Delete')} ${h.productName}`}
                             className="p-1.5 text-[#5D677B] hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -506,58 +530,64 @@ export const ProductsPage: React.FC = () => {
       <Modal
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
-        title={editingProduct ? 'Edit Produk' : 'Tambah Produk Baru'}
+        title={editingProduct ? t('Edit Produk', 'Edit Product') : t('Tambah Produk Baru', 'Add New Product')}
         subtitle={
           editingProduct
-            ? 'Perbarui harga, stok, atau detail informasi produk di katalog.'
-            : 'Lengkapi rincian produk, harga modal, harga jual, dan stok awal.'
+            ? t(
+                'Perbarui harga, stok, atau detail informasi produk di katalog.',
+                'Update prices, stock, or product details in catalog.'
+              )
+            : t(
+                'Lengkapi rincian produk, harga modal, harga jual, dan stok awal.',
+                'Enter product details, cost price, selling price, and initial stock.'
+              )
         }
       >
         <form onSubmit={handleSaveProduct} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Nama Produk *
+                {t('Nama Produk *', 'Product Name *')}
               </label>
               <input
                 type="text"
                 required
                 value={nama}
                 onChange={(e) => setNama(e.target.value)}
-                placeholder="Contoh: Kopi Susu Gula Aren 250ml"
+                placeholder={t('Contoh: Kopi Susu Gula Aren 250ml', 'e.g. Iced Palm Sugar Latte 250ml')}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Kategori
+                {t('Kategori', 'Category')}
               </label>
               <input
                 type="text"
                 value={kategori}
                 onChange={(e) => setKategori(e.target.value)}
-                placeholder="Minuman / Camilan / Jasa"
+                placeholder={t('Minuman / Camilan / Jasa', 'Beverage / Snack / Service')}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Kode SKU (Opsional)
+                {t('Kode SKU (Opsional)', 'SKU Code (Optional)')}
               </label>
               <input
                 type="text"
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
-                placeholder="Otomatis jika dikosongkan"
+                placeholder={t('Otomatis jika dikosongkan', 'Auto-generated if left blank')}
                 className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Harga Modal (IDR) *
+                {t('Harga Modal (IDR) *', 'Cost Price (IDR) *')}
               </label>
               <input
                 type="number"
@@ -572,7 +602,7 @@ export const ProductsPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Harga Jual (IDR) *
+                {t('Harga Jual (IDR) *', 'Selling Price (IDR) *')}
               </label>
               <input
                 type="number"
@@ -587,7 +617,7 @@ export const ProductsPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Stok Saat Ini *
+                {t('Stok Saat Ini *', 'Current Stock *')}
               </label>
               <input
                 type="number"
@@ -601,7 +631,7 @@ export const ProductsPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Batas Stok Menipis
+                {t('Batas Stok Menipis', 'Low Stock Threshold')}
               </label>
               <input
                 type="number"
@@ -614,7 +644,7 @@ export const ProductsPage: React.FC = () => {
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Satuan Unit
+                {t('Satuan Unit', 'Unit')}
               </label>
               <input
                 type="text"
@@ -632,13 +662,13 @@ export const ProductsPage: React.FC = () => {
               onClick={() => setIsFormOpen(false)}
               className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
             >
-              Batal
+              {t('Batal', 'Cancel')}
             </button>
             <button
               type="submit"
               className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
             >
-              {editingProduct ? 'Simpan Perubahan' : 'Simpan Produk'}
+              {editingProduct ? t('Simpan Perubahan', 'Save Changes') : t('Simpan Produk', 'Save Product')}
             </button>
           </div>
         </form>
@@ -648,21 +678,24 @@ export const ProductsPage: React.FC = () => {
       <Modal
         isOpen={Boolean(adjustTarget)}
         onClose={() => setAdjustTarget(null)}
-        title={`Sesuaikan Stok · ${adjustTarget?.nama || ''}`}
-        subtitle="Gunakan penyesuaian ini untuk stok opname atau koreksi fisik."
+        title={`${t('Sesuaikan Stok', 'Adjust Stock')} · ${adjustTarget?.nama || ''}`}
+        subtitle={t(
+          'Gunakan penyesuaian ini untuk stok opname atau koreksi fisik.',
+          'Use this adjustment for stock opname or physical count correction.'
+        )}
         maxWidthClass="max-w-md"
       >
         {adjustTarget && (
           <form onSubmit={handleConfirmAdjust} className="space-y-4">
             <div className="text-xs text-[#5D677B] py-2.5 border-b border-[#E6EBE8] flex items-center justify-between">
-              <span>Stok tercatat saat ini</span>
+              <span>{t('Stok tercatat saat ini', 'Current recorded stock')}</span>
               <span className="font-mono font-bold text-[#182230]">
                 {adjustTarget.stok} {adjustTarget.satuan}
               </span>
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Stok Fisik Terbaru ({adjustTarget.satuan})
+                {t('Stok Fisik Terbaru', 'New Physical Stock')} ({adjustTarget.satuan})
               </label>
               <input
                 type="number"
@@ -675,13 +708,16 @@ export const ProductsPage: React.FC = () => {
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Alasan Penyesuaian
+                {t('Alasan Penyesuaian', 'Reason for Adjustment')}
               </label>
               <input
                 type="text"
                 value={adjustNotes}
                 onChange={(e) => setAdjustNotes(e.target.value)}
-                placeholder="Contoh: Stok opname / barang rusak / bonus produksi"
+                placeholder={t(
+                  'Contoh: Stok opname / barang rusak / bonus produksi',
+                  'e.g. Stock opname / damaged goods / production bonus'
+                )}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
@@ -691,13 +727,13 @@ export const ProductsPage: React.FC = () => {
                 onClick={() => setAdjustTarget(null)}
                 className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
               >
-                Batal
+                {t('Batal', 'Cancel')}
               </button>
               <button
                 type="submit"
                 className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
               >
-                Simpan Stok
+                {t('Simpan Stok', 'Save Stock')}
               </button>
             </div>
           </form>
@@ -711,16 +747,19 @@ export const ProductsPage: React.FC = () => {
         onConfirm={() => {
           if (deleteTarget) deleteProduct(deleteTarget.id);
         }}
-        title="Hapus Produk?"
-        description={`Produk "${deleteTarget?.nama || ''}" akan dihapus dari katalog aktif. Riwayat transaksi penjualan lama tetap tersimpan.`}
-        confirmLabel="Hapus Produk"
+        title={t('Hapus Produk?', 'Delete Product?')}
+        description={t(
+          `Produk "${deleteTarget?.nama || ''}" akan dihapus dari katalog aktif. Riwayat transaksi penjualan lama tetap tersimpan.`,
+          `Product "${deleteTarget?.nama || ''}" will be removed from active catalog. Past sales history will remain preserved.`
+        )}
+        confirmLabel={t('Hapus Produk', 'Delete Product')}
       />
 
       {/* Modal Edit Catatan Riwayat Stok */}
       <Modal
         isOpen={Boolean(editingHistory)}
         onClose={() => setEditingHistory(null)}
-        title={`Edit Catatan Riwayat · ${editingHistory?.productName || ''}`}
+        title={`${t('Edit Catatan Riwayat', 'Edit History Note')} · ${editingHistory?.productName || ''}`}
         maxWidthClass="max-w-md"
       >
         {editingHistory && (
@@ -734,13 +773,13 @@ export const ProductsPage: React.FC = () => {
           >
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Catatan Pergerakan Stok
+                {t('Catatan Pergerakan Stok', 'Stock Movement Note')}
               </label>
               <input
                 type="text"
                 value={editingHistoryNote}
                 onChange={(e) => setEditingHistoryNote(e.target.value)}
-                placeholder="Tambahkan keterangan catatan stok"
+                placeholder={t('Tambahkan keterangan catatan stok', 'Add stock note details')}
                 className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
@@ -750,13 +789,13 @@ export const ProductsPage: React.FC = () => {
                 onClick={() => setEditingHistory(null)}
                 className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
               >
-                Batal
+                {t('Batal', 'Cancel')}
               </button>
               <button
                 type="submit"
                 className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
               >
-                Simpan Catatan
+                {t('Simpan Catatan', 'Save Note')}
               </button>
             </div>
           </form>
@@ -770,9 +809,12 @@ export const ProductsPage: React.FC = () => {
         onConfirm={() => {
           if (deleteHistoryTarget) deleteStockHistory(deleteHistoryTarget.id);
         }}
-        title="Hapus Riwayat Stok?"
-        description={`Catatan pergerakan stok "${deleteHistoryTarget?.productName || ''}" (${deleteHistoryTarget?.referensi || '-'}) akan dihapus tanpa mengubah stok produk saat ini.`}
-        confirmLabel="Hapus Riwayat"
+        title={t('Hapus Riwayat Stok?', 'Delete Stock History?')}
+        description={t(
+          `Catatan pergerakan stok "${deleteHistoryTarget?.productName || ''}" (${deleteHistoryTarget?.referensi || '-'}) akan dihapus tanpa mengubah stok produk saat ini.`,
+          `Stock movement entry "${deleteHistoryTarget?.productName || ''}" (${deleteHistoryTarget?.referensi || '-'}) will be deleted without changing current stock.`
+        )}
+        confirmLabel={t('Hapus Riwayat', 'Delete Entry')}
       />
 
       {/* Konfirmasi Bersihkan Semua Riwayat Stok */}
@@ -780,9 +822,12 @@ export const ProductsPage: React.FC = () => {
         isOpen={confirmClearHistory}
         onClose={() => setConfirmClearHistory(false)}
         onConfirm={() => clearStockHistory()}
-        title="Bersihkan Semua Riwayat Stok?"
-        description={`Seluruh ${data.stockHistory.length} catatan riwayat pergerakan stok akan dihapus permanen untuk menghemat memori. Jumlah stok produk di katalog tidak akan berubah.`}
-        confirmLabel="Bersihkan Semua"
+        title={t('Bersihkan Semua Riwayat Stok?', 'Clear All Stock History?')}
+        description={t(
+          `Seluruh ${data.stockHistory.length} catatan riwayat pergerakan stok akan dihapus permanen untuk menghemat memori. Jumlah stok produk di katalog tidak akan berubah.`,
+          `All ${data.stockHistory.length} stock history entries will be permanently deleted. Current catalog stock counts will not change.`
+        )}
+        confirmLabel={t('Bersihkan Semua', 'Clear All')}
       />
     </div>
   );

@@ -9,6 +9,7 @@ import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
 import { SmartDateInput } from '../components/ui/SmartDateInput';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
+import { usePreferences } from '../context/PreferencesContext';
 
 const INCOME_CATEGORIES = [
   'Penjualan Produk',
@@ -29,6 +30,7 @@ const EXPENSE_CATEGORIES = [
 
 export const FinancePage: React.FC = () => {
   const { data, addFinanceEntry, updateFinanceEntry, deleteFinanceEntry } = useStore();
+  const { t, language } = usePreferences();
 
   const [period, setPeriod] = useState<'7hari' | '30hari' | 'semua'>('30hari');
   const [typeFilter, setTypeFilter] = useState<'semua' | FinanceType>('semua');
@@ -108,7 +110,10 @@ export const FinancePage: React.FC = () => {
       d.setDate(d.getDate() - i);
       const iso = toISODateLocal(d);
       labels.push(
-        new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short' }).format(d)
+        new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'id-ID', {
+          day: '2-digit',
+          month: 'short',
+        }).format(d)
       );
       const dayItems = data.finance.filter((f) => f.tanggal === iso);
       incomeSeries.push(
@@ -120,7 +125,7 @@ export const FinancePage: React.FC = () => {
     }
 
     return { labels, incomeSeries, expenseSeries };
-  }, [data.finance, period]);
+  }, [data.finance, language, period]);
 
   const handleOpenAdd = (initialType: FinanceType) => {
     setEditingEntry(null);
@@ -167,9 +172,14 @@ export const FinancePage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-[#182230]">Manajemen Keuangan &amp; Arus Kas</h2>
+          <h2 className="text-xl font-bold text-[#182230]">
+            {t('Manajemen Keuangan & Arus Kas', 'Finance & Cashflow Management')}
+          </h2>
           <p className="text-sm text-[#5D677B] mt-0.5">
-            Pantau pemasukan, pengeluaran operasional, arus kas bersih, dan ringkasan laba rugi.
+            {t(
+              'Pantau pemasukan, pengeluaran operasional, arus kas bersih, dan ringkasan laba rugi.',
+              'Monitor income, operational expenses, net cashflow, and profit & loss summary.'
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -179,7 +189,7 @@ export const FinancePage: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#15803D] bg-[#E8F8F0] border border-[#15803D]/20 hover:bg-[#D1FAE5] rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>Pemasukan</span>
+            <span>{t('Pemasukan', 'Income')}</span>
           </button>
           <button
             type="button"
@@ -187,7 +197,7 @@ export const FinancePage: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>Pengeluaran</span>
+            <span>{t('Pengeluaran', 'Expense')}</span>
           </button>
         </div>
       </div>
@@ -196,18 +206,18 @@ export const FinancePage: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#5D677B]">Total Pemasukan</p>
+            <p className="text-xs font-medium text-[#5D677B]">{t('Total Pemasukan', 'Total Income')}</p>
             <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
               <TrendingUp className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#16A34A] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#16A36A] mt-2">
             {formatIDR(summary.pemasukan)}
           </p>
         </div>
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#5D677B]">Total Pengeluaran</p>
+            <p className="text-xs font-medium text-[#5D677B]">{t('Total Pengeluaran', 'Total Expenses')}</p>
             <span className="w-9 h-9 rounded-xl bg-[#FEF2F2] text-[#EF5350] flex items-center justify-center shrink-0">
               <TrendingDown className="w-4 h-4" />
             </span>
@@ -218,7 +228,7 @@ export const FinancePage: React.FC = () => {
         </div>
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#5D677B]">Arus Kas Bersih</p>
+            <p className="text-xs font-medium text-[#5D677B]">{t('Arus Kas Bersih', 'Net Cashflow')}</p>
             <span className="w-9 h-9 rounded-xl bg-[#F4F8F5] text-[#0F3D2E] flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4" />
             </span>
@@ -238,14 +248,14 @@ export const FinancePage: React.FC = () => {
         <div className="xl:col-span-2 bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E6EBE8]">
             <h3 className="text-base font-bold text-[#182230]">
-              Grafik Arus Kas Harian
+              {t('Grafik Arus Kas Harian', 'Daily Cashflow Chart')}
             </h3>
             <div className="flex items-center gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] self-start">
               {(
                 [
-                  { k: '7hari', label: '7 Hari' },
-                  { k: '30hari', label: '30 Hari' },
-                  { k: 'semua', label: 'Semua' },
+                  { k: '7hari', label: t('7 Hari', '7 Days') },
+                  { k: '30hari', label: t('30 Hari', '30 Days') },
+                  { k: 'semua', label: t('Semua', 'All') },
                 ] as const
               ).map((opt) => (
                 <button
@@ -276,29 +286,29 @@ export const FinancePage: React.FC = () => {
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] flex flex-col justify-between">
           <div>
             <h3 className="text-base font-bold text-[#182230] pb-3 border-b border-[#E6EBE8]">
-              Laba &amp; Rugi Sederhana
+              {t('Laba & Rugi Sederhana', 'Simple Profit & Loss')}
             </h3>
             <dl className="divide-y divide-[#E6EBE8] text-sm mt-2">
               <div className="py-2.5 flex justify-between gap-2">
-                <dt className="text-[#5D677B]">Pendapatan Penjualan</dt>
+                <dt className="text-[#5D677B]">{t('Pendapatan Penjualan', 'Sales Revenue')}</dt>
                 <dd className="font-mono tabular-nums font-medium text-[#182230]">
                   {formatIDR(profitLoss.pendapatanUsaha)}
                 </dd>
               </div>
               <div className="py-2.5 flex justify-between gap-2">
-                <dt className="text-[#5D677B]">Harga Pokok Modal (HPP)</dt>
+                <dt className="text-[#5D677B]">{t('Harga Pokok Modal (HPP)', 'Cost of Goods Sold')}</dt>
                 <dd className="font-mono tabular-nums text-[#EF5350]">
                   -{formatIDR(profitLoss.hpp)}
                 </dd>
               </div>
               <div className="py-2.5 flex justify-between gap-2 font-semibold">
-                <dt className="text-[#182230]">Laba Kotor</dt>
+                <dt className="text-[#182230]">{t('Laba Kotor', 'Gross Profit')}</dt>
                 <dd className="font-mono tabular-nums text-[#182230]">
                   {formatIDR(profitLoss.labaKotor)}
                 </dd>
               </div>
               <div className="py-2.5 flex justify-between gap-2">
-                <dt className="text-[#5D677B]">Beban Operasional</dt>
+                <dt className="text-[#5D677B]">{t('Beban Operasional', 'Operating Expenses')}</dt>
                 <dd className="font-mono tabular-nums text-[#EF5350]">
                   -{formatIDR(profitLoss.bebanOperasional)}
                 </dd>
@@ -306,7 +316,9 @@ export const FinancePage: React.FC = () => {
             </dl>
           </div>
           <div className="pt-4 mt-2 border-t border-[#E6EBE8] flex items-baseline justify-between">
-            <span className="text-sm font-bold text-[#182230]">Estimasi Laba Bersih</span>
+            <span className="text-sm font-bold text-[#182230]">
+              {t('Estimasi Laba Bersih', 'Est. Net Profit')}
+            </span>
             <span
               className={`text-xl font-bold font-mono tabular-nums ${
                 profitLoss.labaBersih >= 0 ? 'text-[#16A36A]' : 'text-[#EF5350]'
@@ -321,26 +333,26 @@ export const FinancePage: React.FC = () => {
       {/* Filter & Tabel Buku Kas */}
       <div className="bg-white border border-[#E6EBE8] rounded-2xl shadow-[0_2px_10px_rgba(15,61,46,0.035)] overflow-hidden">
         <div className="p-4 border-b border-[#E6EBE8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h3 className="text-base font-bold text-[#182230]">Buku Kas Transaksi</h3>
+          <h3 className="text-base font-bold text-[#182230]">{t('Buku Kas Transaksi', 'Cashbook Ledger')}</h3>
           <div className="flex items-center gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] self-start">
             {(
               [
-                { k: 'semua', label: 'Semua' },
-                { k: 'pemasukan', label: 'Pemasukan' },
-                { k: 'pengeluaran', label: 'Pengeluaran' },
+                { k: 'semua', label: t('Semua', 'All') },
+                { k: 'pemasukan', label: t('Pemasukan', 'Income') },
+                { k: 'pengeluaran', label: t('Pengeluaran', 'Expense') },
               ] as const
-            ).map((t) => (
+            ).map((opt) => (
               <button
-                key={t.k}
+                key={opt.k}
                 type="button"
-                onClick={() => setTypeFilter(t.k)}
+                onClick={() => setTypeFilter(opt.k)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                  typeFilter === t.k
+                  typeFilter === opt.k
                     ? 'bg-white text-[#15803D] font-semibold shadow-xs'
                     : 'text-[#5D677B] hover:text-[#182230]'
                 }`}
               >
-                {t.label}
+                {opt.label}
               </button>
             ))}
           </div>
@@ -350,9 +362,12 @@ export const FinancePage: React.FC = () => {
           <div className="p-6">
             <EmptyState
               icon={Wallet}
-              title="Belum ada catatan keuangan pada periode ini"
-              description="Catat pemasukan atau pengeluaran operasional usaha Anda untuk memantau arus kas."
-              actionLabel="Catat Pengeluaran"
+              title={t('Belum ada catatan keuangan pada periode ini', 'No cash entries for this period')}
+              description={t(
+                'Catat pemasukan atau pengeluaran operasional usaha Anda untuk memantau arus kas.',
+                'Record business income or operational expenses to monitor cashflow.'
+              )}
+              actionLabel={t('Catat Pengeluaran', 'Record Expense')}
               onAction={() => handleOpenAdd('pengeluaran')}
             />
           </div>
@@ -361,12 +376,12 @@ export const FinancePage: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
-                  <th className="py-3 px-4">Tanggal</th>
-                  <th className="py-3 px-4">Kategori</th>
-                  <th className="py-3 px-4">Deskripsi</th>
-                  <th className="py-3 px-4">Metode</th>
-                  <th className="py-3 px-4 text-right">Nominal</th>
-                  <th className="py-3 px-4 text-right">Aksi</th>
+                  <th className="py-3 px-4">{t('Tanggal', 'Date')}</th>
+                  <th className="py-3 px-4">{t('Kategori', 'Category')}</th>
+                  <th className="py-3 px-4">{t('Deskripsi', 'Description')}</th>
+                  <th className="py-3 px-4">{t('Metode', 'Method')}</th>
+                  <th className="py-3 px-4 text-right">{t('Nominal', 'Amount')}</th>
+                  <th className="py-3 px-4 text-right">{t('Aksi', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E6EBE8] text-sm">
@@ -401,8 +416,8 @@ export const FinancePage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(entry)}
-                          title="Edit catatan"
-                          aria-label={`Edit catatan ${entry.deskripsi}`}
+                          title={t('Edit catatan', 'Edit entry')}
+                          aria-label={`Edit ${entry.deskripsi}`}
                           className="p-2 text-[#5D677B]/75 hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px]"
                         >
                           <Edit2 className="w-4 h-4" />
@@ -410,8 +425,8 @@ export const FinancePage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(entry)}
-                          title="Hapus catatan"
-                          aria-label={`Hapus catatan ${entry.deskripsi}`}
+                          title={t('Hapus catatan', 'Delete entry')}
+                          aria-label={`${t('Hapus', 'Delete')} ${entry.deskripsi}`}
                           className="p-2 text-[#5D677B]/75 hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -435,15 +450,21 @@ export const FinancePage: React.FC = () => {
         }}
         title={
           editingEntry
-            ? 'Edit Catatan Keuangan'
+            ? t('Edit Catatan Keuangan', 'Edit Cash Entry')
             : tipe === 'pemasukan'
-            ? 'Catat Pemasukan'
-            : 'Catat Pengeluaran'
+            ? t('Catat Pemasukan', 'Record Income')
+            : t('Catat Pengeluaran', 'Record Expense')
         }
         subtitle={
           editingEntry
-            ? 'Perbarui rincian transaksi arus kas di buku kas.'
-            : 'Catat arus kas masuk atau keluar agar laporan keuangan selalu akurat.'
+            ? t(
+                'Perbarui rincian transaksi arus kas di buku kas.',
+                'Update cashflow transaction details in the cashbook.'
+              )
+            : t(
+                'Catat arus kas masuk atau keluar agar laporan keuangan selalu akurat.',
+                'Record incoming or outgoing cash so financial reports stay accurate.'
+              )
         }
       >
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -460,7 +481,7 @@ export const FinancePage: React.FC = () => {
                   : 'text-[#5D677B] hover:text-[#182230]'
               }`}
             >
-              Pemasukan
+              {t('Pemasukan', 'Income')}
             </button>
             <button
               type="button"
@@ -474,27 +495,31 @@ export const FinancePage: React.FC = () => {
                   : 'text-[#5D677B] hover:text-[#182230]'
               }`}
             >
-              Pengeluaran
+              {t('Pengeluaran', 'Expense')}
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">Tanggal</label>
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+                {t('Tanggal', 'Date')}
+              </label>
               <SmartDateInput
-                ariaLabel="Tanggal Catatan Keuangan"
+                ariaLabel={t('Tanggal Catatan Keuangan', 'Cash Entry Date')}
                 required
                 value={tanggal}
                 onChange={setTanggal}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">Kategori</label>
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+                {t('Kategori', 'Category')}
+              </label>
               <SearchableSelect
-                ariaLabel="Kategori Keuangan"
+                ariaLabel={t('Kategori Keuangan', 'Finance Category')}
                 value={kategori}
                 onChange={setKategori}
-                searchPlaceholder="Cari kategori transaksi..."
+                searchPlaceholder={t('Cari kategori transaksi...', 'Search category...')}
                 options={Array.from(
                   new Set([
                     ...(tipe === 'pemasukan' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES),
@@ -507,14 +532,17 @@ export const FinancePage: React.FC = () => {
 
           <div>
             <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-              Deskripsi Transaksi *
+              {t('Deskripsi Transaksi *', 'Transaction Description *')}
             </label>
             <input
               type="text"
               required
               value={deskripsi}
               onChange={(e) => setDeskripsi(e.target.value)}
-              placeholder="Contoh: Beli kemasan plastik & stiker"
+              placeholder={t(
+                'Contoh: Beli kemasan plastik & stiker',
+                'e.g. Packaging bags & stickers'
+              )}
               className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
             />
           </div>
@@ -522,7 +550,7 @@ export const FinancePage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                Nominal (IDR) *
+                {t('Nominal (IDR) *', 'Amount (IDR) *')}
               </label>
               <input
                 type="number"
@@ -534,12 +562,14 @@ export const FinancePage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">Metode</label>
+              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+                {t('Metode', 'Method')}
+              </label>
               <SearchableSelect
-                ariaLabel="Metode Pembayaran Keuangan"
+                ariaLabel={t('Metode Pembayaran Keuangan', 'Payment Method')}
                 value={metode}
                 onChange={setMetode}
-                searchPlaceholder="Cari metode pembayaran..."
+                searchPlaceholder={t('Cari metode pembayaran...', 'Search payment method...')}
                 options={[
                   { value: 'Tunai', label: 'Tunai' },
                   { value: 'Transfer Bank', label: 'Transfer Bank' },
@@ -559,13 +589,13 @@ export const FinancePage: React.FC = () => {
               }}
               className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
             >
-              Batal
+              {t('Batal', 'Cancel')}
             </button>
             <button
               type="submit"
               className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
             >
-              {editingEntry ? 'Simpan Perubahan' : 'Simpan Catatan'}
+              {editingEntry ? t('Simpan Perubahan', 'Save Changes') : t('Simpan Catatan', 'Save Entry')}
             </button>
           </div>
         </form>
@@ -577,11 +607,16 @@ export const FinancePage: React.FC = () => {
         onConfirm={() => {
           if (deleteTarget) deleteFinanceEntry(deleteTarget.id);
         }}
-        title="Hapus Catatan Keuangan?"
-        description={`Catatan "${deleteTarget?.deskripsi || ''}" senilai ${formatIDR(
-          deleteTarget?.jumlah || 0
-        )} akan dihapus dari buku kas.`}
-        confirmLabel="Hapus Catatan"
+        title={t('Hapus Catatan Keuangan?', 'Delete Cash Entry?')}
+        description={t(
+          `Catatan "${deleteTarget?.deskripsi || ''}" senilai ${formatIDR(
+            deleteTarget?.jumlah || 0
+          )} akan dihapus dari buku kas.`,
+          `Entry "${deleteTarget?.deskripsi || ''}" worth ${formatIDR(
+            deleteTarget?.jumlah || 0
+          )} will be removed from the cashbook.`
+        )}
+        confirmLabel={t('Hapus Catatan', 'Delete Entry')}
       />
     </div>
   );

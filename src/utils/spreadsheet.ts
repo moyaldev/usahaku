@@ -84,6 +84,21 @@ export function exportToSpreadsheet(
   downloadWorkbook(wb, filename);
 }
 
+export function exportToJson(filename: string, payload: unknown): void {
+  const jsonText = JSON.stringify(payload, null, 2);
+  const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename.toLowerCase().endsWith('.json')
+    ? filename
+    : `${filename}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export function exportBackupSpreadsheet(filename: string, data: UsahaKuData): void {
   const profileRows: SpreadsheetCell[][] = [
     ['namaUsaha', data.profile.namaUsaha],

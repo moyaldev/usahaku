@@ -8,6 +8,7 @@ import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
 import { SmartDateInput } from '../components/ui/SmartDateInput';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
+import { usePreferences } from '../context/PreferencesContext';
 
 interface SalesPageProps {
   externalOpenNew?: boolean;
@@ -35,6 +36,7 @@ export const SalesPage: React.FC<SalesPageProps> = ({
     deleteCancelledSales,
     setActivePage,
   } = useStore();
+  const { t } = usePreferences();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'semua' | 'selesai' | 'dibatalkan'>('semua');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
@@ -233,9 +235,14 @@ export const SalesPage: React.FC<SalesPageProps> = ({
       {/* Header & CTA */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-[#182230]">Riwayat &amp; Pencatatan Penjualan</h2>
+          <h2 className="text-xl font-bold text-[#182230]">
+            {t('Riwayat & Pencatatan Penjualan', 'Sales History & Recording')}
+          </h2>
           <p className="text-sm text-[#5D677B] mt-0.5">
-            Setiap transaksi otomatis mengurangi stok barang dan mencatat pemasukan usaha.
+            {t(
+              'Setiap transaksi otomatis mengurangi stok barang dan mencatat pemasukan usaha.',
+              'Each transaction automatically deducts product stock and records business income.'
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
@@ -246,7 +253,9 @@ export const SalesPage: React.FC<SalesPageProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-[#EF5350] bg-[#FDECEC] border border-[#F8CACA] hover:bg-red-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <Trash2 className="w-4 h-4" />
-              <span>Hapus yg Dibatalkan ({summaryStats.cancelledCount})</span>
+              <span>
+                {t('Hapus yg Dibatalkan', 'Clear Cancelled')} ({summaryStats.cancelledCount})
+              </span>
             </button>
           )}
           <button
@@ -255,7 +264,7 @@ export const SalesPage: React.FC<SalesPageProps> = ({
             className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>Tambah Penjualan</span>
+            <span>{t('Tambah Penjualan', 'Add Sale')}</span>
           </button>
         </div>
       </div>
@@ -264,7 +273,9 @@ export const SalesPage: React.FC<SalesPageProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#5D677B]">Transaksi Selesai</p>
+            <p className="text-xs font-semibold text-[#5D677B]">
+              {t('Transaksi Selesai', 'Completed Transactions')}
+            </p>
             <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </span>
@@ -275,7 +286,7 @@ export const SalesPage: React.FC<SalesPageProps> = ({
         </div>
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#5D677B]">Total Omzet</p>
+            <p className="text-xs font-semibold text-[#5D677B]">{t('Total Omzet', 'Total Revenue')}</p>
             <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
               <ShoppingBag className="w-4 h-4" />
             </span>
@@ -286,7 +297,9 @@ export const SalesPage: React.FC<SalesPageProps> = ({
         </div>
         <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#5D677B]">Estimasi Laba Kotor</p>
+            <p className="text-xs font-semibold text-[#5D677B]">
+              {t('Estimasi Laba Kotor', 'Est. Gross Profit')}
+            </p>
             <span className="w-9 h-9 rounded-xl bg-[#DDF7EC] text-[#0E5A3C] flex items-center justify-center shrink-0">
               <TrendingUp className="w-4 h-4" />
             </span>
@@ -305,7 +318,10 @@ export const SalesPage: React.FC<SalesPageProps> = ({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nomor invoice, pelanggan, atau nama produk..."
+            placeholder={t(
+              'Cari nomor invoice, pelanggan, atau nama produk...',
+              'Search invoice number, customer, or product...'
+            )}
             className="w-full pl-9 pr-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
           />
         </div>
@@ -322,7 +338,11 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                   : 'text-[#5D677B] hover:text-[#182230]'
               }`}
             >
-              {st}
+              {st === 'semua'
+                ? t('Semua', 'All')
+                : st === 'selesai'
+                ? t('Selesai', 'Completed')
+                : t('Dibatalkan', 'Cancelled')}
             </button>
           ))}
         </div>
@@ -332,13 +352,19 @@ export const SalesPage: React.FC<SalesPageProps> = ({
       {filteredSales.length === 0 ? (
         <EmptyState
           icon={ShoppingBag}
-          title="Belum ada data penjualan yang sesuai"
+          title={t('Belum ada data penjualan yang sesuai', 'No matching sales found')}
           description={
             data.sales.length === 0
-              ? 'Catat penjualan pertama Anda untuk melacak omzet, laba, dan pengurangan stok secara otomatis.'
-              : 'Coba ubah kata kunci pencarian atau filter status transaksi.'
+              ? t(
+                  'Catat penjualan pertama Anda untuk melacak omzet, laba, dan pengurangan stok secara otomatis.',
+                  'Record your first sale to automatically track revenue, profit, and stock deductions.'
+                )
+              : t(
+                  'Coba ubah kata kunci pencarian atau filter status transaksi.',
+                  'Try changing your search keywords or status filter.'
+                )
           }
-          actionLabel="Tambah Penjualan"
+          actionLabel={t('Tambah Penjualan', 'Add Sale')}
           onAction={openNewModal}
         />
       ) : (
@@ -347,14 +373,14 @@ export const SalesPage: React.FC<SalesPageProps> = ({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
-                  <th className="py-3 px-4">Invoice &amp; Tanggal</th>
-                  <th className="py-3 px-4">Pelanggan</th>
-                  <th className="py-3 px-4">Produk</th>
-                  <th className="py-3 px-4">Pembayaran</th>
-                  <th className="py-3 px-4 text-right">Total</th>
-                  <th className="py-3 px-4 text-right">Untung</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Aksi</th>
+                  <th className="py-3 px-4">{t('Invoice & Tanggal', 'Invoice & Date')}</th>
+                  <th className="py-3 px-4">{t('Pelanggan', 'Customer')}</th>
+                  <th className="py-3 px-4">{t('Produk', 'Products')}</th>
+                  <th className="py-3 px-4">{t('Pembayaran', 'Payment')}</th>
+                  <th className="py-3 px-4 text-right">{t('Total', 'Total')}</th>
+                  <th className="py-3 px-4 text-right">{t('Untung', 'Profit')}</th>
+                  <th className="py-3 px-4">{t('Status', 'Status')}</th>
+                  <th className="py-3 px-4 text-right">{t('Aksi', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E8EBF2] text-sm">
@@ -389,7 +415,9 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                           sale.status === 'selesai' ? 'text-[#16A36A]' : 'text-[#EF5350]'
                         }`}
                       >
-                        {sale.status === 'selesai' ? 'Selesai' : 'Dibatalkan'}
+                        {sale.status === 'selesai'
+                          ? t('Selesai', 'Completed')
+                          : t('Dibatalkan', 'Cancelled')}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -450,20 +478,29 @@ export const SalesPage: React.FC<SalesPageProps> = ({
         onClose={closeNewModal}
         title={
           editingSale
-            ? `Edit Transaksi ${editingSale.nomorInvoice}`
-            : 'Catat Transaksi Penjualan'
+            ? `${t('Edit Transaksi', 'Edit Transaction')} ${editingSale.nomorInvoice}`
+            : t('Catat Transaksi Penjualan', 'Record Sales Transaction')
         }
         subtitle={
           editingSale
-            ? 'Perubahan item, metode bayar, atau pelanggan akan otomatis menyesuaikan stok dan kas.'
-            : 'Stok produk akan berkurang otomatis setelah transaksi disimpan.'
+            ? t(
+                'Perubahan item, metode bayar, atau pelanggan akan otomatis menyesuaikan stok dan kas.',
+                'Item, payment method, or customer changes will automatically adjust stock and cash.'
+              )
+            : t(
+                'Stok produk akan berkurang otomatis setelah transaksi disimpan.',
+                'Product stock will be deducted automatically after saving.'
+              )
         }
         maxWidthClass="max-w-2xl"
       >
         {data.products.length === 0 && !editingSale ? (
           <div className="text-center py-6">
             <p className="text-sm text-[#5D677B]">
-              Anda belum memiliki produk di katalog. Tambahkan produk terlebih dahulu sebelum mencatat penjualan.
+              {t(
+                'Anda belum memiliki produk di katalog. Tambahkan produk terlebih dahulu sebelum mencatat penjualan.',
+                'You have no products in your catalog yet. Please add a product before recording a sale.'
+              )}
             </p>
             <button
               type="button"
@@ -473,7 +510,7 @@ export const SalesPage: React.FC<SalesPageProps> = ({
               }}
               className="mt-4 px-4 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg"
             >
-              Ke Halaman Produk
+              {t('Ke Halaman Produk', 'Go to Products')}
             </button>
           </div>
         ) : (
@@ -481,23 +518,23 @@ export const SalesPage: React.FC<SalesPageProps> = ({
             {/* Pilih Produk */}
             <div className="space-y-2.5">
               <label className="block text-xs font-semibold text-[#182230]">
-                Tambah Produk ke Transaksi
+                {t('Tambah Produk ke Transaksi', 'Add Product to Transaction')}
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <SearchableSelect
                   className="flex-1"
-                  ariaLabel="Pilih produk tersedia"
+                  ariaLabel={t('Pilih produk tersedia', 'Select available product')}
                   value={pickProductId}
                   onChange={setPickProductId}
-                  placeholder="Pilih produk tersedia"
-                  searchPlaceholder="Cari nama produk atau SKU..."
-                  emptyText="Produk tidak ditemukan atau stok habis."
+                  placeholder={t('Pilih produk tersedia', 'Select available product')}
+                  searchPlaceholder={t('Cari nama produk atau SKU...', 'Search product name or SKU...')}
+                  emptyText={t('Produk tidak ditemukan atau stok habis.', 'Product not found or out of stock.')}
                   options={[
-                    { value: '', label: 'Pilih produk tersedia' },
+                    { value: '', label: t('Pilih produk tersedia', 'Select available product') },
                     ...availableProducts.map((p) => ({
                       value: p.id,
                       label: p.nama,
-                      sublabel: `${formatIDR(p.hargaJual)} · Stok: ${
+                      sublabel: `${formatIDR(p.hargaJual)} · ${t('Stok', 'Stock')}: ${
                         p.stok + (oldQtyByProdForEdit.get(p.id) || 0)
                       } ${p.satuan}`,
                       keywords: `${p.sku || ''} ${p.kategori || ''}`,
@@ -510,7 +547,7 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                   value={pickQty}
                   onChange={(e) => setPickQty(Math.max(1, Number(e.target.value)))}
                   className="w-full sm:w-24 px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
-                  aria-label="Jumlah produk"
+                  aria-label={t('Jumlah produk', 'Product quantity')}
                 />
                 <button
                   type="button"
@@ -518,7 +555,7 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                   disabled={!pickProductId}
                   className="px-4 py-2.5 text-sm font-semibold text-[#15803D] bg-[#E8F8F0] border border-[#15803D]/20 hover:bg-[#D1FAE5] disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap shrink-0"
                 >
-                  + Tambah
+                  {t('+ Tambah', '+ Add')}
                 </button>
               </div>
             </div>
@@ -527,7 +564,10 @@ export const SalesPage: React.FC<SalesPageProps> = ({
             <div className="border border-[#E6EBE8] rounded-xl overflow-hidden bg-[#FAFDFB]">
               {cartSummary.items.length === 0 ? (
                 <p className="text-xs text-[#5D677B] text-center py-6">
-                  Belum ada produk yang dipilih. Pilih produk di atas lalu klik + Tambah.
+                  {t(
+                    'Belum ada produk yang dipilih. Pilih produk di atas lalu klik + Tambah.',
+                    'No products selected yet. Choose a product above and click + Add.'
+                  )}
                 </p>
               ) : (
                 <div className="divide-y divide-[#E8EBF2]">
@@ -539,7 +579,7 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                       <div className="min-w-0 flex-1">
                         <p className="font-medium text-[#182230] truncate">{item.nama}</p>
                         <p className="text-xs text-[#5D677B] font-mono">
-                          {formatIDR(item.hargaJual)} / {item.satuan} · Maks {item.maxStok}
+                          {formatIDR(item.hargaJual)} / {item.satuan} · {t('Maks', 'Max')} {item.maxStok}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -559,7 +599,7 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                         <button
                           type="button"
                           onClick={() => updateCartQty(item.productId, 0)}
-                          aria-label={`Hapus ${item.nama}`}
+                          aria-label={`${t('Hapus', 'Remove')} ${item.nama}`}
                           className="p-1.5 text-[#5D677B]/75 hover:text-[#EF5350] rounded"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -575,20 +615,20 @@ export const SalesPage: React.FC<SalesPageProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                  Pelanggan
+                  {t('Pelanggan', 'Customer')}
                 </label>
                 <SearchableSelect
-                  ariaLabel="Pilih pelanggan"
+                  ariaLabel={t('Pilih pelanggan', 'Select customer')}
                   value={selectedCustomerId}
                   onChange={setSelectedCustomerId}
-                  placeholder="Pelanggan Umum (Non-Member)"
-                  searchPlaceholder="Cari nama atau kontak pelanggan..."
-                  emptyText="Pelanggan tidak ditemukan."
+                  placeholder={t('Pelanggan Umum (Non-Member)', 'Walk-in Customer')}
+                  searchPlaceholder={t('Cari nama atau kontak pelanggan...', 'Search customer name or contact...')}
+                  emptyText={t('Pelanggan tidak ditemukan.', 'Customer not found.')}
                   options={[
                     {
                       value: '',
-                      label: 'Pelanggan Umum (Non-Member)',
-                      sublabel: 'Input manual atau pembeli umum',
+                      label: t('Pelanggan Umum (Non-Member)', 'Walk-in Customer'),
+                      sublabel: t('Input manual atau pembeli umum', 'Manual entry or general buyer'),
                     },
                     ...data.customers.map((c) => ({
                       value: c.id,
@@ -596,8 +636,8 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                       sublabel:
                         c.kontak ||
                         (c.totalUtang > 0
-                          ? `Utang: ${formatIDR(c.totalUtang)}`
-                          : 'Pelanggan terdaftar'),
+                          ? `${t('Utang', 'Debt')}: ${formatIDR(c.totalUtang)}`
+                          : t('Pelanggan terdaftar', 'Registered customer')),
                       keywords: `${c.kontak || ''} ${c.alamat || ''}`,
                     })),
                   ]}
@@ -607,7 +647,7 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                     type="text"
                     value={manualCustomerName}
                     onChange={(e) => setManualCustomerName(e.target.value)}
-                    placeholder="Nama pembeli (opsional)"
+                    placeholder={t('Nama pembeli (opsional)', 'Buyer name (optional)')}
                     className="mt-2 w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
                   />
                 )}
@@ -615,13 +655,13 @@ export const SalesPage: React.FC<SalesPageProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                  Metode Pembayaran
+                  {t('Metode Pembayaran', 'Payment Method')}
                 </label>
                 <SearchableSelect
-                  ariaLabel="Metode Pembayaran"
+                  ariaLabel={t('Metode Pembayaran', 'Payment Method')}
                   value={paymentMethod}
                   onChange={(val) => setPaymentMethod(val as PaymentMethod)}
-                  searchPlaceholder="Cari metode pembayaran..."
+                  searchPlaceholder={t('Cari metode pembayaran...', 'Search payment method...')}
                   options={PAYMENT_METHODS.map((m) => ({
                     value: m,
                     label: m,
@@ -629,17 +669,20 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                 />
                 {paymentMethod === 'Utang / Kasbon' && !selectedCustomerId && (
                   <p className="text-xs text-amber-700 mt-1.5">
-                    Pilih pelanggan terdaftar di sebelah kiri untuk mencatat Kasbon / Utang.
+                    {t(
+                      'Pilih pelanggan terdaftar di sebelah kiri untuk mencatat Kasbon / Utang.',
+                      'Select a registered customer on the left to record credit / debt.'
+                    )}
                   </p>
                 )}
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                  Tanggal Transaksi
+                  {t('Tanggal Transaksi', 'Transaction Date')}
                 </label>
                 <SmartDateInput
-                  ariaLabel="Tanggal Transaksi"
+                  ariaLabel={t('Tanggal Transaksi', 'Transaction Date')}
                   required
                   value={saleDate}
                   onChange={setSaleDate}
@@ -648,13 +691,13 @@ export const SalesPage: React.FC<SalesPageProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                  Catatan (Opsional)
+                  {t('Catatan (Opsional)', 'Notes (Optional)')}
                 </label>
                 <input
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Contoh: Pesanan COD atau tanpa gula"
+                  placeholder={t('Contoh: Pesanan COD atau tanpa gula', 'e.g. COD order or less sugar')}
                   className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
                 />
               </div>
@@ -663,12 +706,12 @@ export const SalesPage: React.FC<SalesPageProps> = ({
             {/* Total Ringkasan */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-[#E6EBE8]">
               <div>
-                <p className="text-xs text-[#5D677B]">Total Pembayaran</p>
+                <p className="text-xs text-[#5D677B]">{t('Total Pembayaran', 'Total Payment')}</p>
                 <p className="text-2xl font-bold font-mono tabular-nums text-[#182230]">
                   {formatIDR(cartSummary.totalHarga)}
                 </p>
                 <p className="text-xs text-[#16A36A] font-mono tabular-nums">
-                  Estimasi untung: {formatIDR(cartSummary.estimasiKeuntungan)}
+                  {t('Estimasi untung', 'Est. profit')}: {formatIDR(cartSummary.estimasiKeuntungan)}
                 </p>
               </div>
               <div className="flex items-center gap-2.5 self-end sm:self-auto">
@@ -677,14 +720,14 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                   onClick={closeNewModal}
                   className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
                 >
-                  Batal
+                  {t('Batal', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={cartSummary.items.length === 0}
                   className="px-5 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors whitespace-nowrap shrink-0"
                 >
-                  {editingSale ? 'Simpan Perubahan' : 'Simpan Transaksi'}
+                  {editingSale ? t('Simpan Perubahan', 'Save Changes') : t('Simpan Transaksi', 'Save Transaction')}
                 </button>
               </div>
             </div>
@@ -696,33 +739,35 @@ export const SalesPage: React.FC<SalesPageProps> = ({
       <Modal
         isOpen={Boolean(detailSale)}
         onClose={() => setDetailSale(null)}
-        title={`Detail Transaksi ${detailSale?.nomorInvoice || ''}`}
+        title={`${t('Detail Transaksi', 'Transaction Details')} ${detailSale?.nomorInvoice || ''}`}
         subtitle={detailSale ? formatDateTimeID(detailSale.tanggal) : undefined}
       >
         {detailSale && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 text-sm pb-3 border-b border-[#E8EBF2]">
               <div>
-                <p className="text-xs text-[#5D677B]">Pelanggan</p>
+                <p className="text-xs text-[#5D677B]">{t('Pelanggan', 'Customer')}</p>
                 <p className="font-semibold text-[#182230]">{detailSale.customerName}</p>
               </div>
               <div>
-                <p className="text-xs text-[#5D677B]">Metode Pembayaran</p>
+                <p className="text-xs text-[#5D677B]">{t('Metode Pembayaran', 'Payment Method')}</p>
                 <p className="font-semibold text-[#182230]">{detailSale.metodePembayaran}</p>
               </div>
               <div>
-                <p className="text-xs text-[#5D677B]">Status</p>
+                <p className="text-xs text-[#5D677B]">{t('Status', 'Status')}</p>
                 <p
                   className={`font-semibold ${
                     detailSale.status === 'selesai' ? 'text-[#16A36A]' : 'text-[#EF5350]'
                   }`}
                 >
-                  {detailSale.status === 'selesai' ? 'Selesai' : 'Dibatalkan'}
+                  {detailSale.status === 'selesai'
+                    ? t('Selesai', 'Completed')
+                    : t('Dibatalkan', 'Cancelled')}
                 </p>
               </div>
               {detailSale.catatan && (
                 <div>
-                  <p className="text-xs text-[#5D677B]">Catatan</p>
+                  <p className="text-xs text-[#5D677B]">{t('Catatan', 'Notes')}</p>
                   <p className="text-[#182230]">{detailSale.catatan}</p>
                 </div>
               )}
@@ -731,10 +776,10 @@ export const SalesPage: React.FC<SalesPageProps> = ({
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-xs text-[#5D677B] border-b border-[#E8EBF2]">
-                  <th className="py-2 text-left">Produk</th>
-                  <th className="py-2 text-right">Qty</th>
-                  <th className="py-2 text-right">Harga</th>
-                  <th className="py-2 text-right">Subtotal</th>
+                  <th className="py-2 text-left">{t('Produk', 'Product')}</th>
+                  <th className="py-2 text-right">{t('Qty', 'Qty')}</th>
+                  <th className="py-2 text-right">{t('Harga', 'Price')}</th>
+                  <th className="py-2 text-right">{t('Subtotal', 'Subtotal')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E8EBF2]">
@@ -757,19 +802,19 @@ export const SalesPage: React.FC<SalesPageProps> = ({
 
             <div className="pt-3 border-t border-[#E8EBF2] space-y-1 text-sm">
               <div className="flex justify-between">
-                <span className="text-[#5D677B]">Total Harga</span>
+                <span className="text-[#5D677B]">{t('Total Harga', 'Total Price')}</span>
                 <span className="font-mono tabular-nums font-bold text-[#182230]">
                   {formatIDR(detailSale.totalHarga)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#5D677B]">Total Modal</span>
+                <span className="text-[#5D677B]">{t('Total Modal', 'Total Cost')}</span>
                 <span className="font-mono tabular-nums text-[#182230]">
                   {formatIDR(detailSale.totalModal)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#5D677B]">Keuntungan Kotor</span>
+                <span className="text-[#5D677B]">{t('Keuntungan Kotor', 'Gross Profit')}</span>
                 <span className="font-mono tabular-nums font-semibold text-[#16A36A]">
                   {formatIDR(detailSale.totalKeuntungan)}
                 </span>
@@ -786,11 +831,16 @@ export const SalesPage: React.FC<SalesPageProps> = ({
         onConfirm={() => {
           if (saleToCancel) cancelSale(saleToCancel.id);
         }}
-        title="Batalkan Transaksi Penjualan?"
-        description={`Transaksi ${saleToCancel?.nomorInvoice || ''} senilai ${formatIDR(
-          saleToCancel?.totalHarga || 0
-        )} akan dibatalkan. Stok produk akan otomatis dikembalikan dan catatan pemasukan/kasbon terkait akan disesuaikan.`}
-        confirmLabel="Ya, Batalkan & Kembalikan Stok"
+        title={t('Batalkan Transaksi Penjualan?', 'Cancel Sales Transaction?')}
+        description={t(
+          `Transaksi ${saleToCancel?.nomorInvoice || ''} senilai ${formatIDR(
+            saleToCancel?.totalHarga || 0
+          )} akan dibatalkan. Stok produk akan otomatis dikembalikan dan catatan pemasukan/kasbon terkait akan disesuaikan.`,
+          `Transaction ${saleToCancel?.nomorInvoice || ''} worth ${formatIDR(
+            saleToCancel?.totalHarga || 0
+          )} will be cancelled. Product stock will be restored and related income/debt records adjusted.`
+        )}
+        confirmLabel={t('Ya, Batalkan & Kembalikan Stok', 'Yes, Cancel & Restore Stock')}
         tone="warning"
       />
 
@@ -801,15 +851,23 @@ export const SalesPage: React.FC<SalesPageProps> = ({
         onConfirm={() => {
           if (saleToDelete) deleteSale(saleToDelete.id);
         }}
-        title="Hapus Transaksi Penjualan?"
+        title={t('Hapus Transaksi Penjualan?', 'Delete Sales Transaction?')}
         description={
           saleToDelete?.status === 'selesai'
-            ? `Data penjualan ${saleToDelete.nomorInvoice} (${formatIDR(
-                saleToDelete.totalHarga
-              )}) akan dihapus permanen. Stok produk akan dikembalikan dan catatan keuangan/kasbon terkait ikut dihapus.`
-            : `Riwayat transaksi dibatalkan ${saleToDelete?.nomorInvoice || ''} akan dihapus permanen untuk menghemat ruang penyimpanan.`
+            ? t(
+                `Data penjualan ${saleToDelete.nomorInvoice} (${formatIDR(
+                  saleToDelete.totalHarga
+                )}) akan dihapus permanen. Stok produk akan dikembalikan dan catatan keuangan/kasbon terkait ikut dihapus.`,
+                `Sale ${saleToDelete.nomorInvoice} (${formatIDR(
+                  saleToDelete.totalHarga
+                )}) will be permanently deleted. Stock will be restored and linked cash/debt entries removed.`
+              )
+            : t(
+                `Riwayat transaksi dibatalkan ${saleToDelete?.nomorInvoice || ''} akan dihapus permanen untuk menghemat ruang penyimpanan.`,
+                `Cancelled transaction record ${saleToDelete?.nomorInvoice || ''} will be permanently deleted to save storage space.`
+              )
         }
-        confirmLabel="Hapus Permanen"
+        confirmLabel={t('Hapus Permanen', 'Delete Permanently')}
       />
 
       {/* Konfirmasi Bersihkan Semua yg Dibatalkan */}
@@ -817,9 +875,12 @@ export const SalesPage: React.FC<SalesPageProps> = ({
         isOpen={confirmClearCancelled}
         onClose={() => setConfirmClearCancelled(false)}
         onConfirm={() => deleteCancelledSales()}
-        title="Hapus Semua Transaksi Dibatalkan?"
-        description={`${summaryStats.cancelledCount} transaksi berstatus "Dibatalkan" akan dihapus permanen dari daftar penjualan untuk menjaga memori tetap ringan.`}
-        confirmLabel="Hapus Semua Dibatalkan"
+        title={t('Hapus Semua Transaksi Dibatalkan?', 'Clear All Cancelled Transactions?')}
+        description={t(
+          `${summaryStats.cancelledCount} transaksi berstatus "Dibatalkan" akan dihapus permanen dari daftar penjualan untuk menjaga memori tetap ringan.`,
+          `${summaryStats.cancelledCount} cancelled transactions will be permanently removed from your sales list.`
+        )}
+        confirmLabel={t('Hapus Semua Dibatalkan', 'Clear All Cancelled')}
       />
     </div>
   );
