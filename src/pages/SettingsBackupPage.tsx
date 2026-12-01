@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, Building2, CheckCircle2, ChevronDown, Cloud, Download, FileJson, FileSpreadsheet, KeyRound, LogOut, Palette, Save, ShieldAlert, ShieldCheck, Trash2, Upload, XCircle } from 'lucide-react';
+import { BookOpen, Building2, CheckCircle2, ChevronDown, Cloud, Download, Eye, EyeOff, FileJson, FileSpreadsheet, KeyRound, Lock, LogOut, Palette, Save, ShieldAlert, ShieldCheck, Trash2, Upload, XCircle } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { formatDateTimeID, toISODateLocal } from '../utils/formatters';
@@ -10,7 +10,7 @@ import { ThemeLanguageControls } from '../components/ui/ThemeLanguageControls';
 import { MAX_BACKUP_FILE_BYTES, safeJsonParse } from '../utils/security';
 
 export const SettingsBackupPage: React.FC = () => {
-  const { data, user, logout, updateProfile, importBackupData, clearAllData, notify, isAdmin, accessGrant, setActivePage } =
+  const { data, user, authStatus, logout, changePassword, updateProfile, importBackupData, clearAllData, notify, isAdmin, accessGrant, setActivePage } =
     useStore();
   const { t } = usePreferences();
 
@@ -22,6 +22,12 @@ export const SettingsBackupPage: React.FC = () => {
   const [namaPemilik, setNamaPemilik] = useState(data.profile.namaPemilik);
   const [emailPemilik, setEmailPemilik] = useState(data.profile.emailPemilik);
   const [batasStok, setBatasStok] = useState(String(data.profile.batasStokMenipisDefault));
+
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [confirmNewPw, setConfirmNewPw] = useState('');
+  const [showPwFields, setShowPwFields] = useState(false);
+  const [pwBusy, setPwBusy] = useState(false);
 
   const [confirmClear, setConfirmClear] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
@@ -52,6 +58,29 @@ export const SettingsBackupPage: React.FC = () => {
       mataUang: 'IDR',
       batasStokMenipisDefault: Math.max(1, Math.floor(Number(batasStok) || 5)),
     });
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPw.length < 8) {
+      notify('error', t('Password baru minimal 8 karakter', 'New password must be at least 8 characters'));
+      return;
+    }
+    if (newPw !== confirmNewPw) {
+      notify('error', t('Konfirmasi password baru tidak cocok', 'New password confirmation does not match'));
+      return;
+    }
+    setPwBusy(true);
+    try {
+      const res = await changePassword(currentPw, newPw);
+      if (res.ok) {
+        setCurrentPw('');
+        setNewPw('');
+        setConfirmNewPw('');
+      }
+    } finally {
+      setPwBusy(false);
+    }
   };
 
   const handleExportSpreadsheet = () => {
@@ -333,7 +362,7 @@ export const SettingsBackupPage: React.FC = () => {
             <ThemeLanguageControls variant="card" />
           </div>
 
-          {/* Akun Google & Sinkronisasi Cloud */}
+          {/* Akun Nomor Registrasi & Sinkronisasi Cloud */}
           <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
             <div className="flex items-center gap-3 pb-3 border-b border-[#E6EBE8]">
               <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
@@ -349,8 +378,8 @@ export const SettingsBackupPage: React.FC = () => {
                 <p className="text-xs font-semibold text-[#182230] truncate">
                   {user?.displayName || data.profile.namaPemilik}
                 </p>
-                <p className="text-xs text-[#5D677B] truncate">
-                  {user?.email || data.profile.emailPemilik}
+                <p className="text-xs font-mono text-[#15803D] font-semibold truncate">
+                  {t('ID Registrasi', 'Reg. ID')}: {user?.registrationId || '-'}
                 </p>
               </div>
               <button
@@ -365,20 +394,111 @@ export const SettingsBackupPage: React.FC = () => {
 
             <p className="text-xs text-[#5D677B] leading-relaxed">
               {t(
-                'Seluruh pencatatan produk, penjualan, pelanggan, dan keuangan tersimpan otomatis di database cloud yang terhubung ke akun Google ini sehingga bisa diakses dari perangkat mana saja.',
-                'All products, sales, customers, and financial entries are automatically saved to the cloud under this Google account for multi-device access.'
+                'Seluruh pencatatan produk, penjualan, pelanggan, dan keuangan tersimpan otomatis di cloud yang terhubung ke ID Registrasi ini agar bisa dibuka dari perangkat mana saja.',
+                'All products, sales, customers, and financial entries are automatically saved to the cloud under this Registration ID for multi-device access.'
               )}
             </p>
           </div>
 
-          {/* Status Lisensi & Aplikasi (PWA) */}
+          {/* Ubah Password */}
+          {!(isAdmin && authStatus.envAdminPasscodeSet) && (
+            <form
+              onSubmit={(e) => void handleChangePassword(e)}
+              className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-3.5"
+            >
+              <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#E6EBE8]">
+                <div className="flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+                    <Lock className="w-4 h-4" />
+                  </span>
+                  <h3 className="text-base font-bold text-[#182230]">
+                    {t('Ubah Password Akun', 'Change Account Password')}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPwFields((prev) => !prev)}
+                  className="p-1.5 text-[#5D677B] hover:text-[#182230] rounded-lg"
+                  title={showPwFields ? t('Sembunyikan', 'Hide') : t('Tampilkan', 'Show')}
+                >
+                  {showPwFields ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#182230] mb-1">
+                    {t('Password Saat Ini', 'Current Password')}
+                  </label>
+                  <input
+                    type={showPwFields ? 'text' : 'password'}
+                    required
+                    value={currentPw}
+                    onChange={(e) => setCurrentPw(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full px-3.5 py-2 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#182230] mb-1">
+                      {t('Password Baru (Min. 8)', 'New Password (Min. 8)')}
+                    </label>
+                    <input
+                      type={showPwFields ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      maxLength={128}
+                      value={newPw}
+                      onChange={(e) => setNewPw(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full px-3.5 py-2 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#182230] mb-1">
+                      {t('Konfirmasi Password Baru', 'Confirm New Password')}
+                    </label>
+                    <input
+                      type={showPwFields ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      maxLength={128}
+                      value={confirmNewPw}
+                      onChange={(e) => setConfirmNewPw(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full px-3.5 py-2 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={pwBusy || !currentPw || newPw.length < 8 || confirmNewPw.length < 8}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#0F3D2E] hover:bg-[#14532D] rounded-xl transition-colors disabled:opacity-50"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>{pwBusy ? t('Menyimpan...', 'Saving...') : t('Simpan Password Baru', 'Update Password')}</span>
+              </button>
+
+              <p className="text-[11px] text-[#5D677B] leading-relaxed">
+                {t(
+                  'Tip keamanan: Simpan file Ekspor JSON secara berkala agar data tetap dapat dipulihkan ke ID Registrasi baru apabila suatu saat lupa password.',
+                  'Security tip: Keep an Export JSON backup regularly so your business records can be restored to a replacement Registration ID if you ever forget your password.'
+                )}
+              </p>
+            </form>
+          )}
+
+          {/* Status Akses & Aplikasi (PWA) */}
           <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
             <div className="flex items-center gap-3 pb-3 border-b border-[#E6EBE8]">
               <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-4 h-4" />
               </span>
               <h3 className="text-base font-bold text-[#182230]">
-                {t('Lisensi & Aplikasi Perangkat', 'License & Device App')}
+                {t('Status Registrasi & Aplikasi', 'Registration & Device App')}
               </h3>
             </div>
 
@@ -387,17 +507,15 @@ export const SettingsBackupPage: React.FC = () => {
                 <span className="text-[#5D677B]">{t('Status Akses', 'Access Status')}</span>
                 <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E8F8F0] text-[#15803D] font-bold">
                   {isAdmin
-                    ? t('Pemilik / Admin Lynk.id', 'Owner / Lynk.id Admin')
-                    : t('Lisensi Resmi Aktif', 'Official License Active')}
+                    ? t('Admin Utama', 'Main Admin')
+                    : t('ID Registrasi Aktif', 'Registration Active')}
                 </span>
               </div>
               {!isAdmin && accessGrant && (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#5D677B]">{t('Metode Aktivasi', 'Activation Method')}</span>
+                  <span className="text-[#5D677B]">{t('ID Registrasi', 'Registration ID')}</span>
                   <span className="font-mono font-semibold text-[#182230]">
-                    {accessGrant.grantedBy === 'license' && accessGrant.licenseCode
-                      ? accessGrant.licenseCode
-                      : t('Email Whitelist Resmi', 'Official Email Whitelist')}
+                    {accessGrant.registrationId}
                   </span>
                 </div>
               )}
@@ -410,7 +528,7 @@ export const SettingsBackupPage: React.FC = () => {
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] rounded-xl transition-colors"
               >
                 <KeyRound className="w-4 h-4" />
-                <span>{t('Buka Panel Kelola Lisensi Lynk.id', 'Open Lynk.id License Panel')}</span>
+                <span>{t('Buka Panel Nomor Registrasi', 'Open Registration IDs Panel')}</span>
               </button>
             )}
 
@@ -459,8 +577,8 @@ export const SettingsBackupPage: React.FC = () => {
                     <p className="text-[#182230] leading-relaxed">
                       <strong>{t('Ekspor JSON (.json):', 'Export JSON (.json):')}</strong>{' '}
                       {t(
-                        'Cadangan lengkap yang dapat diimpor kembali di akun ini maupun diimpor pada akun Google lain.',
-                        'Full backup that can be re-imported into this account or imported into another Google account.'
+                        'Cadangan lengkap yang dapat diimpor kembali di akun ini maupun dipindahkan ke ID Registrasi UsahaKu lainnya.',
+                        'Full backup that can be re-imported into this account or migrated to another UsahaKu Registration ID.'
                       )}
                     </p>
                   </div>

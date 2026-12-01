@@ -1,6 +1,5 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
-import firebaseConfig from '../../../firebase-applet-config.json';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -20,8 +19,8 @@ export class ErrorBoundary extends React.Component<
     return { hasError: true, error };
   }
 
-  componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    console.error('UsahaKu ErrorBoundary:', error, info);
+  componentDidCatch(error: Error): void {
+    console.error('UsahaKu ErrorBoundary:', error.message);
   }
 
   render() {
@@ -30,20 +29,17 @@ export class ErrorBoundary extends React.Component<
     }
 
     const rawMsg = this.state.error?.message || '';
-    const isQuotaExceeded = rawMsg.includes('Quota exceeded');
-    const isDailyReadQuota = rawMsg.includes(
-      "Quota exceeded for quota metric 'Free daily read units per project (free tier database)'"
-    );
-    const upgradeUrl = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/firestore/databases/${firebaseConfig.firestoreDatabaseId}/data?openUpgradeDialog=true`;
+    const isQuotaExceeded =
+      rawMsg.includes('Quota exceeded') || rawMsg.includes('QUOTA_EXCEEDED');
 
     let displayTitle = 'Terjadi Gangguan Sinkronisasi Cloud';
     let displayDesc =
-      'Koneksi atau izin akses ke database cloud mengalami kendala. Silakan muat ulang halaman atau coba masuk kembali.';
+      'Koneksi atau izin akses ke layanan cloud mengalami kendala. Silakan muat ulang halaman atau coba masuk kembali.';
 
     if (isQuotaExceeded) {
-      displayTitle = 'Kuota Harian Database Cloud Tercapai';
+      displayTitle = 'Kuota Harian Layanan Cloud Tercapai';
       displayDesc =
-        'Batas penggunaan harian gratis Firestore telah tercapai dan akan direset keesokan harinya.';
+        'Batas penggunaan harian layanan penyimpanan cloud telah tercapai dan akan direset keesokan harinya.';
     }
 
     return (
@@ -56,20 +52,6 @@ export class ErrorBoundary extends React.Component<
           <div className="space-y-1.5">
             <h1 className="text-lg font-bold text-[#182230]">{displayTitle}</h1>
             <p className="text-sm text-[#5D677B] leading-relaxed">{displayDesc}</p>
-            {isDailyReadQuota && (
-              <p className="text-xs text-[#5D677B] pt-1">
-                Anda juga dapat meninjau paket database di{' '}
-                <a
-                  href={upgradeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[#15803D] font-medium underline"
-                >
-                  Firebase Console
-                </a>
-                .
-              </p>
-            )}
           </div>
 
           <div className="pt-2 flex items-center gap-3">

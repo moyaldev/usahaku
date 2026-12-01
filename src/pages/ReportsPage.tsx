@@ -209,8 +209,8 @@ export const ReportsPage: React.FC = () => {
       'success',
       t('File JSON berhasil diekspor', 'JSON file exported'),
       t(
-        'File .json ini dapat diimpor kembali di akun ini maupun ke akun Google lain.',
-        'This .json file can be re-imported into this account or moved to another Google account.'
+        'File .json ini dapat diimpor kembali di akun ini maupun dipindahkan ke akun UsahaKu lain.',
+        'This .json file can be re-imported into this account or moved to another UsahaKu account.'
       )
     );
   };
@@ -338,8 +338,8 @@ export const ReportsPage: React.FC = () => {
             </div>
             <p className="text-[#5D677B] leading-relaxed">
               {t(
-                'Mengunduh seluruh data usaha (produk, penjualan, pelanggan, pemasok, keuangan, dan profil). File .json dapat diimpor kembali ke akun ini atau dipindahkan ke akun Google lain.',
-                'Downloads all business data (products, sales, customers, suppliers, finance, and profile). A .json file can be re-imported here or transferred to another Google account.'
+                'Mengunduh seluruh data usaha (produk, penjualan, pelanggan, pemasok, keuangan, dan profil). File .json dapat diimpor kembali ke akun ini atau dipindahkan ke akun UsahaKu lain.',
+                'Downloads all business data (products, sales, customers, suppliers, finance, and profile). A .json file can be re-imported here or transferred to another UsahaKu account.'
               )}
             </p>
           </div>

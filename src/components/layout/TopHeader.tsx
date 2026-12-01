@@ -44,7 +44,7 @@ const PAGE_META: Record<
   kalkulator: { titleId: 'Kalkulator Harga', titleEn: 'Pricing Calculator', groupId: 'KEUANGAN', groupEn: 'FINANCE' },
   laporan: { titleId: 'Laporan & Analisis', titleEn: 'Reports & Analytics', groupId: 'ANALITIK', groupEn: 'ANALYTICS' },
   pengaturan: { titleId: 'Pengaturan Usaha', titleEn: 'Business Settings', groupId: 'LAINNYA', groupEn: 'OTHER' },
-  lisensi: { titleId: 'Kelola Lisensi Lynk.id', titleEn: 'Lynk.id Licenses', groupId: 'ADMIN LYNK.ID', groupEn: 'LYNK.ID ADMIN' },
+  lisensi: { titleId: 'Nomor Registrasi', titleEn: 'Registration IDs', groupId: 'ADMIN SISTEM', groupEn: 'SYSTEM ADMIN' },
 };
 
 interface SearchResultItem {
@@ -423,8 +423,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 <p className="text-xs font-bold text-[#182230] truncate">
                   {data.profile.namaPemilik}
                 </p>
-                <p className="text-[11px] text-[#5D677B] truncate">
-                  {user?.email || data.profile.emailPemilik}
+                <p className="text-[11px] font-mono text-[#15803D] font-semibold truncate">
+                  ID: {user?.registrationId || '-'}
                 </p>
                 <p className="text-[10px] font-medium text-[#16A36A] mt-1">
                   {isSyncingWrite
@@ -487,7 +487,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                     className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-[#15803D] hover:bg-[#E8F8F0] rounded-[8px] transition-colors"
                   >
                     <KeyRound className="w-4 h-4 text-[#15803D]" />
-                    <span>{t('Kelola Lisensi Lynk.id', 'Lynk.id Licenses')}</span>
+                    <span>{t('Nomor Registrasi', 'Registration IDs')}</span>
                   </button>
                 )}
                 <div className="my-1 border-t border-[#E8EBF2]" />

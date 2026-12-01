@@ -190,63 +190,76 @@
       },
       "required": ["ownerId", "judul", "customerName", "kontak", "produkRingkasan", "estimasiNilai", "status", "tanggalPesan", "tenggatWaktu", "catatan", "tipe", "createdAt", "updatedAt"]
     },
-    "LicenseCode": {
-      "title": "LicenseCode",
-      "description": "Kode lisensi eksklusif produk digital UsahaKu untuk pembeli Lynk.id",
+    "RegistrationRecord": {
+      "title": "RegistrationRecord",
+      "description": "Nomor registrasi yang diterbitkan admin untuk pelanggan membuat password dan masuk ke UsahaKu",
       "type": "object",
       "properties": {
-        "code": { "type": "string", "minLength": 6, "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
+        "registrationId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
         "plan": { "type": "string", "enum": ["personal", "pro"] },
-        "status": { "type": "string", "enum": ["available", "active", "revoked"] },
+        "status": { "type": "string", "enum": ["pending", "active", "revoked"] },
         "buyerLabel": { "type": "string", "maxLength": 120 },
         "claimedByUid": { "type": "string", "maxLength": 128 },
+        "passwordSet": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "claimedAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["code", "plan", "status", "buyerLabel", "claimedByUid", "createdAt", "claimedAt", "updatedAt"]
+      "required": ["registrationId", "plan", "status", "buyerLabel", "claimedByUid", "passwordSet", "createdAt", "claimedAt", "updatedAt"]
     },
-    "EmailWhitelist": {
-      "title": "EmailWhitelist",
-      "description": "Daftar email pembeli Lynk.id yang diizinkan masuk otomatis (document ID = SHA-256 hex email lowercase)",
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Akun admin utama yang mengelola nomor registrasi pelanggan",
       "type": "object",
       "properties": {
-        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
-        "buyerName": { "type": "string", "maxLength": 120 },
-        "plan": { "type": "string", "enum": ["personal", "pro"] },
-        "status": { "type": "string", "enum": ["active", "revoked"] },
-        "claimedByUid": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["admin"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["email", "buyerName", "plan", "status", "claimedByUid", "createdAt", "updatedAt"]
+      "required": ["uid", "role", "createdAt", "updatedAt"]
+    },
+    "AdminSetup": {
+      "title": "AdminSetup",
+      "description": "Konfigurasi bootstrap admin tunggal (hanya bisa diklaim sekali saat setup awal)",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminRegistrationId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
+        "passcodeHash": { "type": "string", "minLength": 16, "maxLength": 256 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "adminRegistrationId", "passcodeHash", "createdAt", "updatedAt"]
     },
     "AccessGrant": {
       "title": "AccessGrant",
-      "description": "Status hak akses aktif per akun pengguna yang telah tervalidasi lisensi atau whitelist",
+      "description": "Status hak akses aktif per akun pengguna yang telah mengaktivasi nomor registrasi",
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "email": { "type": "string", "maxLength": 160 },
-        "licenseCode": { "type": "string", "maxLength": 64 },
-        "whitelistId": { "type": "string", "maxLength": 128 },
-        "grantedBy": { "type": "string", "enum": ["license", "whitelist", "admin"] },
+        "registrationId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
+        "grantedBy": { "type": "string", "enum": ["registration", "admin"] },
         "plan": { "type": "string", "enum": ["personal", "pro"] },
         "status": { "type": "string", "enum": ["active", "revoked"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["ownerId", "email", "licenseCode", "whitelistId", "grantedBy", "plan", "status", "createdAt", "updatedAt"]
+      "required": ["ownerId", "registrationId", "grantedBy", "plan", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
-    "/licenses/{licenseId}": {
-      "schema": { "$ref": "#/entities/LicenseCode" },
-      "description": "Kode lisensi unik untuk aktivasi pembeli Lynk.id (1 kode = 1 akun)"
+    "/registrations/{regId}": {
+      "schema": { "$ref": "#/entities/RegistrationRecord" },
+      "description": "Nomor registrasi unik dari admin untuk aktivasi akun & pembuatan password pelanggan"
     },
-    "/emailWhitelist/{whitelistId}": {
-      "schema": { "$ref": "#/entities/EmailWhitelist" },
-      "description": "Email pembeli resmi yang di-whitelist oleh admin"
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Dokumen peran admin terverifikasi"
+    },
+    "/adminConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AdminSetup" },
+      "description": "Konfigurasi admin tunggal aplikasi"
     },
     "/accessGrants/{userId}": {
       "schema": { "$ref": "#/entities/AccessGrant" },

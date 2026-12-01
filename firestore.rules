@@ -11,15 +11,8 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    function isValidLicenseId(id) {
-      return id is string && id.size() >= 6 && id.size() <= 64 && id.matches('^[A-Z0-9_\\-]+$');
-    }
-
-    function isValidEmailFormat(email) {
-      return email is string
-        && email.size() >= 3
-        && email.size() <= 160
-        && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    function isValidRegistrationId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 64 && id.matches('^[A-Z0-9_\\-]+$');
     }
 
     function isSafeAvatarUrl(url) {
@@ -56,19 +49,13 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerifiedUser() {
-      return isSignedIn()
-        && request.auth.token.email_verified == true
-        && request.auth.token.email is string;
-    }
-
     function isAdmin() {
-      return isVerifiedUser()
-        && request.auth.token.email.lower() == 'mohammadyusufallutfi@gmail.com';
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
     function isVerifiedOwner(userId) {
-      return isVerifiedUser()
+      return isSignedIn()
         && isValidId(userId)
         && request.auth.uid == userId;
     }
@@ -79,52 +66,60 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.status == 'active');
     }
 
-    // 3. Validation Blueprints — Licensing & Access Control
-    function isValidLicenseCode(data) {
+    // 3. Validation Blueprints — Registration IDs, Admin Setup & Access Grants
+    function isValidRegistrationRecord(data) {
       return data.keys().hasAll([
-          'code', 'plan', 'status', 'buyerLabel', 'claimedByUid', 'createdAt', 'claimedAt', 'updatedAt'
+          'registrationId', 'plan', 'status', 'buyerLabel', 'claimedByUid',
+          'passwordSet', 'createdAt', 'claimedAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'code', 'plan', 'status', 'buyerLabel', 'claimedByUid', 'createdAt', 'claimedAt', 'updatedAt'
+          'registrationId', 'plan', 'status', 'buyerLabel', 'claimedByUid',
+          'passwordSet', 'createdAt', 'claimedAt', 'updatedAt'
         ])
-        && isValidLicenseId(data.code)
+        && isValidRegistrationId(data.registrationId)
         && data.plan in ['personal', 'pro']
-        && data.status in ['available', 'active', 'revoked']
+        && data.status in ['pending', 'active', 'revoked']
         && data.buyerLabel is string && data.buyerLabel.size() <= 120
         && data.claimedByUid is string && data.claimedByUid.size() <= 128
+        && data.passwordSet is bool
         && data.createdAt is timestamp
         && data.claimedAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidEmailWhitelist(data) {
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.role == 'admin'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminSetup(data) {
       return data.keys().hasAll([
-          'email', 'buyerName', 'plan', 'status', 'claimedByUid', 'createdAt', 'updatedAt'
+          'adminUid', 'adminRegistrationId', 'passcodeHash', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'email', 'buyerName', 'plan', 'status', 'claimedByUid', 'createdAt', 'updatedAt'
+          'adminUid', 'adminRegistrationId', 'passcodeHash', 'createdAt', 'updatedAt'
         ])
-        && isValidEmailFormat(data.email)
-        && data.buyerName is string && data.buyerName.size() <= 120
-        && data.plan in ['personal', 'pro']
-        && data.status in ['active', 'revoked']
-        && data.claimedByUid is string && data.claimedByUid.size() <= 128
+        && isValidId(data.adminUid)
+        && isValidRegistrationId(data.adminRegistrationId)
+        && data.passcodeHash is string && data.passcodeHash.size() >= 16 && data.passcodeHash.size() <= 256
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidAccessGrant(data) {
       return data.keys().hasAll([
-          'ownerId', 'email', 'licenseCode', 'whitelistId', 'grantedBy', 'plan', 'status', 'createdAt', 'updatedAt'
+          'ownerId', 'registrationId', 'grantedBy', 'plan', 'status', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'email', 'licenseCode', 'whitelistId', 'grantedBy', 'plan', 'status', 'createdAt', 'updatedAt'
+          'ownerId', 'registrationId', 'grantedBy', 'plan', 'status', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
-        && (data.email == '' || isValidEmailFormat(data.email))
-        && data.licenseCode is string && data.licenseCode.size() <= 64
-        && data.whitelistId is string && data.whitelistId.size() <= 128
-        && data.grantedBy in ['license', 'whitelist', 'admin']
+        && isValidRegistrationId(data.registrationId)
+        && data.grantedBy in ['registration', 'admin']
         && data.plan in ['personal', 'pro']
         && data.status in ['active', 'revoked']
         && data.createdAt is timestamp
@@ -362,94 +357,94 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // 5. Exclusive Licensing & Email Whitelist Collections
-    match /licenses/{licenseId} {
+    // 5. Admin Bootstrap & Role Documents
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidAdminUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && !exists(/databases/$(database)/documents/adminConfig/setup)
+        && existsAfter(/databases/$(database)/documents/adminConfig/setup)
+        && getAfter(/databases/$(database)/documents/adminConfig/setup).data.adminUid == userId;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /adminConfig/{configId} {
+      allow get: if isAdmin() && configId == 'setup';
+      allow list: if false;
+      allow create: if isSignedIn()
+        && configId == 'setup'
+        && isValidAdminSetup(incoming())
+        && incoming().adminUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && !exists(/databases/$(database)/documents/adminConfig/setup)
+        && existsAfter(/databases/$(database)/documents/admins/$(request.auth.uid));
+      allow update: if isAdmin()
+        && configId == 'setup'
+        && isValidAdminSetup(incoming())
+        && incoming().adminUid == existing().adminUid
+        && incoming().adminRegistrationId == existing().adminRegistrationId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['passcodeHash', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 6. Registration ID & Access Grant Collections
+    match /registrations/{regId} {
       allow get: if isAdmin()
-        || (isVerifiedUser() && isValidLicenseId(licenseId) && (
-          existing().status == 'available'
+        || (isSignedIn() && isValidRegistrationId(regId) && resource != null && (
+          existing().claimedByUid == ''
           || existing().claimedByUid == request.auth.uid
         ));
       allow list: if isAdmin();
       allow create: if isAdmin()
-        && isValidLicenseId(licenseId)
-        && isValidLicenseCode(incoming())
-        && incoming().code == licenseId
-        && incoming().status == 'available'
+        && isValidRegistrationId(regId)
+        && isValidRegistrationRecord(incoming())
+        && incoming().registrationId == regId
+        && incoming().status == 'pending'
         && incoming().claimedByUid == ''
+        && incoming().passwordSet == false
         && incoming().createdAt == request.time
         && incoming().claimedAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if (isAdmin()
-          && isValidLicenseId(licenseId)
-          && isValidLicenseCode(incoming())
-          && incoming().code == existing().code
+          && isValidRegistrationId(regId)
+          && isValidRegistrationRecord(incoming())
+          && incoming().registrationId == existing().registrationId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'plan', 'status', 'buyerLabel', 'claimedByUid', 'claimedAt', 'updatedAt'
+            'plan', 'status', 'buyerLabel', 'claimedByUid', 'passwordSet', 'claimedAt', 'updatedAt'
           ]))
-        || (isVerifiedUser()
-          && isValidLicenseId(licenseId)
-          && isValidLicenseCode(incoming())
-          && existing().status == 'available'
+        || (isSignedIn()
+          && isValidRegistrationId(regId)
+          && isValidRegistrationRecord(incoming())
+          && existing().status == 'pending'
           && existing().claimedByUid == ''
-          && incoming().code == existing().code
+          && incoming().registrationId == existing().registrationId
           && incoming().plan == existing().plan
           && incoming().buyerLabel == existing().buyerLabel
           && incoming().createdAt == existing().createdAt
           && incoming().status == 'active'
           && incoming().claimedByUid == request.auth.uid
+          && incoming().passwordSet == true
           && incoming().claimedAt == request.time
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'claimedByUid', 'claimedAt', 'updatedAt'
+            'status', 'claimedByUid', 'passwordSet', 'claimedAt', 'updatedAt'
           ])
           && existsAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid))
           && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.status == 'active'
-          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.grantedBy == 'license'
-          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.licenseCode == licenseId
-          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.plan == existing().plan);
-      allow delete: if isAdmin();
-    }
-
-    match /emailWhitelist/{whitelistId} {
-      allow get: if isAdmin()
-        || (isVerifiedUser() && isValidId(whitelistId)
-          && existing().email == request.auth.token.email.lower());
-      allow list: if isAdmin();
-      allow create: if isAdmin()
-        && isValidId(whitelistId)
-        && isValidEmailWhitelist(incoming())
-        && incoming().claimedByUid == ''
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if (isAdmin()
-          && isValidId(whitelistId)
-          && isValidEmailWhitelist(incoming())
-          && incoming().email == existing().email
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'buyerName', 'plan', 'status', 'claimedByUid', 'updatedAt'
-          ]))
-        || (isVerifiedUser()
-          && isValidId(whitelistId)
-          && isValidEmailWhitelist(incoming())
-          && existing().status == 'active'
-          && existing().email == request.auth.token.email.lower()
-          && (existing().claimedByUid == '' || existing().claimedByUid == request.auth.uid)
-          && incoming().email == existing().email
-          && incoming().buyerName == existing().buyerName
-          && incoming().plan == existing().plan
-          && incoming().status == existing().status
-          && incoming().createdAt == existing().createdAt
-          && incoming().claimedByUid == request.auth.uid
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['claimedByUid', 'updatedAt'])
-          && existsAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid))
-          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.status == 'active'
-          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.grantedBy == 'whitelist'
-          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.whitelistId == whitelistId
+          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.grantedBy == 'registration'
+          && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.registrationId == regId
           && getAfter(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.plan == existing().plan);
       allow delete: if isAdmin();
     }
@@ -467,90 +462,38 @@ service cloud.firestore {
           && isValidAccessGrant(incoming())
           && incoming().ownerId == userId
           && incoming().status == 'active'
-          && incoming().grantedBy == 'license'
-          && isValidLicenseId(incoming().licenseCode)
-          && incoming().whitelistId == ''
-          && incoming().email == request.auth.token.email.lower()
+          && incoming().grantedBy == 'registration'
+          && isValidRegistrationId(incoming().registrationId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/licenses/$(incoming().licenseCode))
-          && get(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.status == 'available'
-          && incoming().plan == get(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.plan
-          && getAfter(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.status == 'active'
-          && getAfter(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.claimedByUid == userId)
-        || (isVerifiedOwner(userId)
-          && isValidAccessGrant(incoming())
-          && incoming().ownerId == userId
-          && incoming().status == 'active'
-          && incoming().grantedBy == 'whitelist'
-          && isValidId(incoming().whitelistId)
-          && incoming().licenseCode == ''
-          && incoming().email == request.auth.token.email.lower()
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId))
-          && get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.status == 'active'
-          && get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.email == request.auth.token.email.lower()
-          && (
-            get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.claimedByUid == ''
-            || get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.claimedByUid == userId
-          )
-          && incoming().plan == get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.plan
-          && existsAfter(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId))
-          && getAfter(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.status == 'active'
-          && getAfter(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.claimedByUid == userId);
-      allow update: if (isAdmin()
-          && isValidId(userId)
-          && isValidAccessGrant(incoming())
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'email', 'licenseCode', 'whitelistId', 'grantedBy', 'plan', 'status', 'updatedAt'
-          ]))
-        || (isVerifiedOwner(userId)
-          && isValidAccessGrant(incoming())
-          && existing().status == 'revoked'
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().status == 'active'
-          && incoming().email == request.auth.token.email.lower()
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'email', 'licenseCode', 'whitelistId', 'grantedBy', 'plan', 'status', 'updatedAt'
-          ])
-          && (
-            (
-              incoming().grantedBy == 'license'
-              && isValidLicenseId(incoming().licenseCode)
-              && incoming().whitelistId == ''
-              && exists(/databases/$(database)/documents/licenses/$(incoming().licenseCode))
-              && get(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.status == 'available'
-              && incoming().plan == get(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.plan
-              && getAfter(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.status == 'active'
-              && getAfter(/databases/$(database)/documents/licenses/$(incoming().licenseCode)).data.claimedByUid == userId
-            )
-            || (
-              incoming().grantedBy == 'whitelist'
-              && isValidId(incoming().whitelistId)
-              && incoming().licenseCode == ''
-              && exists(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId))
-              && get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.status == 'active'
-              && get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.email == request.auth.token.email.lower()
-              && (
-                get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.claimedByUid == ''
-                || get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.claimedByUid == userId
-              )
-              && incoming().plan == get(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.plan
-              && existsAfter(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId))
-              && getAfter(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.status == 'active'
-              && getAfter(/databases/$(database)/documents/emailWhitelist/$(incoming().whitelistId)).data.claimedByUid == userId
-            )
-          ));
+          && exists(/databases/$(database)/documents/registrations/$(incoming().registrationId))
+          && get(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.status == 'pending'
+          && get(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.claimedByUid == ''
+          && incoming().plan == get(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.plan
+          && getAfter(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.status == 'active'
+          && getAfter(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.claimedByUid == userId);
+      allow update: if isAdmin()
+        && isValidId(userId)
+        && isValidAccessGrant(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'registrationId', 'grantedBy', 'plan', 'status', 'updatedAt'
+        ]);
       allow delete: if isAdmin();
     }
 
-    // 6. User-Scoped Subcollections
+    // Legacy collections locked down strictly to admin only
+    match /licenses/{licenseId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /emailWhitelist/{whitelistId} {
+      allow read, write: if isAdmin();
+    }
+
+    // 7. User-Scoped Subcollections
     match /users/{userId} {
       allow read, write: if false;
 

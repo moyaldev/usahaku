@@ -1,8 +1,5 @@
 import * as XLSX from 'xlsx';
-import {
-  LicenseCodeRecord,
-  UsahaKuData,
-} from '../types/business';
+import { RegistrationRecord, UsahaKuData } from '../types/business';
 import { sanitizeSpreadsheetCell } from './security';
 
 export type SpreadsheetCell = string | number | boolean | null | undefined;
@@ -358,30 +355,36 @@ export function exportBackupSpreadsheet(filename: string, data: UsahaKuData): vo
   ]);
 }
 
-export function exportLicensesSpreadsheet(
+export function exportRegistrationsSpreadsheet(
   filename: string,
-  licenses: LicenseCodeRecord[]
+  registrations: RegistrationRecord[]
 ): void {
   exportToSpreadsheet(filename, [
     {
-      name: 'Daftar Lisensi Lynk.id',
+      name: 'Daftar Nomor Registrasi',
       headers: [
-        'Kode Lisensi',
+        'ID Registrasi',
         'Paket',
         'Status',
-        'Catatan / Batch Pembeli',
-        'UID Akun Pengklaim',
+        'Password Dibuat',
+        'Nama Pengguna / Label',
+        'UID Akun',
         'Tanggal Dibuat',
-        'Tanggal Diklaim',
+        'Tanggal Diaktifkan',
       ],
-      rows: licenses.map((l) => [
-        l.code,
-        l.plan === 'pro' ? 'Pro' : 'Personal',
-        l.status === 'available' ? 'Tersedia' : l.status === 'active' ? 'Aktif' : 'Dicabut',
-        l.buyerLabel || '-',
-        l.claimedByUid || '-',
-        l.createdAt,
-        l.status === 'available' ? '-' : l.claimedAt,
+      rows: registrations.map((r) => [
+        r.registrationId,
+        r.plan === 'pro' ? 'Pro' : 'Personal',
+        r.status === 'pending'
+          ? 'Menunggu Aktivasi'
+          : r.status === 'active'
+          ? 'Aktif'
+          : 'Dinonaktifkan',
+        r.passwordSet ? 'Sudah' : 'Belum',
+        r.buyerLabel || '-',
+        r.claimedByUid || '-',
+        r.createdAt,
+        r.status === 'pending' ? '-' : r.claimedAt,
       ]),
     },
   ]);

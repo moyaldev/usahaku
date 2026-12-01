@@ -143,9 +143,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ? [
                 ...NAV_GROUPS,
                 {
-                  labelId: 'ADMIN LYNK.ID',
-                  labelEn: 'LYNK.ID ADMIN',
-                  items: [{ key: 'lisensi' as PageKey, titleId: 'Kelola Lisensi', titleEn: 'Manage Licenses', icon: KeyRound }],
+                  labelId: 'ADMIN SISTEM',
+                  labelEn: 'SYSTEM ADMIN',
+                  items: [{ key: 'lisensi' as PageKey, titleId: 'Nomor Registrasi', titleEn: 'Registration IDs', icon: KeyRound }],
                 },
               ]
             : NAV_GROUPS

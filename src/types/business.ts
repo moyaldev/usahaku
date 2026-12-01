@@ -208,37 +208,37 @@ export interface BusinessInsight {
 }
 
 export type LicensePlan = 'personal' | 'pro';
-export type LicenseStatus = 'available' | 'active' | 'revoked';
-export type WhitelistStatus = 'active' | 'revoked';
+export type RegistrationStatus = 'pending' | 'active' | 'revoked';
 
-export interface LicenseCodeRecord {
-  code: string;
+export interface AuthSessionUser {
+  uid: string;
+  registrationId: string;
+  displayName: string;
+  isAdmin: boolean;
+}
+
+export interface AuthPublicStatus {
+  adminConfigured: boolean;
+  envAdminPasscodeSet: boolean;
+  adminIdHint: string;
+}
+
+export interface RegistrationRecord {
+  registrationId: string;
   plan: LicensePlan;
-  status: LicenseStatus;
+  status: RegistrationStatus;
   buyerLabel: string;
   claimedByUid: string;
+  passwordSet: boolean;
   createdAt: string;
   claimedAt: string;
   updatedAt: string;
 }
 
-export interface EmailWhitelistRecord {
-  id: string;
-  email: string;
-  buyerName: string;
-  plan: LicensePlan;
-  status: WhitelistStatus;
-  claimedByUid: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface AccessGrantRecord {
   ownerId: string;
-  email: string;
-  licenseCode: string;
-  whitelistId: string;
-  grantedBy: 'license' | 'whitelist' | 'admin';
+  registrationId: string;
+  grantedBy: 'registration' | 'admin';
   plan: LicensePlan;
   status: 'active' | 'revoked';
   createdAt: string;

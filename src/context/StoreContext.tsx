@@ -1,40 +1,23 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  User,
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-} from 'firebase/auth';
-import {
-  Timestamp,
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  where,
-  writeBatch,
-  DocumentReference,
-  FieldValue,
-} from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createEmptyData, DEFAULT_AVATAR_URL, STORAGE_KEY } from '../services/storageAdapter';
 import {
   AccessGrantRecord,
+  AuthPublicStatus,
+  AuthSessionUser,
   BusinessInsight,
   BusinessProfile,
   Customer,
   DebtRecord,
-  EmailWhitelistRecord,
   FinanceEntry,
-  LicenseCodeRecord,
   LicensePlan,
-  LicenseStatus,
   OrderAgenda,
   OrderStatus,
   PageKey,
@@ -42,23 +25,18 @@ import {
   Product,
   Purchase,
   PurchaseItem,
+  RegistrationRecord,
+  RegistrationStatus,
   Sale,
   SaleItem,
   StockHistory,
   Supplier,
   ToastMessage,
   UsahaKuData,
-  WhitelistStatus,
 } from '../types/business';
 import { generateDocNumber, generateId, toISODateLocal } from '../utils/formatters';
 import { generateBusinessInsights } from '../utils/insights';
-import {
-  generateLicenseCode,
-  isAdminEmail,
-  normalizeEmail,
-  normalizeLicenseCode,
-  sha256Hex,
-} from '../utils/licenseUtils';
+import { normalizeRegistrationId } from '../utils/licenseUtils';
 import {
   clampFiniteNumber,
   MAX_CURRENCY_AMOUNT,
@@ -90,38 +68,88 @@ interface CreatePurchaseInput {
   items: { productId: string; qty: number; hargaBeliSatuan: number }[];
 }
 
+interface ServerBatchOp {
+  type: 'set' | 'update' | 'delete';
+  col:
+    | 'profile'
+    | 'products'
+    | 'stockHistory'
+    | 'sales'
+    | 'customers'
+    | 'debtRecords'
+    | 'suppliers'
+    | 'purchases'
+    | 'finance'
+    | 'orders';
+  id: string;
+  data?: Record<string, unknown>;
+}
+
+interface SessionPayload {
+  user?: AuthSessionUser;
+  isAdmin: boolean;
+  accessGrant: AccessGrantRecord | null;
+  adminRegistrations: RegistrationRecord[];
+}
+
+interface AuthResponsePayload {
+  ok: boolean;
+  token?: string;
+  user?: AuthSessionUser;
+  error?: string;
+  adminAlreadyClaimed?: boolean;
+}
+
+interface DataPayload {
+  profileExists: boolean;
+  data: UsahaKuData | null;
+}
+
+class ApiRequestError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(status: number, message: string, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
 interface StoreContextValue {
-  user: User | null;
+  user: AuthSessionUser | null;
+  authStatus: AuthPublicStatus;
   authLoading: boolean;
   authSubmitting: boolean;
   authError: string | null;
+  clearAuthError: () => void;
   syncLoading: boolean;
   isSyncingWrite: boolean;
-  signInWithGoogle: () => Promise<void>;
+  loginWithRegistration: (registrationId: string, password: string) => Promise<ActionResult>;
+  registerWithRegistration: (registrationId: string, password: string) => Promise<ActionResult>;
+  setupFirstAdmin: (registrationId: string, password: string) => Promise<ActionResult>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<ActionResult>;
   logout: () => Promise<void>;
 
-  // Lisensi Eksklusif & Admin Lynk.id
+  // Manajemen Nomor Registrasi & Akses Admin
   isAdmin: boolean;
-  licenseLoading: boolean;
   hasLicenseAccess: boolean;
   accessGrant: AccessGrantRecord | null;
-  adminLicenses: LicenseCodeRecord[];
-  adminWhitelist: EmailWhitelistRecord[];
-  activateLicenseCode: (rawCode: string) => Promise<ActionResult>;
-  createLicenseCodes: (
-    count: number,
-    plan: LicensePlan,
-    buyerLabelPrefix: string
-  ) => Promise<ActionResult & { codes?: string[] }>;
-  updateLicenseStatus: (code: string, status: LicenseStatus) => Promise<ActionResult>;
-  deleteLicenseCode: (code: string) => Promise<ActionResult>;
-  addWhitelistedEmail: (
-    rawEmail: string,
-    buyerName: string,
-    plan: LicensePlan
+  adminRegistrations: RegistrationRecord[];
+  createRegistrations: (params: {
+    customRegistrationId?: string;
+    count?: number;
+    plan: LicensePlan;
+    buyerLabel: string;
+  }) => Promise<ActionResult & { registrationIds?: string[] }>;
+  updateRegistrationStatus: (
+    registrationId: string,
+    status: Extract<RegistrationStatus, 'active' | 'revoked'>
   ) => Promise<ActionResult>;
-  toggleWhitelistStatus: (id: string, status: WhitelistStatus) => Promise<ActionResult>;
-  deleteWhitelistedEmail: (id: string) => Promise<ActionResult>;
+  resetRegistrationId: (
+    registrationId: string
+  ) => Promise<ActionResult & { newRegistrationId?: string }>;
+  deleteRegistration: (registrationId: string) => Promise<ActionResult>;
 
   data: UsahaKuData;
   activePage: PageKey;
@@ -149,7 +177,9 @@ interface StoreContextValue {
   deleteCancelledSales: () => ActionResult;
 
   // Pelanggan & Utang
-  addCustomer: (input: Omit<Customer, 'id' | 'totalPembelian' | 'jumlahTransaksi' | 'totalUtang' | 'createdAt'>) => ActionResult;
+  addCustomer: (
+    input: Omit<Customer, 'id' | 'totalPembelian' | 'jumlahTransaksi' | 'totalUtang' | 'createdAt'>
+  ) => ActionResult;
   updateCustomer: (id: string, input: Partial<Omit<Customer, 'id' | 'createdAt'>>) => ActionResult;
   deleteCustomer: (id: string) => ActionResult;
   recordDebtTransaction: (
@@ -219,117 +249,89 @@ function posNum(val: unknown, fallback = 1, max = MAX_QUANTITY_AMOUNT): number {
   return Number.isFinite(n) && n > 0 ? Math.min(max, n) : fallback;
 }
 
-function sanitizeDocId(raw: unknown, prefix: string): string {
-  const str = typeof raw === 'string' ? raw.trim() : '';
-  const cleaned = str.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100);
-  if (cleaned.length >= 1 && /^[a-zA-Z0-9_-]+$/.test(cleaned)) {
-    return cleaned;
-  }
-  return generateId(prefix);
-}
-
-function tsToIso(val: unknown, fallback?: string): string {
-  if (val instanceof Timestamp) {
-    return val.toDate().toISOString();
-  }
-  if (typeof val === 'string' && val.trim()) {
-    return val;
-  }
-  return fallback || new Date().toISOString();
-}
-
 function sanitizeAvatarUrl(url: unknown): string {
   return sanitizeSafeUrl(url, DEFAULT_AVATAR_URL);
 }
 
-function buildProfileDoc(
-  uid: string,
-  p: Partial<BusinessProfile>,
-  userFallback?: User | null
-) {
-  const googleName = userFallback?.displayName?.trim() || 'Pemilik Usaha';
-  const googleEmail = userFallback?.email?.trim() || '';
-  const googleAvatar = userFallback?.photoURL?.trim() || '';
-
-  return {
-    ownerId: uid,
-    namaUsaha: clip(p.namaUsaha, 120, 'Usaha Saya'),
-    taglineUsaha: clip(p.taglineUsaha, 200, 'Kelola Usaha Lebih Mudah, Kembangkan Lebih Cepat.'),
-    kategoriUsaha: clip(p.kategoriUsaha, 80, 'UMKM'),
-    alamat: clip(p.alamat, 240, ''),
-    telepon: clip(p.telepon, 40, ''),
-    namaPemilik: clip(
-      p.namaPemilik && p.namaPemilik !== 'Pemilik Usaha' ? p.namaPemilik : googleName,
-      100,
-      'Pemilik Usaha'
-    ),
-    emailPemilik: clip(p.emailPemilik || googleEmail, 120, ''),
-    avatarUrl: sanitizeAvatarUrl(
-      p.avatarUrl && p.avatarUrl !== DEFAULT_AVATAR_URL ? p.avatarUrl : googleAvatar || DEFAULT_AVATAR_URL
-    ),
-    mataUang: 'IDR' as const,
-    batasStokMenipisDefault: Math.min(10000, Math.max(0, Math.round(nonNeg(p.batasStokMenipisDefault, 5)))),
-  };
-}
-
-interface BatchSetOp {
-  type: 'set';
-  ref: DocumentReference;
-  data: Record<string, unknown>;
-  mergeUpdate?: boolean;
-}
-
-interface BatchDeleteOp {
-  type: 'delete';
-  ref: DocumentReference;
-}
-
-type BatchOp = BatchSetOp | BatchDeleteOp;
-
-async function commitInChunks(ops: BatchOp[]): Promise<void> {
-  const CHUNK_SIZE = 400;
-  for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
-    const chunk = ops.slice(i, i + CHUNK_SIZE);
-    const batch = writeBatch(db);
-    for (const op of chunk) {
-      if (op.type === 'set') {
-        if (op.mergeUpdate) {
-          batch.update(op.ref, op.data as Record<string, FieldValue | Partial<unknown>>);
-        } else {
-          batch.set(op.ref, op.data);
-        }
-      } else {
-        batch.delete(op.ref);
-      }
-    }
-    await batch.commit();
+async function apiFetch<T>(
+  sessionToken: string | null,
+  url: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const headers = new Headers(options.headers || {});
+  if (sessionToken) {
+    headers.set('Authorization', `Bearer ${sessionToken}`);
   }
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const res = await fetch(url, {
+    ...options,
+    headers,
+    cache: 'no-store',
+  });
+
+  const text = await res.text();
+  let parsed: Record<string, unknown> = {};
+  if (text) {
+    try {
+      parsed = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      parsed = {};
+    }
+  }
+
+  if (!res.ok) {
+    const errMsg =
+      typeof parsed.error === 'string'
+        ? parsed.error
+        : typeof parsed.message === 'string'
+        ? parsed.message
+        : 'Gagal terhubung ke server aplikasi.';
+    const errCode = typeof parsed.code === 'string' ? parsed.code : undefined;
+    throw new ApiRequestError(res.status, errMsg, errCode);
+  }
+
+  return parsed as T;
 }
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
+  // Opaque session token held exclusively in React memory (never localStorage/sessionStorage)
+  const sessionTokenRef = useRef<string | null>(null);
+  const writeChainRef = useRef<Promise<void>>(Promise.resolve());
+  const lastFocusRefreshRef = useRef<number>(0);
+
+  const [user, setUser] = useState<AuthSessionUser | null>(null);
+  const [authStatus, setAuthStatus] = useState<AuthPublicStatus>({
+    adminConfigured: true,
+    envAdminPasscodeSet: false,
+    adminIdHint: 'ADMIN',
+  });
   const [authLoading, setAuthLoading] = useState(true);
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [syncLoading, setSyncLoading] = useState(false);
-  const [licenseLoading, setLicenseLoading] = useState(false);
   const [pendingWrites, setPendingWrites] = useState(0);
   const [fatalError, setFatalError] = useState<Error | null>(null);
 
+  const [isAdmin, setIsAdmin] = useState(false);
   const [accessGrant, setAccessGrant] = useState<AccessGrantRecord | null>(null);
-  const [adminLicenses, setAdminLicenses] = useState<LicenseCodeRecord[]>([]);
-  const [adminWhitelist, setAdminWhitelist] = useState<EmailWhitelistRecord[]>([]);
+  const [adminRegistrations, setAdminRegistrations] = useState<RegistrationRecord[]>([]);
 
   const [data, setData] = useState<UsahaKuData>(() => createEmptyData());
   const [activePage, setActivePage] = useState<PageKey>('dashboard');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const isAdmin = Boolean(user && user.emailVerified && isAdminEmail(user.email));
-  const hasLicenseAccess = isAdmin || accessGrant?.status === 'active';
+  const hasLicenseAccess = Boolean(user && (isAdmin || accessGrant?.status === 'active'));
 
   if (fatalError) {
     throw fatalError;
   }
+
+  const clearAuthError = useCallback(() => {
+    setAuthError(null);
+  }, []);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -346,546 +348,137 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [dismissToast]
   );
 
-  const reportFirestoreFailure = useCallback(
-    (error: unknown, operationType: OperationType, path: string | null) => {
-      try {
-        handleFirestoreError(error, operationType, path);
-      } catch (formatted) {
-        setFatalError(formatted instanceof Error ? formatted : new Error(String(formatted)));
+  const resetClientSession = useCallback(() => {
+    sessionTokenRef.current = null;
+    setUser(null);
+    setIsAdmin(false);
+    setAccessGrant(null);
+    setAdminRegistrations([]);
+    setData(createEmptyData());
+    setActivePage('dashboard');
+    setSyncLoading(false);
+  }, []);
+
+  const handleServerError = useCallback(
+    (err: unknown, silent = false) => {
+      if (err instanceof ApiRequestError && (err.status === 429 || err.code === 'QUOTA_EXCEEDED')) {
+        setFatalError(new Error(err.message));
+        return;
+      }
+      if (err instanceof ApiRequestError && err.status === 401) {
+        resetClientSession();
+        setAuthError(err.message || 'Sesi Anda telah berakhir. Silakan masuk kembali.');
+        return;
+      }
+      if (!silent) {
+        const msg = err instanceof Error ? err.message : 'Gagal menyinkronkan perubahan ke cloud.';
+        notify('error', 'Sinkronisasi Cloud Gagal', msg);
       }
     },
-    []
+    [notify, resetClientSession]
   );
 
-  const writeDatasetToFirestore = useCallback(
-    async (
-      uid: string,
-      source: UsahaKuData,
-      firebaseUser?: User | null,
-      profileExists = false
-    ) => {
-      const parentOps: BatchOp[] = [];
-      const childOps: BatchOp[] = [];
+  const refreshAuthStatus = useCallback(async () => {
+    try {
+      const status = await apiFetch<AuthPublicStatus>(null, '/api/auth/status');
+      setAuthStatus({
+        adminConfigured: Boolean(status.adminConfigured),
+        envAdminPasscodeSet: Boolean(status.envAdminPasscodeSet),
+        adminIdHint: status.adminIdHint || 'ADMIN',
+      });
+    } catch {
+      // Keep default status if check fails
+    }
+  }, []);
 
-      // 1. Profile
-      const profileRef = doc(db, 'users', uid, 'profile', 'business');
-      const baseProfile = buildProfileDoc(uid, source.profile || {}, firebaseUser);
-      if (profileExists) {
-        const {
-          namaUsaha,
-          taglineUsaha,
-          kategoriUsaha,
-          alamat,
-          telepon,
-          namaPemilik,
-          emailPemilik,
-          avatarUrl,
-          batasStokMenipisDefault,
-        } = baseProfile;
-        parentOps.push({
-          type: 'set',
-          ref: profileRef,
-          data: {
-            namaUsaha,
-            taglineUsaha,
-            kategoriUsaha,
-            alamat,
-            telepon,
-            namaPemilik,
-            emailPemilik,
-            avatarUrl,
-            batasStokMenipisDefault,
-            updatedAt: serverTimestamp(),
-          },
-          mergeUpdate: true,
-        });
-      } else {
-        parentOps.push({
-          type: 'set',
-          ref: profileRef,
-          data: {
-            ...baseProfile,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          },
-        });
-      }
-
-      // 2. Map & sanitize parent IDs so references stay consistent & valid
-      const productIdMap = new Map<string, string>();
-      for (const p of source.products || []) {
-        const cleanId = sanitizeDocId(p.id, 'prd');
-        productIdMap.set(p.id, cleanId);
-        parentOps.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'products', cleanId),
-          data: {
-            ownerId: uid,
-            sku: clip(p.sku, 60, `SKU-${Math.floor(1000 + Math.random() * 9000)}`),
-            nama: clip(p.nama, 150, 'Produk'),
-            kategori: clip(p.kategori, 80, 'Umum'),
-            hargaModal: nonNeg(p.hargaModal, 0),
-            hargaJual: nonNeg(p.hargaJual, 0),
-            stok: nonNeg(p.stok, 0),
-            stokMinimum: nonNeg(p.stokMinimum, 5),
-            satuan: clip(p.satuan, 30, 'pcs'),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          },
-        });
-      }
-
-      const customerIdMap = new Map<string, string>();
-      for (const c of source.customers || []) {
-        const cleanId = sanitizeDocId(c.id, 'cust');
-        customerIdMap.set(c.id, cleanId);
-        parentOps.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'customers', cleanId),
-          data: {
-            ownerId: uid,
-            nama: clip(c.nama, 120, 'Pelanggan'),
-            kontak: clip(c.kontak, 40, ''),
-            alamat: clip(c.alamat, 240, ''),
-            catatan: clip(c.catatan, 300, ''),
-            totalPembelian: nonNeg(c.totalPembelian, 0),
-            jumlahTransaksi: nonNeg(c.jumlahTransaksi, 0),
-            totalUtang: nonNeg(c.totalUtang, 0),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          },
-        });
-      }
-
-      const supplierIdMap = new Map<string, string>();
-      for (const s of source.suppliers || []) {
-        const cleanId = sanitizeDocId(s.id, 'sup');
-        supplierIdMap.set(s.id, cleanId);
-        const produkList = Array.isArray(s.produkDisediakan)
-          ? s.produkDisediakan.slice(0, 50).map((x) => clip(x, 100, '')).filter(Boolean)
-          : [];
-        parentOps.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'suppliers', cleanId),
-          data: {
-            ownerId: uid,
-            nama: clip(s.nama, 120, 'Pemasok'),
-            kontak: clip(s.kontak, 40, ''),
-            alamat: clip(s.alamat, 240, ''),
-            produkDisediakan: produkList,
-            catatan: clip(s.catatan, 300, ''),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          },
-        });
-      }
-
-      // Commit parent collections first so existsAfter() rules succeed even across multiple chunks
-      await commitInChunks(parentOps);
-
-      // 3. Dependent child collections
-      for (const sh of source.stockHistory || []) {
-        const mappedProdId = productIdMap.get(sh.productId);
-        if (!mappedProdId) continue; // Skip orphan stock logs
-        const cleanId = sanitizeDocId(sh.id, 'stk');
-        const tipe = ['masuk', 'keluar', 'penyesuaian', 'retur_batal'].includes(sh.tipe)
-          ? sh.tipe
-          : 'penyesuaian';
-        childOps.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'stockHistory', cleanId),
-          data: {
-            ownerId: uid,
-            productId: mappedProdId,
-            productName: clip(sh.productName, 150, 'Produk'),
-            tipe,
-            jumlah: nonNeg(sh.jumlah, 0),
-            stokSebelum: nonNeg(sh.stokSebelum, 0),
-            stokSesudah: nonNeg(sh.stokSesudah, 0),
-            referensi: clip(sh.referensi, 100, ''),
-            catatan: clip(sh.catatan, 300, ''),
-            tanggal: clip(sh.tanggal, 40, new Date().toISOString()),
-            createdAt: serverTimestamp(),
-          },
-        });
-      }
-
-      const saleIdMap = new Map<string, string>();
-      for (const sl of source.sales || []) {
-        const cleanId = sanitizeDocId(sl.id, 'sale');
-        saleIdMap.set(sl.id, cleanId);
-        const mappedCustId = sl.customerId ? customerIdMap.get(sl.customerId) || '' : '';
-        const rawItems = Array.isArray(sl.items) ? sl.items.slice(0, 50) : [];
-        if (rawItems.length === 0) continue;
-        const metodePembayaran = ALLOWED_PAYMENT_METHODS.includes(sl.metodePembayaran)
-          ? sl.metodePembayaran
-          : 'Tunai';
-        const status = sl.status === 'dibatalkan' ? 'dibatalkan' : 'selesai';
-        childOps.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'sales', cleanId),
-          data: {
-            ownerId: uid,
-            nomorInvoice: clip(sl.nomorInvoice, 60, generateDocNumber('INV')),
-            tanggal: clip(sl.tanggal, 40, new Date().toISOString()),
-            customerId: mappedCustId,
-            customerName: clip(sl.customerName, 120, 'Pelanggan Umum'),
-            items: rawItems.map((it) => ({
-              productId: productIdMap.get(it.productId) || sanitizeDocId(it.productId, 'prd'),
-              productName: clip(it.productName, 150, 'Produk'),
-              satuan: clip(it.satuan, 30, 'pcs'),
-              qty: posNum(it.qty, 1),
-              hargaJual: nonNeg(it.hargaJual, 0),
-              hargaModal: nonNeg(it.hargaModal, 0),
-              subtotal: nonNeg(it.subtotal, 0),
-              profit: clampFiniteNumber(it.profit, -MAX_CURRENCY_AMOUNT, MAX_CURRENCY_AMOUNT, 0),
-            })),
-            totalHarga: nonNeg(sl.totalHarga, 0),
-            totalModal: nonNeg(sl.totalModal, 0),
-            totalKeuntungan: clampFiniteNumber(
-              sl.totalKeuntungan,
-              -MAX_CURRENCY_AMOUNT,
-              MAX_CURRENCY_AMOUNT,
-              0
-            ),
-            metodePembayaran,
-            status,
-            catatan: clip(sl.catatan, 300, ''),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          },
-        });
-      }
-
-      for (const dr of source.debtRecords || []) {
-        const mappedCustId = customerIdMap.get(dr.customerId);
-        if (!mappedCustId) continue;
-        const jumlah = posNum(dr.jumlah, 0, MAX_CURRENCY_AMOUNT);
-        if (jumlah <= 0) continue;
-        const cleanId = sanitizeDocId(dr.id, 'debt');
-        childOps.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'debtRecords', cleanId),
-          data: {
-            ownerId: uid,
-            customerId: mappedCustId,
-            customerName: clip(dr.customerName, 120, 'Pelanggan'),
-            tipe: dr.tipe === 'bayar_utang' ? 'bayar_utang' : 'tambah_utang',
-            jumlah,
-            metode: clip(dr.metode, 60, 'Tunai'),
-            catatan: clip(dr.catatan, 300, ''),
-            tanggal: clip(dr.tanggal, 40, new Date().toISOString()),
-            saleId: dr.saleId ? saleIdMap.get(dr.saleId) || sanitizeDocId(dr.saleId, 'sale') : '',
-            createdAt: serverTimestamp(),
-          },
-        });
-      }
-
-      for (const pr of source.purchases || []) {
-        const mappedSupId = supplierIdMap.get(pr.supplierId);
-        if (!mappedSupId) continue;
-        const rawItems = Array.isArray(pr.items) ? pr.items.slice(0, 50) : [];
-        if (rawItems.length === 0) continue;
-        const cleanId = sanitizeDocId(pr.id, 'pur');
-        childOps.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'purchases', cleanId),
-          data: {
-            ownerId: uid,
-            nomorPO: clip(pr.nomorPO, 60, generateDocNumber('PO')),
-            tanggal: clip(pr.tanggal, 40, new Date().toISOString()),
-            supplierId: mappedSupId,
-            supplierName: clip(pr.supplierName, 120, 'Pemasok'),
-            items: rawItems.map((it) => ({
-              productId: productIdMap.get(it.productId) || sanitizeDocId(it.productId, 'prd'),
-              productName: clip(it.productName, 150, 'Produk'),
-              satuan: clip(it.satuan, 30, 'pcs'),
-              qty: posNum(it.qty, 1),
-              hargaBeliSatuan: nonNeg(it.hargaBeliSatuan, 0),
-              subtotal: nonNeg(it.subtotal, 0),
-            })),
-            totalBiaya: nonNeg(pr.totalBiaya, 0),
-            metodePembayaran: clip(pr.metodePembayaran, 60, 'Tunai'),
-            catatan: clip(pr.catatan, 300, ''),
-            createdAt: serverTimestamp(),
-          },
-        });
-      }
-
-      for (const fn of source.finance || []) {
-        const jumlah = posNum(fn.jumlah, 0, MAX_CURRENCY_AMOUNT);
-        if (jumlah <= 0) continue;
-        const cleanId = sanitizeDocId(fn.id, 'fin');
-        childOps.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'finance', cleanId),
-          data: {
-            ownerId: uid,
-            tanggal: clip(fn.tanggal, 40, toISODateLocal(new Date())),
-            tipe: fn.tipe === 'pemasukan' ? 'pemasukan' : 'pengeluaran',
-            kategori: clip(fn.kategori, 80, 'Lainnya'),
-            deskripsi: clip(fn.deskripsi, 300, 'Transaksi'),
-            jumlah,
-            metode: clip(fn.metode, 60, 'Tunai'),
-            referensiId: clip(fn.referensiId, 128, ''),
-            createdAt: serverTimestamp(),
-          },
-        });
-      }
-
-      for (const ord of source.orders || []) {
-        const cleanId = sanitizeDocId(ord.id, 'ord');
-        const mappedCustId = ord.customerId ? customerIdMap.get(ord.customerId) || '' : '';
-        const status = ALLOWED_ORDER_STATUSES.includes(ord.status) ? ord.status : 'menunggu';
-        childOps.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'orders', cleanId),
-          data: {
-            ownerId: uid,
-            judul: clip(ord.judul, 160, 'Pesanan'),
-            customerId: mappedCustId,
-            customerName: clip(ord.customerName, 120, 'Pelanggan'),
-            kontak: clip(ord.kontak, 40, ''),
-            produkRingkasan: clip(ord.produkRingkasan, 240, ''),
-            estimasiNilai: nonNeg(ord.estimasiNilai, 0),
-            status,
-            tanggalPesan: clip(ord.tanggalPesan, 40, toISODateLocal(new Date())),
-            tenggatWaktu: clip(ord.tenggatWaktu, 40, toISODateLocal(new Date())),
-            catatan: clip(ord.catatan, 300, ''),
-            tipe: ord.tipe === 'pengingat' ? 'pengingat' : 'pesanan',
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          },
-        });
-      }
-
-      if (childOps.length > 0) {
-        await commitInChunks(childOps);
-      }
-    },
-    []
-  );
-
-  // Effect 1: Auth State, Access Grant / Whitelist Verification, and Admin Listeners
+  // Initialize auth status on mount (no Google/Firebase SDK on client)
   useEffect(() => {
-    let licenseUnsub: (() => void) | null = null;
-    let adminUnss: (() => void)[] = [];
-    let isCancelled = false;
-
-    const cleanupLicenseAndAdmin = () => {
-      if (licenseUnsub) {
-        licenseUnsub();
-        licenseUnsub = null;
+    let cancelled = false;
+    const init = async () => {
+      await refreshAuthStatus();
+      if (!cancelled) {
+        setAuthLoading(false);
       }
-      for (const unsub of adminUnss) {
-        unsub();
-      }
-      adminUnss = [];
     };
+    void init();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshAuthStatus]);
 
-    const unsubAuth = onAuthStateChanged(auth, async (firebaseUser) => {
-      cleanupLicenseAndAdmin();
+  const loadSession = useCallback(async (): Promise<SessionPayload | null> => {
+    const token = sessionTokenRef.current;
+    if (!token) return null;
+    const session = await apiFetch<SessionPayload>(token, '/api/session');
+    if (session.user) {
+      setUser(session.user);
+    }
+    setIsAdmin(Boolean(session.isAdmin));
+    setAccessGrant(session.accessGrant || null);
+    setAdminRegistrations(
+      Array.isArray(session.adminRegistrations) ? session.adminRegistrations : []
+    );
+    return session;
+  }, []);
 
-      if (!firebaseUser) {
-        setUser(null);
-        setAccessGrant(null);
-        setAdminLicenses([]);
-        setAdminWhitelist([]);
-        setData(createEmptyData());
-        setAuthLoading(false);
-        setLicenseLoading(false);
-        setSyncLoading(false);
-        return;
-      }
+  const loadBusinessData = useCallback(async (): Promise<void> => {
+    const token = sessionTokenRef.current;
+    if (!token) return;
+    const res = await apiFetch<DataPayload>(token, '/api/data');
+    if (res.profileExists && res.data) {
+      setData(res.data);
+      return;
+    }
 
-      if (!firebaseUser.emailVerified) {
-        setAuthError('Akun Google Anda perlu memiliki email yang terverifikasi untuk menggunakan penyimpanan cloud.');
-        await signOut(auth);
-        setAuthLoading(false);
-        setLicenseLoading(false);
-        setSyncLoading(false);
-        return;
-      }
-
-      setUser(firebaseUser);
-      setAuthError(null);
-      setAuthLoading(false);
-
-      const adminUser = isAdminEmail(firebaseUser.email);
-      if (adminUser) {
-        setAccessGrant(null);
-        setLicenseLoading(false);
-
-        adminUnss.push(
-          onSnapshot(
-            collection(db, 'licenses'),
-            (snap) => {
-              const list: LicenseCodeRecord[] = snap.docs
-                .map((d): LicenseCodeRecord => {
-                  const val = d.data();
-                  const status: LicenseStatus =
-                    val.status === 'active' || val.status === 'revoked'
-                      ? val.status
-                      : 'available';
-                  const plan: LicensePlan = val.plan === 'pro' ? 'pro' : 'personal';
-                  return {
-                    code: String(val.code || d.id),
-                    plan,
-                    status,
-                    buyerLabel: String(val.buyerLabel || ''),
-                    claimedByUid: String(val.claimedByUid || ''),
-                    createdAt: tsToIso(val.createdAt),
-                    claimedAt: tsToIso(val.claimedAt),
-                    updatedAt: tsToIso(val.updatedAt),
-                  };
-                })
-                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-              setAdminLicenses(list);
-            },
-            (err) => reportFirestoreFailure(err, OperationType.LIST, 'licenses')
-          )
-        );
-
-        adminUnss.push(
-          onSnapshot(
-            collection(db, 'emailWhitelist'),
-            (snap) => {
-              const list: EmailWhitelistRecord[] = snap.docs
-                .map((d): EmailWhitelistRecord => {
-                  const val = d.data();
-                  const plan: LicensePlan = val.plan === 'pro' ? 'pro' : 'personal';
-                  const status: WhitelistStatus = val.status === 'revoked' ? 'revoked' : 'active';
-                  return {
-                    id: d.id,
-                    email: String(val.email || ''),
-                    buyerName: String(val.buyerName || ''),
-                    plan,
-                    status,
-                    claimedByUid: String(val.claimedByUid || ''),
-                    createdAt: tsToIso(val.createdAt),
-                    updatedAt: tsToIso(val.updatedAt),
-                  };
-                })
-                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-              setAdminWhitelist(list);
-            },
-            (err) => reportFirestoreFailure(err, OperationType.LIST, 'emailWhitelist')
-          )
-        );
-        return;
-      }
-
-      // Pembeli / Pengguna Non-Admin: Verifikasi AccessGrant & Auto-Claim Email Whitelist
-      setAdminLicenses([]);
-      setAdminWhitelist([]);
-      setLicenseLoading(true);
-      const uid = firebaseUser.uid;
-      const grantRef = doc(db, 'accessGrants', uid);
-      const userEmail = normalizeEmail(firebaseUser.email || '');
-
-      try {
-        const grantSnap = await getDoc(grantRef);
-        if (isCancelled) return;
-
-        const currentStatus = grantSnap.exists() ? grantSnap.data()?.status : null;
-        if ((!grantSnap.exists() || currentStatus === 'revoked') && userEmail) {
-          const whitelistId = sha256Hex(userEmail);
-          const whitelistRef = doc(db, 'emailWhitelist', whitelistId);
-          try {
-            const wlSnap = await getDoc(whitelistRef);
-            if (!isCancelled && wlSnap.exists() && wlSnap.data()?.status === 'active') {
-              const wlData = wlSnap.data();
-              const plan: LicensePlan = wlData.plan === 'pro' ? 'pro' : 'personal';
-              const batch = writeBatch(db);
-              if (grantSnap.exists()) {
-                batch.update(grantRef, {
-                  email: userEmail,
-                  licenseCode: '',
-                  whitelistId,
-                  grantedBy: 'whitelist',
-                  plan,
-                  status: 'active',
-                  updatedAt: serverTimestamp(),
-                });
-              } else {
-                batch.set(grantRef, {
-                  ownerId: uid,
-                  email: userEmail,
-                  licenseCode: '',
-                  whitelistId,
-                  grantedBy: 'whitelist',
-                  plan,
-                  status: 'active',
-                  createdAt: serverTimestamp(),
-                  updatedAt: serverTimestamp(),
-                });
-              }
-              batch.update(whitelistRef, {
-                claimedByUid: uid,
-                updatedAt: serverTimestamp(),
-              });
-              await batch.commit();
-              notify(
-                'success',
-                'Akses Pembeli Resmi Aktif',
-                'Email Anda terdaftar di whitelist pembeli UsahaKu.'
-              );
-            }
-          } catch {
-            // Email tidak terdaftar atau belum diizinkan — lanjut ke gerbang aktivasi kode lisensi
-          }
+    // Check if any pre-login local cache exists
+    let localCandidate: UsahaKuData | null = null;
+    try {
+      const rawLocal = localStorage.getItem(STORAGE_KEY);
+      if (rawLocal) {
+        const parsed = validateBackupDataset(rawLocal);
+        const hasRecords =
+          (parsed?.products?.length || 0) > 0 ||
+          (parsed?.sales?.length || 0) > 0 ||
+          (parsed?.customers?.length || 0) > 0 ||
+          (parsed?.suppliers?.length || 0) > 0 ||
+          (parsed?.finance?.length || 0) > 0 ||
+          (parsed?.orders?.length || 0) > 0 ||
+          (parsed?.profile?.namaUsaha && parsed.profile.namaUsaha !== 'Usaha Saya');
+        if (hasRecords) {
+          localCandidate = parsed;
         }
-      } catch (err) {
-        if (!isCancelled) {
-          reportFirestoreFailure(err, OperationType.GET, `accessGrants/${uid}`);
-          setLicenseLoading(false);
-        }
-        return;
       }
+    } catch {
+      localCandidate = null;
+    }
 
-      if (isCancelled) return;
-
-      licenseUnsub = onSnapshot(
-        grantRef,
-        (snap) => {
-          if (snap.exists()) {
-            const d = snap.data();
-            setAccessGrant({
-              ownerId: String(d.ownerId || uid),
-              email: String(d.email || userEmail),
-              licenseCode: String(d.licenseCode || ''),
-              whitelistId: String(d.whitelistId || ''),
-              grantedBy:
-                d.grantedBy === 'whitelist' || d.grantedBy === 'admin'
-                  ? d.grantedBy
-                  : 'license',
-              plan: d.plan === 'pro' ? 'pro' : 'personal',
-              status: d.status === 'revoked' ? 'revoked' : 'active',
-              createdAt: tsToIso(d.createdAt),
-              updatedAt: tsToIso(d.updatedAt),
-            });
-          } else {
-            setAccessGrant(null);
-          }
-          setLicenseLoading(false);
-        },
-        (err) => {
-          setLicenseLoading(false);
-          reportFirestoreFailure(err, OperationType.GET, `accessGrants/${uid}`);
-        }
-      );
+    await apiFetch<{ ok: boolean }>(token, '/api/data/bootstrap', {
+      method: 'POST',
+      body: JSON.stringify({ dataset: localCandidate }),
     });
 
-    return () => {
-      isCancelled = true;
-      cleanupLicenseAndAdmin();
-      unsubAuth();
-    };
-  }, [notify, reportFirestoreFailure]);
+    if (localCandidate) {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+      notify(
+        'success',
+        'Data lokal tersinkronkan ke cloud',
+        'Catatan Anda sebelumnya kini tersimpan aman di akun UsahaKu Anda.'
+      );
+    }
 
-  // Effect 2: User Business Cloud Data Sync (Hanya aktif jika Admin atau Lisensi Aktif)
+    const fresh = await apiFetch<DataPayload>(token, '/api/data');
+    if (fresh.data) {
+      setData(fresh.data);
+    }
+  }, [notify]);
+
+  // Effect: Load Business Data Once Authenticated Session Is Active
   useEffect(() => {
-    if (!user || !hasLicenseAccess) {
+    if (!user || !hasLicenseAccess || !sessionTokenRef.current) {
       setSyncLoading(false);
       if (!user) {
         setData(createEmptyData());
@@ -893,754 +486,389 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return;
     }
 
-    let unsubscribers: (() => void)[] = [];
     let isCancelled = false;
-
-    const cleanupListeners = () => {
-      for (const unsub of unsubscribers) {
-        unsub();
-      }
-      unsubscribers = [];
-    };
-
-    const startBusinessSync = async () => {
+    const initSync = async () => {
       setSyncLoading(true);
-      const uid = user.uid;
-      const profilePath = `users/${uid}/profile/business`;
-      const profileRef = doc(db, 'users', uid, 'profile', 'business');
-
       try {
-        const profileSnap = await getDoc(profileRef);
-        if (isCancelled) return;
-
-        if (!profileSnap.exists()) {
-          // Cek apakah ada data lokal dari sesi sebelum login cloud
-          let localCandidate: UsahaKuData | null = null;
-          try {
-            const rawLocal = localStorage.getItem(STORAGE_KEY);
-            if (rawLocal) {
-              const parsed = validateBackupDataset(rawLocal);
-              const hasRecords =
-                (parsed?.products?.length || 0) > 0 ||
-                (parsed?.sales?.length || 0) > 0 ||
-                (parsed?.customers?.length || 0) > 0 ||
-                (parsed?.suppliers?.length || 0) > 0 ||
-                (parsed?.finance?.length || 0) > 0 ||
-                (parsed?.orders?.length || 0) > 0 ||
-                (parsed?.profile?.namaUsaha && parsed.profile.namaUsaha !== 'Usaha Saya');
-              if (hasRecords) {
-                localCandidate = parsed;
-              }
-            }
-          } catch {
-            localCandidate = null;
-          }
-
-          if (localCandidate) {
-            await writeDatasetToFirestore(uid, localCandidate, user);
-            try {
-              localStorage.removeItem(STORAGE_KEY);
-            } catch {
-              // ignore
-            }
-            notify(
-              'success',
-              'Data lokal tersinkronkan ke cloud',
-              'Catatan Anda sebelumnya kini tersimpan aman di akun Google Anda.'
-            );
-          } else {
-            const defaultProfile = buildProfileDoc(uid, createEmptyData().profile, user);
-            await setDoc(profileRef, {
-              ...defaultProfile,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
-          }
-        }
+        await loadBusinessData();
       } catch (err) {
         if (!isCancelled) {
-          reportFirestoreFailure(err, OperationType.WRITE, profilePath);
+          handleServerError(err);
+        }
+      } finally {
+        if (!isCancelled) {
           setSyncLoading(false);
         }
-        return;
       }
-
-      if (isCancelled) return;
-
-      const loadedKeys = new Set<string>();
-      const markLoaded = (key: string) => {
-        loadedKeys.add(key);
-        if (loadedKeys.size >= 10) {
-          setSyncLoading(false);
-        }
-      };
-
-      // 1. Profile listener
-      unsubscribers.push(
-        onSnapshot(
-          profileRef,
-          (snap) => {
-            if (snap.exists()) {
-              const d = snap.data();
-              setData((prev) => ({
-                ...prev,
-                lastUpdated: tsToIso(d.updatedAt, prev.lastUpdated),
-                profile: {
-                  namaUsaha: d.namaUsaha || 'Usaha Saya',
-                  taglineUsaha: d.taglineUsaha || '',
-                  kategoriUsaha: d.kategoriUsaha || 'UMKM',
-                  alamat: d.alamat || '',
-                  telepon: d.telepon || '',
-                  namaPemilik: d.namaPemilik || user.displayName || 'Pemilik Usaha',
-                  emailPemilik: d.emailPemilik || user.email || '',
-                  avatarUrl: sanitizeSafeUrl(d.avatarUrl, DEFAULT_AVATAR_URL),
-                  mataUang: 'IDR',
-                  batasStokMenipisDefault:
-                    typeof d.batasStokMenipisDefault === 'number' ? d.batasStokMenipisDefault : 5,
-                },
-              }));
-            }
-            markLoaded('profile');
-          },
-          (err) => reportFirestoreFailure(err, OperationType.GET, profilePath)
-        )
-      );
-
-      // Helper for collection listeners with required ownerId filter
-      const subscribeCol = <T,>(
-        colName: keyof Pick<
-          UsahaKuData,
-          | 'products'
-          | 'stockHistory'
-          | 'sales'
-          | 'customers'
-          | 'debtRecords'
-          | 'suppliers'
-          | 'purchases'
-          | 'finance'
-          | 'orders'
-        >,
-        mapper: (id: string, docData: Record<string, unknown>) => T,
-        sorter: (a: T, b: T) => number
-      ) => {
-        const colPath = `users/${uid}/${colName}`;
-        const q = query(collection(db, 'users', uid, colName), where('ownerId', '==', uid));
-        const unsub = onSnapshot(
-          q,
-          (snapshot) => {
-            const list = snapshot.docs
-              .map((docSnap) => mapper(docSnap.id, docSnap.data()))
-              .sort(sorter);
-            setData((prev) => ({
-              ...prev,
-              lastUpdated: new Date().toISOString(),
-              [colName]: list,
-            }));
-            markLoaded(colName);
-          },
-          (err) => reportFirestoreFailure(err, OperationType.LIST, colPath)
-        );
-        unsubscribers.push(unsub);
-      };
-
-      subscribeCol<Product>(
-        'products',
-        (id, d) => ({
-          id,
-          sku: String(d.sku || ''),
-          nama: String(d.nama || ''),
-          kategori: String(d.kategori || 'Umum'),
-          hargaModal: Number(d.hargaModal || 0),
-          hargaJual: Number(d.hargaJual || 0),
-          stok: Number(d.stok || 0),
-          stokMinimum: Number(d.stokMinimum || 0),
-          satuan: String(d.satuan || 'pcs'),
-          createdAt: tsToIso(d.createdAt),
-          updatedAt: tsToIso(d.updatedAt),
-        }),
-        (a, b) => b.createdAt.localeCompare(a.createdAt)
-      );
-
-      subscribeCol<StockHistory>(
-        'stockHistory',
-        (id, d) => ({
-          id,
-          productId: String(d.productId || ''),
-          productName: String(d.productName || ''),
-          tipe: (d.tipe as StockHistory['tipe']) || 'penyesuaian',
-          jumlah: Number(d.jumlah || 0),
-          stokSebelum: Number(d.stokSebelum || 0),
-          stokSesudah: Number(d.stokSesudah || 0),
-          referensi: String(d.referensi || ''),
-          catatan: String(d.catatan || ''),
-          tanggal: String(d.tanggal || tsToIso(d.createdAt)),
-        }),
-        (a, b) => b.tanggal.localeCompare(a.tanggal)
-      );
-
-      subscribeCol<Sale>(
-        'sales',
-        (id, d) => ({
-          id,
-          nomorInvoice: String(d.nomorInvoice || ''),
-          tanggal: String(d.tanggal || ''),
-          customerId: d.customerId ? String(d.customerId) : undefined,
-          customerName: String(d.customerName || 'Pelanggan Umum'),
-          items: Array.isArray(d.items) ? (d.items as SaleItem[]) : [],
-          totalHarga: Number(d.totalHarga || 0),
-          totalModal: Number(d.totalModal || 0),
-          totalKeuntungan: Number(d.totalKeuntungan || 0),
-          metodePembayaran: (d.metodePembayaran as PaymentMethod) || 'Tunai',
-          status: (d.status as Sale['status']) || 'selesai',
-          catatan: String(d.catatan || ''),
-        }),
-        (a, b) => b.tanggal.localeCompare(a.tanggal)
-      );
-
-      subscribeCol<Customer>(
-        'customers',
-        (id, d) => ({
-          id,
-          nama: String(d.nama || ''),
-          kontak: String(d.kontak || ''),
-          alamat: String(d.alamat || ''),
-          catatan: String(d.catatan || ''),
-          totalPembelian: Number(d.totalPembelian || 0),
-          jumlahTransaksi: Number(d.jumlahTransaksi || 0),
-          totalUtang: Number(d.totalUtang || 0),
-          createdAt: tsToIso(d.createdAt),
-        }),
-        (a, b) => b.createdAt.localeCompare(a.createdAt)
-      );
-
-      subscribeCol<DebtRecord>(
-        'debtRecords',
-        (id, d) => ({
-          id,
-          customerId: String(d.customerId || ''),
-          customerName: String(d.customerName || ''),
-          tipe: (d.tipe as DebtRecord['tipe']) || 'tambah_utang',
-          jumlah: Number(d.jumlah || 0),
-          metode: String(d.metode || ''),
-          catatan: String(d.catatan || ''),
-          tanggal: String(d.tanggal || ''),
-          saleId: d.saleId ? String(d.saleId) : undefined,
-        }),
-        (a, b) => b.tanggal.localeCompare(a.tanggal)
-      );
-
-      subscribeCol<Supplier>(
-        'suppliers',
-        (id, d) => ({
-          id,
-          nama: String(d.nama || ''),
-          kontak: String(d.kontak || ''),
-          alamat: String(d.alamat || ''),
-          produkDisediakan: Array.isArray(d.produkDisediakan)
-            ? d.produkDisediakan.map(String)
-            : [],
-          catatan: String(d.catatan || ''),
-          createdAt: tsToIso(d.createdAt),
-        }),
-        (a, b) => b.createdAt.localeCompare(a.createdAt)
-      );
-
-      subscribeCol<Purchase>(
-        'purchases',
-        (id, d) => ({
-          id,
-          nomorPO: String(d.nomorPO || ''),
-          tanggal: String(d.tanggal || ''),
-          supplierId: String(d.supplierId || ''),
-          supplierName: String(d.supplierName || ''),
-          items: Array.isArray(d.items) ? (d.items as PurchaseItem[]) : [],
-          totalBiaya: Number(d.totalBiaya || 0),
-          metodePembayaran: String(d.metodePembayaran || ''),
-          catatan: String(d.catatan || ''),
-        }),
-        (a, b) => b.tanggal.localeCompare(a.tanggal)
-      );
-
-      subscribeCol<FinanceEntry>(
-        'finance',
-        (id, d) => ({
-          id,
-          tanggal: String(d.tanggal || ''),
-          tipe: (d.tipe as FinanceEntry['tipe']) || 'pemasukan',
-          kategori: String(d.kategori || ''),
-          deskripsi: String(d.deskripsi || ''),
-          jumlah: Number(d.jumlah || 0),
-          metode: String(d.metode || ''),
-          referensiId: d.referensiId ? String(d.referensiId) : undefined,
-        }),
-        (a, b) => b.tanggal.localeCompare(a.tanggal)
-      );
-
-      subscribeCol<OrderAgenda>(
-        'orders',
-        (id, d) => ({
-          id,
-          judul: String(d.judul || ''),
-          customerId: d.customerId ? String(d.customerId) : undefined,
-          customerName: String(d.customerName || ''),
-          kontak: String(d.kontak || ''),
-          produkRingkasan: String(d.produkRingkasan || ''),
-          estimasiNilai: Number(d.estimasiNilai || 0),
-          status: (d.status as OrderStatus) || 'menunggu',
-          tanggalPesan: String(d.tanggalPesan || ''),
-          tenggatWaktu: String(d.tenggatWaktu || ''),
-          catatan: String(d.catatan || ''),
-          tipe: (d.tipe as OrderAgenda['tipe']) || 'pesanan',
-        }),
-        (a, b) => a.tenggatWaktu.localeCompare(b.tenggatWaktu)
-      );
     };
 
-    void startBusinessSync();
+    void initSync();
 
+    const handleWindowFocus = () => {
+      const now = Date.now();
+      if (now - lastFocusRefreshRef.current < 20_000) return;
+      if (!sessionTokenRef.current) return;
+      lastFocusRefreshRef.current = now;
+      void loadSession().catch((err) => handleServerError(err, true));
+      void loadBusinessData().catch((err) => handleServerError(err, true));
+    };
+
+    window.addEventListener('focus', handleWindowFocus);
     return () => {
       isCancelled = true;
-      cleanupListeners();
+      window.removeEventListener('focus', handleWindowFocus);
     };
-  }, [hasLicenseAccess, notify, reportFirestoreFailure, user, writeDatasetToFirestore]);
+  }, [handleServerError, hasLicenseAccess, loadBusinessData, loadSession, user]);
 
-  const signInWithGoogle = useCallback(async () => {
-    setAuthSubmitting(true);
-    setAuthError(null);
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err: unknown) {
-      const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setAuthError('Proses masuk dibatalkan. Silakan klik tombol di bawah untuk mencoba kembali.');
-      } else if (code === 'auth/popup-blocked') {
-        setAuthError('Popup login diblokir oleh browser Anda. Izinkan popup untuk melanjutkan.');
-      } else if (code === 'auth/unauthorized-domain') {
-        setAuthError(
-          `Domain "${window.location.hostname}" belum diizinkan di Firebase Authentication. Tambahkan domain ini di Firebase Console → Authentication → Settings → Authorized domains.`
-        );
-      } else {
-        setAuthError('Gagal masuk dengan Google. Periksa koneksi internet Anda dan coba lagi.');
+  const establishSessionFromAuth = useCallback(
+    async (res: AuthResponsePayload) => {
+      if (!res.ok || !res.token || !res.user) {
+        throw new Error(res.error || 'Respons autentikasi tidak valid.');
       }
-    } finally {
-      setAuthSubmitting(false);
-    }
-  }, []);
+      sessionTokenRef.current = res.token;
+      setUser(res.user);
+      setIsAdmin(Boolean(res.user.isAdmin));
+      setAuthError(null);
+      await loadSession();
+    },
+    [loadSession]
+  );
 
-  const logout = useCallback(async () => {
-    try {
-      await signOut(auth);
+  const loginWithRegistration = useCallback(
+    async (rawRegId: string, password: string): Promise<ActionResult> => {
+      const registrationId = normalizeRegistrationId(rawRegId);
+      if (!registrationId || !password) {
+        const msg = 'ID Registrasi dan Password wajib diisi.';
+        setAuthError(msg);
+        return { ok: false, message: msg };
+      }
+
+      setAuthSubmitting(true);
+      setAuthError(null);
       try {
-        localStorage.removeItem(STORAGE_KEY);
-      } catch {
-        // ignore
-      }
-      setAccessGrant(null);
-      setAdminLicenses([]);
-      setAdminWhitelist([]);
-      setActivePage('dashboard');
-      notify('info', 'Anda telah keluar dari akun');
-    } catch {
-      notify('error', 'Gagal keluar dari akun');
-    }
-  }, [notify]);
-
-  // --- LISENSI EKSKLUSIF & ADMIN LYNK.ID ---
-  const activateLicenseCode = useCallback(
-    async (rawCode: string): Promise<ActionResult> => {
-      if (!user || !user.email) {
-        return { ok: false, message: 'Silakan masuk dengan akun Google terlebih dahulu.' };
-      }
-      const code = normalizeLicenseCode(rawCode);
-      if (code.length < 6 || code.length > 64) {
-        return {
-          ok: false,
-          message: 'Format kode lisensi tidak valid. Contoh: USK-XXXX-XXXX-XXXX.',
-        };
-      }
-
-      const licRef = doc(db, 'licenses', code);
-      let licSnap;
-      try {
-        licSnap = await getDoc(licRef);
-      } catch {
-        return {
-          ok: false,
-          message: 'Kode lisensi tidak ditemukan, sudah diklaim akun lain, atau tidak dapat diakses.',
-        };
-      }
-
-      if (!licSnap.exists()) {
-        return {
-          ok: false,
-          message: 'Kode lisensi tidak ditemukan. Periksa kembali kode dari Lynk.id Anda.',
-        };
-      }
-
-      const lic = licSnap.data();
-      if (lic.status === 'revoked') {
-        return {
-          ok: false,
-          message: 'Kode lisensi ini telah dinonaktifkan oleh penjual.',
-        };
-      }
-      if (lic.status === 'active') {
-        if (lic.claimedByUid === user.uid) {
-          return { ok: false, message: 'Kode lisensi ini sudah aktif pada akun Anda.' };
-        }
-        return {
-          ok: false,
-          message: 'Kode lisensi ini sudah diklaim oleh akun Google lain.',
-        };
-      }
-
-      const uid = user.uid;
-      const userEmail = normalizeEmail(user.email);
-      const grantRef = doc(db, 'accessGrants', uid);
-      const plan: LicensePlan = lic.plan === 'pro' ? 'pro' : 'personal';
-
-      try {
-        const grantSnap = await getDoc(grantRef);
-        const batch = writeBatch(db);
-        batch.update(licRef, {
-          status: 'active',
-          claimedByUid: uid,
-          claimedAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
+        const res = await apiFetch<AuthResponsePayload>(null, '/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ registrationId, password }),
         });
-        if (grantSnap.exists()) {
-          batch.update(grantRef, {
-            email: userEmail,
-            licenseCode: code,
-            whitelistId: '',
-            grantedBy: 'license',
-            plan,
-            status: 'active',
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          batch.set(grantRef, {
-            ownerId: uid,
-            email: userEmail,
-            licenseCode: code,
-            whitelistId: '',
-            grantedBy: 'license',
-            plan,
-            status: 'active',
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-        await batch.commit();
-        notify('success', 'Lisensi Berhasil Diaktifkan!', 'Selamat datang di UsahaKu.');
+        await establishSessionFromAuth(res);
+        notify('success', 'Berhasil Masuk', `Selamat datang, ${res.user?.displayName || registrationId}.`);
         return { ok: true };
       } catch (err) {
-        const msg = err instanceof Error ? err.message : '';
-        if (msg.toLowerCase().includes('permission')) {
-          return {
-            ok: false,
-            message: 'Kode lisensi baru saja diklaim oleh akun lain atau tidak lagi tersedia.',
-          };
+        const msg = err instanceof Error ? err.message : 'Gagal masuk. Periksa ID Registrasi dan password Anda.';
+        setAuthError(msg);
+        return { ok: false, message: msg };
+      } finally {
+        setAuthSubmitting(false);
+      }
+    },
+    [establishSessionFromAuth, notify]
+  );
+
+  const registerWithRegistration = useCallback(
+    async (rawRegId: string, password: string): Promise<ActionResult> => {
+      const registrationId = normalizeRegistrationId(rawRegId);
+      if (registrationId.length < 4) {
+        const msg = 'Masukkan ID Registrasi resmi yang diberikan oleh Admin.';
+        setAuthError(msg);
+        return { ok: false, message: msg };
+      }
+      if (password.length < 8 || password.length > 128) {
+        const msg = 'Password minimal 8 karakter dan maksimal 128 karakter.';
+        setAuthError(msg);
+        return { ok: false, message: msg };
+      }
+
+      setAuthSubmitting(true);
+      setAuthError(null);
+      try {
+        const res = await apiFetch<AuthResponsePayload>(null, '/api/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({ registrationId, password }),
+        });
+        await establishSessionFromAuth(res);
+        notify(
+          'success',
+          'Password Berhasil Dibuat & Akun Aktif!',
+          `ID Registrasi ${registrationId} kini aktif.`
+        );
+        return { ok: true };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Gagal mengaktifkan ID Registrasi.';
+        setAuthError(msg);
+        return { ok: false, message: msg };
+      } finally {
+        setAuthSubmitting(false);
+      }
+    },
+    [establishSessionFromAuth, notify]
+  );
+
+  const setupFirstAdmin = useCallback(
+    async (rawRegId: string, password: string): Promise<ActionResult> => {
+      const registrationId = normalizeRegistrationId(rawRegId || authStatus.adminIdHint);
+      if (password.length < 8 || password.length > 128) {
+        const msg = 'Password Admin minimal 8 karakter dan maksimal 128 karakter.';
+        setAuthError(msg);
+        return { ok: false, message: msg };
+      }
+
+      setAuthSubmitting(true);
+      setAuthError(null);
+      try {
+        const res = await apiFetch<AuthResponsePayload>(null, '/api/auth/admin-setup', {
+          method: 'POST',
+          body: JSON.stringify({ registrationId, password }),
+        });
+        await establishSessionFromAuth(res);
+        await refreshAuthStatus();
+        notify('success', 'Akun Admin Aktif', 'Anda kini dapat membuat dan mengelola nomor registrasi pengguna.');
+        return { ok: true };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Gagal menyiapkan akun Admin.';
+        setAuthError(msg);
+        if (err instanceof ApiRequestError && err.status === 409) {
+          await refreshAuthStatus();
         }
+        return { ok: false, message: msg };
+      } finally {
+        setAuthSubmitting(false);
+      }
+    },
+    [authStatus.adminIdHint, establishSessionFromAuth, notify, refreshAuthStatus]
+  );
+
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string): Promise<ActionResult> => {
+      const token = sessionTokenRef.current;
+      if (!user || !token) {
+        return { ok: false, message: 'Silakan masuk terlebih dahulu.' };
+      }
+      if (!currentPassword || newPassword.length < 8 || newPassword.length > 128) {
         return {
           ok: false,
-          message: 'Gagal mengaktifkan lisensi. Periksa koneksi internet dan coba lagi.',
+          message: 'Password lama wajib diisi dan password baru minimal 8 karakter.',
         };
+      }
+
+      setPendingWrites((n) => n + 1);
+      try {
+        await apiFetch<{ ok: boolean }>(token, '/api/auth/change-password', {
+          method: 'POST',
+          body: JSON.stringify({ currentPassword, newPassword }),
+        });
+        notify('success', 'Password Berhasil Diperbarui', 'Gunakan password baru untuk login berikutnya.');
+        return { ok: true };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Gagal memperbarui password.';
+        notify('error', 'Gagal Mengubah Password', msg);
+        return { ok: false, message: msg };
+      } finally {
+        setPendingWrites((n) => Math.max(0, n - 1));
       }
     },
     [notify, user]
   );
 
-  const createLicenseCodes = useCallback(
-    async (
-      count: number,
-      plan: LicensePlan,
-      buyerLabelPrefix: string
-    ): Promise<ActionResult & { codes?: string[] }> => {
-      if (!isAdmin) return { ok: false, message: 'Hanya admin yang dapat membuat kode lisensi.' };
-      const qty = Math.min(50, Math.max(1, Math.floor(count || 1)));
-      const existingSet = new Set(adminLicenses.map((l) => l.code));
-      const newCodes: string[] = [];
-
-      while (newCodes.length < qty) {
-        const candidate = generateLicenseCode('USK');
-        if (!existingSet.has(candidate)) {
-          existingSet.add(candidate);
-          newCodes.push(candidate);
-        }
+  const logout = useCallback(async () => {
+    const token = sessionTokenRef.current;
+    try {
+      if (token) {
+        await apiFetch(token, '/api/auth/logout', { method: 'POST' });
       }
+    } catch {
+      // ignore network failure on logout
+    } finally {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+      resetClientSession();
+      setAuthError(null);
+      notify('info', 'Anda telah keluar dari akun');
+    }
+  }, [notify, resetClientSession]);
 
-      const ops: BatchOp[] = newCodes.map((code, idx) => ({
-        type: 'set',
-        ref: doc(db, 'licenses', code),
-        data: {
-          code,
-          plan: plan === 'pro' ? 'pro' : 'personal',
-          status: 'available',
-          buyerLabel: clip(
-            qty > 1 ? `${buyerLabelPrefix || 'Pembeli Lynk.id'} #${idx + 1}` : buyerLabelPrefix || 'Pembeli Lynk.id',
-            120,
-            'Pembeli Lynk.id'
-          ),
-          claimedByUid: '',
-          createdAt: serverTimestamp(),
-          claimedAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        },
-      }));
+  // --- MANAJEMEN NOMOR REGISTRASI (KHUSUS ADMIN) ---
+  const createRegistrations = useCallback(
+    async ({
+      customRegistrationId,
+      count,
+      plan,
+      buyerLabel,
+    }: {
+      customRegistrationId?: string;
+      count?: number;
+      plan: LicensePlan;
+      buyerLabel: string;
+    }): Promise<ActionResult & { registrationIds?: string[] }> => {
+      const token = sessionTokenRef.current;
+      if (!user || !isAdmin || !token) {
+        return { ok: false, message: 'Hanya Admin yang dapat membuat nomor registrasi.' };
+      }
 
       setPendingWrites((n) => n + 1);
       try {
-        await commitInChunks(ops);
-        notify('success', `${newCodes.length} kode lisensi berhasil dibuat`, 'Siap disalin ke produk Lynk.id Anda.');
-        return { ok: true, codes: newCodes };
+        const res = await apiFetch<{ ok: boolean; registrationIds?: string[] }>(
+          token,
+          '/api/admin/registrations',
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              customRegistrationId: customRegistrationId ? normalizeRegistrationId(customRegistrationId) : undefined,
+              count,
+              plan,
+              buyerLabel,
+            }),
+          }
+        );
+        await loadSession();
+        const created = res.registrationIds || [];
+        notify(
+          'success',
+          `${created.length} ID Registrasi berhasil dibuat`,
+          'Bagikan ID Registrasi ini ke pelanggan agar mereka dapat membuat password sendiri.'
+        );
+        return { ok: true, registrationIds: created };
       } catch (err) {
-        reportFirestoreFailure(err, OperationType.CREATE, 'licenses');
-        return { ok: false, message: 'Gagal membuat kode lisensi.' };
+        handleServerError(err);
+        return {
+          ok: false,
+          message: err instanceof Error ? err.message : 'Gagal membuat ID Registrasi.',
+        };
       } finally {
         setPendingWrites((n) => Math.max(0, n - 1));
       }
     },
-    [adminLicenses, isAdmin, notify, reportFirestoreFailure]
+    [handleServerError, isAdmin, loadSession, notify, user]
   );
 
-  const updateLicenseStatus = useCallback(
-    async (code: string, nextStatus: LicenseStatus): Promise<ActionResult> => {
-      if (!isAdmin) return { ok: false };
-      const target = adminLicenses.find((l) => l.code === code);
-      if (!target) return { ok: false };
+  const updateRegistrationStatus = useCallback(
+    async (
+      registrationId: string,
+      nextStatus: Extract<RegistrationStatus, 'active' | 'revoked'>
+    ): Promise<ActionResult> => {
+      const token = sessionTokenRef.current;
+      if (!user || !isAdmin || !token) return { ok: false };
 
       setPendingWrites((n) => n + 1);
       try {
-        const batch = writeBatch(db);
-        const licRef = doc(db, 'licenses', code);
-        if (nextStatus === 'available') {
-          batch.update(licRef, {
-            status: 'available',
-            claimedByUid: '',
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          batch.update(licRef, {
-            status: nextStatus,
-            updatedAt: serverTimestamp(),
-          });
-        }
-
-        if (target.claimedByUid) {
-          const grantRef = doc(db, 'accessGrants', target.claimedByUid);
-          const grantSnap = await getDoc(grantRef);
-          if (grantSnap.exists() && grantSnap.data()?.licenseCode === code) {
-            batch.update(grantRef, {
-              status: nextStatus === 'active' ? 'active' : 'revoked',
-              licenseCode: nextStatus === 'available' ? '' : code,
-              updatedAt: serverTimestamp(),
-            });
-          }
-        }
-
-        await batch.commit();
+        await apiFetch(token, `/api/admin/registrations/${encodeURIComponent(registrationId)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: nextStatus }),
+        });
+        await loadSession();
         notify(
           'success',
           nextStatus === 'revoked'
-            ? `Lisensi ${code} dicabut`
-            : nextStatus === 'available'
-            ? `Lisensi ${code} direset siap jual`
-            : `Lisensi ${code} diaktifkan kembali`
+            ? `Akses ID ${registrationId} dinonaktifkan`
+            : `Akses ID ${registrationId} diaktifkan kembali`
         );
         return { ok: true };
       } catch (err) {
-        reportFirestoreFailure(err, OperationType.UPDATE, `licenses/${code}`);
+        handleServerError(err);
         return { ok: false };
       } finally {
         setPendingWrites((n) => Math.max(0, n - 1));
       }
     },
-    [adminLicenses, isAdmin, notify, reportFirestoreFailure]
+    [handleServerError, isAdmin, loadSession, notify, user]
   );
 
-  const deleteLicenseCode = useCallback(
-    async (code: string): Promise<ActionResult> => {
-      if (!isAdmin) return { ok: false };
-      const target = adminLicenses.find((l) => l.code === code);
-      if (!target) return { ok: false };
+  const deleteRegistration = useCallback(
+    async (registrationId: string): Promise<ActionResult> => {
+      const token = sessionTokenRef.current;
+      if (!user || !isAdmin || !token) return { ok: false };
 
       setPendingWrites((n) => n + 1);
       try {
-        const batch = writeBatch(db);
-        if (target.claimedByUid) {
-          const grantRef = doc(db, 'accessGrants', target.claimedByUid);
-          const grantSnap = await getDoc(grantRef);
-          if (grantSnap.exists() && grantSnap.data()?.licenseCode === code) {
-            batch.update(grantRef, {
-              status: 'revoked',
-              licenseCode: '',
-              updatedAt: serverTimestamp(),
-            });
-          }
-        }
-        batch.delete(doc(db, 'licenses', code));
-        await batch.commit();
-        notify('success', `Kode lisensi ${code} dihapus`);
-        return { ok: true };
-      } catch (err) {
-        reportFirestoreFailure(err, OperationType.DELETE, `licenses/${code}`);
-        return { ok: false };
-      } finally {
-        setPendingWrites((n) => Math.max(0, n - 1));
-      }
-    },
-    [adminLicenses, isAdmin, notify, reportFirestoreFailure]
-  );
-
-  const addWhitelistedEmail = useCallback(
-    async (rawEmail: string, buyerName: string, plan: LicensePlan): Promise<ActionResult> => {
-      if (!isAdmin) return { ok: false };
-      const email = normalizeEmail(rawEmail);
-      if (!email || !email.includes('@') || !email.includes('.') || email.length > 160) {
-        notify('error', 'Format email pembeli tidak valid');
-        return { ok: false, message: 'Format email pembeli tidak valid' };
-      }
-
-      const whitelistId = sha256Hex(email);
-      const wlRef = doc(db, 'emailWhitelist', whitelistId);
-
-      setPendingWrites((n) => n + 1);
-      try {
-        const existingSnap = await getDoc(wlRef);
-        const batch = writeBatch(db);
-        if (existingSnap.exists()) {
-          const claimedByUid = String(existingSnap.data()?.claimedByUid || '');
-          batch.update(wlRef, {
-            buyerName: clip(buyerName, 120, ''),
-            plan: plan === 'pro' ? 'pro' : 'personal',
-            status: 'active',
-            claimedByUid,
-            updatedAt: serverTimestamp(),
-          });
-          if (claimedByUid) {
-            const grantRef = doc(db, 'accessGrants', claimedByUid);
-            const grantSnap = await getDoc(grantRef);
-            if (grantSnap.exists()) {
-              batch.update(grantRef, {
-                status: 'active',
-                plan: plan === 'pro' ? 'pro' : 'personal',
-                grantedBy: 'whitelist',
-                whitelistId,
-                licenseCode: '',
-                updatedAt: serverTimestamp(),
-              });
-            }
-          }
-        } else {
-          batch.set(wlRef, {
-            email,
-            buyerName: clip(buyerName, 120, ''),
-            plan: plan === 'pro' ? 'pro' : 'personal',
-            status: 'active',
-            claimedByUid: '',
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-        await batch.commit();
-        notify('success', 'Email pembeli ditambahkan ke whitelist', `${email} dapat langsung masuk dengan Google.`);
-        return { ok: true };
-      } catch (err) {
-        reportFirestoreFailure(err, OperationType.WRITE, `emailWhitelist/${whitelistId}`);
-        return { ok: false };
-      } finally {
-        setPendingWrites((n) => Math.max(0, n - 1));
-      }
-    },
-    [isAdmin, notify, reportFirestoreFailure]
-  );
-
-  const toggleWhitelistStatus = useCallback(
-    async (id: string, nextStatus: WhitelistStatus): Promise<ActionResult> => {
-      if (!isAdmin) return { ok: false };
-      const target = adminWhitelist.find((w) => w.id === id);
-      if (!target) return { ok: false };
-
-      setPendingWrites((n) => n + 1);
-      try {
-        const batch = writeBatch(db);
-        batch.update(doc(db, 'emailWhitelist', id), {
-          status: nextStatus,
-          updatedAt: serverTimestamp(),
+        await apiFetch(token, `/api/admin/registrations/${encodeURIComponent(registrationId)}`, {
+          method: 'DELETE',
         });
-        if (target.claimedByUid) {
-          const grantRef = doc(db, 'accessGrants', target.claimedByUid);
-          const grantSnap = await getDoc(grantRef);
-          if (grantSnap.exists() && grantSnap.data()?.whitelistId === id) {
-            batch.update(grantRef, {
-              status: nextStatus,
-              updatedAt: serverTimestamp(),
-            });
-          }
-        }
-        await batch.commit();
+        await loadSession();
+        notify('success', `ID Registrasi ${registrationId} dihapus`);
+        return { ok: true };
+      } catch (err) {
+        handleServerError(err);
+        return { ok: false };
+      } finally {
+        setPendingWrites((n) => Math.max(0, n - 1));
+      }
+    },
+    [handleServerError, isAdmin, loadSession, notify, user]
+  );
+
+  const resetRegistrationId = useCallback(
+    async (
+      registrationId: string
+    ): Promise<ActionResult & { newRegistrationId?: string }> => {
+      const token = sessionTokenRef.current;
+      if (!user || !isAdmin || !token) return { ok: false };
+
+      setPendingWrites((n) => n + 1);
+      try {
+        const res = await apiFetch<{ ok: boolean; newRegistrationId?: string }>(
+          token,
+          `/api/admin/registrations/${encodeURIComponent(registrationId)}/reset`,
+          { method: 'POST' }
+        );
+        await loadSession();
+        const nextId = res.newRegistrationId || '';
         notify(
           'success',
-          nextStatus === 'revoked' ? `Akses ${target.email} dicabut` : `Akses ${target.email} diaktifkan`
+          'ID Pengganti Berhasil Dibuat',
+          nextId
+            ? `ID lama ${registrationId} dinonaktifkan. Berikan ID baru "${nextId}" ke pelanggan untuk membuat password baru.`
+            : undefined
         );
-        return { ok: true };
+        return { ok: true, newRegistrationId: nextId };
       } catch (err) {
-        reportFirestoreFailure(err, OperationType.UPDATE, `emailWhitelist/${id}`);
+        handleServerError(err);
         return { ok: false };
       } finally {
         setPendingWrites((n) => Math.max(0, n - 1));
       }
     },
-    [adminWhitelist, isAdmin, notify, reportFirestoreFailure]
+    [handleServerError, isAdmin, loadSession, notify, user]
   );
 
-  const deleteWhitelistedEmail = useCallback(
-    async (id: string): Promise<ActionResult> => {
-      if (!isAdmin) return { ok: false };
-      const target = adminWhitelist.find((w) => w.id === id);
-      if (!target) return { ok: false };
-
+  const enqueueServerTask = useCallback(
+    (task: (token: string) => Promise<void>) => {
+      const token = sessionTokenRef.current;
+      if (!token) return;
       setPendingWrites((n) => n + 1);
-      try {
-        const batch = writeBatch(db);
-        if (target.claimedByUid) {
-          const grantRef = doc(db, 'accessGrants', target.claimedByUid);
-          const grantSnap = await getDoc(grantRef);
-          if (grantSnap.exists() && grantSnap.data()?.whitelistId === id) {
-            batch.update(grantRef, {
-              status: 'revoked',
-              whitelistId: '',
-              updatedAt: serverTimestamp(),
-            });
+      writeChainRef.current = writeChainRef.current
+        .then(() => {
+          const activeToken = sessionTokenRef.current;
+          if (!activeToken) return Promise.resolve();
+          return task(activeToken);
+        })
+        .catch(async (err) => {
+          handleServerError(err);
+          try {
+            await loadBusinessData();
+          } catch {
+            // ignore secondary sync failure
           }
-        }
-        batch.delete(doc(db, 'emailWhitelist', id));
-        await batch.commit();
-        notify('success', `Email ${target.email} dihapus dari whitelist`);
-        return { ok: true };
-      } catch (err) {
-        reportFirestoreFailure(err, OperationType.DELETE, `emailWhitelist/${id}`);
-        return { ok: false };
-      } finally {
-        setPendingWrites((n) => Math.max(0, n - 1));
-      }
-    },
-    [adminWhitelist, isAdmin, notify, reportFirestoreFailure]
-  );
-
-  const runAsyncWrite = useCallback(
-    (opType: OperationType, path: string, fn: () => Promise<void>) => {
-      setPendingWrites((n) => n + 1);
-      fn()
-        .catch((err) => {
-          reportFirestoreFailure(err, opType, path);
         })
         .finally(() => {
           setPendingWrites((n) => Math.max(0, n - 1));
         });
     },
-    [reportFirestoreFailure]
+    [handleServerError, loadBusinessData]
+  );
+
+  const commitOps = useCallback(
+    (ops: ServerBatchOp[]) => {
+      if (!user || !sessionTokenRef.current || ops.length === 0) return;
+      enqueueServerTask(async (token) => {
+        await apiFetch(token, '/api/data/commit', {
+          method: 'POST',
+          body: JSON.stringify({ ops }),
+        });
+      });
+    },
+    [enqueueServerTask, user]
   );
 
   const lowStockProducts = useMemo(
@@ -1662,29 +890,70 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const productId = generateId('prd');
       const nowIso = new Date().toISOString();
       const stok = nonNeg(input.stok, 0);
-      const payload = {
-        ownerId: uid,
-        sku: clip(input.sku, 60, `SKU-${Math.floor(1000 + Math.random() * 9000)}`),
-        nama: clip(input.nama, 150, 'Produk'),
-        kategori: clip(input.kategori, 80, 'Umum'),
-        hargaModal: nonNeg(input.hargaModal, 0),
-        hargaJual: nonNeg(input.hargaJual, 0),
+      const sku = clip(input.sku, 60, `SKU-${Math.floor(1000 + Math.random() * 9000)}`);
+      const nama = clip(input.nama, 150, 'Produk');
+      const kategori = clip(input.kategori, 80, 'Umum');
+      const hargaModal = nonNeg(input.hargaModal, 0);
+      const hargaJual = nonNeg(input.hargaJual, 0);
+      const stokMinimum = nonNeg(input.stokMinimum, 5);
+      const satuan = clip(input.satuan, 30, 'pcs');
+
+      const newProduct: Product = {
+        id: productId,
+        sku,
+        nama,
+        kategori,
+        hargaModal,
+        hargaJual,
         stok,
-        stokMinimum: nonNeg(input.stokMinimum, 5),
-        satuan: clip(input.satuan, 30, 'pcs'),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        stokMinimum,
+        satuan,
+        createdAt: nowIso,
+        updatedAt: nowIso,
       };
 
-      runAsyncWrite(OperationType.CREATE, `users/${uid}/products/${productId}`, async () => {
-        const batch = writeBatch(db);
-        batch.set(doc(db, 'users', uid, 'products', productId), payload);
-        if (stok > 0) {
-          const histId = generateId('stk');
-          batch.set(doc(db, 'users', uid, 'stockHistory', histId), {
+      const ops: ServerBatchOp[] = [
+        {
+          type: 'set',
+          col: 'products',
+          id: productId,
+          data: {
+            ownerId: uid,
+            sku,
+            nama,
+            kategori,
+            hargaModal,
+            hargaJual,
+            stok,
+            stokMinimum,
+            satuan,
+          },
+        },
+      ];
+
+      let newHist: StockHistory | null = null;
+      if (stok > 0) {
+        const histId = generateId('stk');
+        newHist = {
+          id: histId,
+          productId,
+          productName: nama,
+          tipe: 'masuk',
+          jumlah: stok,
+          stokSebelum: 0,
+          stokSesudah: stok,
+          referensi: 'Stok Awal',
+          catatan: 'Penambahan produk baru',
+          tanggal: nowIso,
+        };
+        ops.push({
+          type: 'set',
+          col: 'stockHistory',
+          id: histId,
+          data: {
             ownerId: uid,
             productId,
-            productName: payload.nama,
+            productName: nama,
             tipe: 'masuk',
             jumlah: stok,
             stokSebelum: 0,
@@ -1692,16 +961,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             referensi: 'Stok Awal',
             catatan: 'Penambahan produk baru',
             tanggal: nowIso,
-            createdAt: serverTimestamp(),
-          });
-        }
-        await batch.commit();
-      });
+          },
+        });
+      }
 
-      notify('success', 'Produk ditambahkan', `${payload.nama} berhasil disimpan.`);
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: nowIso,
+        products: [newProduct, ...prev.products],
+        stockHistory: newHist ? [newHist, ...prev.stockHistory] : prev.stockHistory,
+      }));
+
+      commitOps(ops);
+      notify('success', 'Produk ditambahkan', `${nama} berhasil disimpan.`);
       return { ok: true };
     },
-    [notify, runAsyncWrite, user]
+    [commitOps, notify, user]
   );
 
   const updateProduct = useCallback(
@@ -1715,27 +990,56 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const uid = user.uid;
       const nowIso = new Date().toISOString();
-      const nextStok = typeof input.stok === 'number' ? nonNeg(input.stok, existing.stok) : existing.stok;
+      const nextStok =
+        typeof input.stok === 'number' ? nonNeg(input.stok, existing.stok) : existing.stok;
       const nextNama = clip(input.nama ?? existing.nama, 150, existing.nama);
+      const nextSku = clip(input.sku ?? existing.sku, 60, existing.sku);
+      const nextKategori = clip(input.kategori ?? existing.kategori, 80, existing.kategori);
+      const nextModal = nonNeg(input.hargaModal ?? existing.hargaModal, existing.hargaModal);
+      const nextJual = nonNeg(input.hargaJual ?? existing.hargaJual, existing.hargaJual);
+      const nextMin = nonNeg(input.stokMinimum ?? existing.stokMinimum, existing.stokMinimum);
+      const nextSatuan = clip(input.satuan ?? existing.satuan, 30, existing.satuan);
 
-      const updateFields: Record<string, unknown> = {
-        sku: clip(input.sku ?? existing.sku, 60, existing.sku),
-        nama: nextNama,
-        kategori: clip(input.kategori ?? existing.kategori, 80, existing.kategori),
-        hargaModal: nonNeg(input.hargaModal ?? existing.hargaModal, existing.hargaModal),
-        hargaJual: nonNeg(input.hargaJual ?? existing.hargaJual, existing.hargaJual),
-        stok: nextStok,
-        stokMinimum: nonNeg(input.stokMinimum ?? existing.stokMinimum, existing.stokMinimum),
-        satuan: clip(input.satuan ?? existing.satuan, 30, existing.satuan),
-        updatedAt: serverTimestamp(),
-      };
+      const ops: ServerBatchOp[] = [
+        {
+          type: 'update',
+          col: 'products',
+          id,
+          data: {
+            sku: nextSku,
+            nama: nextNama,
+            kategori: nextKategori,
+            hargaModal: nextModal,
+            hargaJual: nextJual,
+            stok: nextStok,
+            stokMinimum: nextMin,
+            satuan: nextSatuan,
+          },
+        },
+      ];
 
-      runAsyncWrite(OperationType.UPDATE, `users/${uid}/products/${id}`, async () => {
-        const batch = writeBatch(db);
-        batch.update(doc(db, 'users', uid, 'products', id), updateFields);
-        if (nextStok !== existing.stok) {
-          const diff = nextStok - existing.stok;
-          batch.set(doc(db, 'users', uid, 'stockHistory', generateId('stk')), {
+      let newHist: StockHistory | null = null;
+      if (nextStok !== existing.stok) {
+        const diff = nextStok - existing.stok;
+        const histId = generateId('stk');
+        const catatan = clip(`Penyesuaian stok (${diff > 0 ? `+${diff}` : diff})`, 300);
+        newHist = {
+          id: histId,
+          productId: existing.id,
+          productName: nextNama,
+          tipe: 'penyesuaian',
+          jumlah: Math.abs(diff),
+          stokSebelum: existing.stok,
+          stokSesudah: nextStok,
+          referensi: 'Edit Produk',
+          catatan,
+          tanggal: nowIso,
+        };
+        ops.push({
+          type: 'set',
+          col: 'stockHistory',
+          id: histId,
+          data: {
             ownerId: uid,
             productId: existing.id,
             productName: nextNama,
@@ -1744,18 +1048,39 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             stokSebelum: existing.stok,
             stokSesudah: nextStok,
             referensi: 'Edit Produk',
-            catatan: clip(`Penyesuaian stok (${diff > 0 ? `+${diff}` : diff})`, 300),
+            catatan,
             tanggal: nowIso,
-            createdAt: serverTimestamp(),
-          });
-        }
-        await batch.commit();
-      });
+          },
+        });
+      }
 
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: nowIso,
+        products: prev.products.map((p) =>
+          p.id === id
+            ? {
+                ...p,
+                sku: nextSku,
+                nama: nextNama,
+                kategori: nextKategori,
+                hargaModal: nextModal,
+                hargaJual: nextJual,
+                stok: nextStok,
+                stokMinimum: nextMin,
+                satuan: nextSatuan,
+                updatedAt: nowIso,
+              }
+            : p
+        ),
+        stockHistory: newHist ? [newHist, ...prev.stockHistory] : prev.stockHistory,
+      }));
+
+      commitOps(ops);
       notify('success', 'Produk diperbarui');
       return { ok: true };
     },
-    [data.products, notify, runAsyncWrite, user]
+    [commitOps, data.products, notify, user]
   );
 
   const deleteProduct = useCallback(
@@ -1763,16 +1088,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!user) return { ok: false };
       const target = data.products.find((p) => p.id === id);
       if (!target) return { ok: false };
-      const uid = user.uid;
 
-      runAsyncWrite(OperationType.DELETE, `users/${uid}/products/${id}`, async () => {
-        await deleteDoc(doc(db, 'users', uid, 'products', id));
-      });
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        products: prev.products.filter((p) => p.id !== id),
+      }));
 
+      commitOps([{ type: 'delete', col: 'products', id }]);
       notify('success', 'Produk dihapus', `${target.nama} telah dihapus dari daftar produk.`);
       return { ok: true };
     },
-    [data.products, notify, runAsyncWrite, user]
+    [commitOps, data.products, notify, user]
   );
 
   const adjustStock = useCallback(
@@ -1793,33 +1120,55 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const uid = user.uid;
       const nowIso = new Date().toISOString();
       const histId = generateId('stk');
+      const cleanCat = clip(catatan.trim() || `Koreksi stok (${diff > 0 ? `+${diff}` : diff})`, 300);
 
-      runAsyncWrite(OperationType.UPDATE, `users/${uid}/products/${productId}`, async () => {
-        const batch = writeBatch(db);
-        batch.update(doc(db, 'users', uid, 'products', productId), {
-          stok: newStock,
-          updatedAt: serverTimestamp(),
-        });
-        batch.set(doc(db, 'users', uid, 'stockHistory', histId), {
-          ownerId: uid,
-          productId: target.id,
-          productName: clip(target.nama, 150),
-          tipe: 'penyesuaian',
-          jumlah: Math.abs(diff),
-          stokSebelum: target.stok,
-          stokSesudah: newStock,
-          referensi: 'Penyesuaian Manual',
-          catatan: clip(catatan.trim() || `Koreksi stok (${diff > 0 ? `+${diff}` : diff})`, 300),
-          tanggal: nowIso,
-          createdAt: serverTimestamp(),
-        });
-        await batch.commit();
-      });
+      const newHist: StockHistory = {
+        id: histId,
+        productId: target.id,
+        productName: clip(target.nama, 150),
+        tipe: 'penyesuaian',
+        jumlah: Math.abs(diff),
+        stokSebelum: target.stok,
+        stokSesudah: newStock,
+        referensi: 'Penyesuaian Manual',
+        catatan: cleanCat,
+        tanggal: nowIso,
+      };
+
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: nowIso,
+        products: prev.products.map((p) =>
+          p.id === productId ? { ...p, stok: newStock, updatedAt: nowIso } : p
+        ),
+        stockHistory: [newHist, ...prev.stockHistory],
+      }));
+
+      commitOps([
+        { type: 'update', col: 'products', id: productId, data: { stok: newStock } },
+        {
+          type: 'set',
+          col: 'stockHistory',
+          id: histId,
+          data: {
+            ownerId: uid,
+            productId: target.id,
+            productName: clip(target.nama, 150),
+            tipe: 'penyesuaian',
+            jumlah: Math.abs(diff),
+            stokSebelum: target.stok,
+            stokSesudah: newStock,
+            referensi: 'Penyesuaian Manual',
+            catatan: cleanCat,
+            tanggal: nowIso,
+          },
+        },
+      ]);
 
       notify('success', 'Stok disesuaikan', `${target.nama} kini tersedia ${newStock} ${target.satuan}.`);
       return { ok: true };
     },
-    [data.products, notify, runAsyncWrite, user]
+    [commitOps, data.products, notify, user]
   );
 
   const updateStockHistoryNote = useCallback(
@@ -1827,18 +1176,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!user) return { ok: false };
       const target = data.stockHistory.find((h) => h.id === id);
       if (!target) return { ok: false };
-      const uid = user.uid;
+      const cleanCat = clip(catatan, 300, '');
 
-      runAsyncWrite(OperationType.UPDATE, `users/${uid}/stockHistory/${id}`, async () => {
-        await updateDoc(doc(db, 'users', uid, 'stockHistory', id), {
-          catatan: clip(catatan, 300, ''),
-        });
-      });
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        stockHistory: prev.stockHistory.map((h) =>
+          h.id === id ? { ...h, catatan: cleanCat } : h
+        ),
+      }));
 
+      commitOps([{ type: 'update', col: 'stockHistory', id, data: { catatan: cleanCat } }]);
       notify('success', 'Catatan riwayat stok diperbarui');
       return { ok: true };
     },
-    [data.stockHistory, notify, runAsyncWrite, user]
+    [commitOps, data.stockHistory, notify, user]
   );
 
   const deleteStockHistory = useCallback(
@@ -1846,34 +1198,40 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!user) return { ok: false };
       const target = data.stockHistory.find((h) => h.id === id);
       if (!target) return { ok: false };
-      const uid = user.uid;
 
-      runAsyncWrite(OperationType.DELETE, `users/${uid}/stockHistory/${id}`, async () => {
-        await deleteDoc(doc(db, 'users', uid, 'stockHistory', id));
-      });
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        stockHistory: prev.stockHistory.filter((h) => h.id !== id),
+      }));
 
+      commitOps([{ type: 'delete', col: 'stockHistory', id }]);
       notify('success', 'Riwayat stok dihapus');
       return { ok: true };
     },
-    [data.stockHistory, notify, runAsyncWrite, user]
+    [commitOps, data.stockHistory, notify, user]
   );
 
   const clearStockHistory = useCallback((): ActionResult => {
     if (!user) return { ok: false };
     if (data.stockHistory.length === 0) return { ok: true };
-    const uid = user.uid;
-    const ops: BatchOp[] = data.stockHistory.map((h) => ({
+
+    const ops: ServerBatchOp[] = data.stockHistory.map((h) => ({
       type: 'delete',
-      ref: doc(db, 'users', uid, 'stockHistory', h.id),
+      col: 'stockHistory',
+      id: h.id,
     }));
 
-    runAsyncWrite(OperationType.DELETE, `users/${uid}/stockHistory`, async () => {
-      await commitInChunks(ops);
-    });
+    setData((prev) => ({
+      ...prev,
+      lastUpdated: new Date().toISOString(),
+      stockHistory: [],
+    }));
 
+    commitOps(ops);
     notify('success', 'Semua riwayat pergerakan stok dibersihkan');
     return { ok: true };
-  }, [data.stockHistory, notify, runAsyncWrite, user]);
+  }, [commitOps, data.stockHistory, notify, user]);
 
   // --- PENJUALAN ---
   const createSale = useCallback(
@@ -1946,94 +1304,207 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         120,
         'Pelanggan Umum'
       );
+      const cleanCatatan = clip(input.catatan, 300);
       const uid = user.uid;
 
-      runAsyncWrite(OperationType.CREATE, `users/${uid}/sales/${saleId}`, async () => {
-        const batch = writeBatch(db);
+      const newSale: Sale = {
+        id: saleId,
+        nomorInvoice,
+        tanggal: nowIso,
+        customerId: customer?.id || undefined,
+        customerName,
+        items: saleItems,
+        totalHarga,
+        totalModal,
+        totalKeuntungan,
+        metodePembayaran: input.metodePembayaran,
+        status: 'selesai',
+        catatan: cleanCatatan,
+      };
 
-        batch.set(doc(db, 'users', uid, 'sales', saleId), {
-          ownerId: uid,
-          nomorInvoice,
+      const ops: ServerBatchOp[] = [
+        {
+          type: 'set',
+          col: 'sales',
+          id: saleId,
+          data: {
+            ownerId: uid,
+            nomorInvoice,
+            tanggal: nowIso,
+            customerId: customer?.id || '',
+            customerName,
+            items: saleItems,
+            totalHarga,
+            totalModal,
+            totalKeuntungan,
+            metodePembayaran: input.metodePembayaran,
+            status: 'selesai',
+            catatan: cleanCatatan,
+          },
+        },
+      ];
+
+      const stockDeltaByProd = new Map<string, number>();
+      const newHistList: StockHistory[] = [];
+      for (const item of saleItems) {
+        const prod = productMap.get(item.productId)!;
+        const prevStok = stockDeltaByProd.has(prod.id) ? stockDeltaByProd.get(prod.id)! : prod.stok;
+        const nextStok = Math.max(0, prevStok - item.qty);
+        stockDeltaByProd.set(prod.id, nextStok);
+        const histId = generateId('stk');
+        const histItem: StockHistory = {
+          id: histId,
+          productId: prod.id,
+          productName: item.productName,
+          tipe: 'keluar',
+          jumlah: item.qty,
+          stokSebelum: prevStok,
+          stokSesudah: nextStok,
+          referensi: nomorInvoice,
+          catatan: clip(`Penjualan ke ${customerName}`, 300),
           tanggal: nowIso,
-          customerId: customer?.id || '',
-          customerName,
-          items: saleItems,
-          totalHarga,
-          totalModal,
-          totalKeuntungan,
-          metodePembayaran: input.metodePembayaran,
-          status: 'selesai',
-          catatan: clip(input.catatan, 300),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-
-        for (const item of saleItems) {
-          const prod = productMap.get(item.productId)!;
-          const nextStok = Math.max(0, prod.stok - item.qty);
-          batch.update(doc(db, 'users', uid, 'products', prod.id), {
-            stok: nextStok,
-            updatedAt: serverTimestamp(),
-          });
-          batch.set(doc(db, 'users', uid, 'stockHistory', generateId('stk')), {
+        };
+        newHistList.push(histItem);
+        ops.push({
+          type: 'set',
+          col: 'stockHistory',
+          id: histId,
+          data: {
             ownerId: uid,
             productId: prod.id,
             productName: item.productName,
             tipe: 'keluar',
             jumlah: item.qty,
-            stokSebelum: prod.stok,
+            stokSebelum: prevStok,
             stokSesudah: nextStok,
             referensi: nomorInvoice,
-            catatan: clip(`Penjualan ke ${customerName}`, 300),
+            catatan: histItem.catatan,
             tanggal: nowIso,
-            createdAt: serverTimestamp(),
-          });
-        }
+          },
+        });
+      }
 
-        if (customer) {
-          batch.update(doc(db, 'users', uid, 'customers', customer.id), {
-            totalPembelian: customer.totalPembelian + totalHarga,
-            jumlahTransaksi: customer.jumlahTransaksi + 1,
-            totalUtang:
-              input.metodePembayaran === 'Utang / Kasbon'
-                ? customer.totalUtang + totalHarga
-                : customer.totalUtang,
-            updatedAt: serverTimestamp(),
-          });
+      for (const [prodId, nextStok] of stockDeltaByProd.entries()) {
+        ops.push({
+          type: 'update',
+          col: 'products',
+          id: prodId,
+          data: { stok: nextStok },
+        });
+      }
 
-          if (input.metodePembayaran === 'Utang / Kasbon' && totalHarga > 0) {
-            batch.set(doc(db, 'users', uid, 'debtRecords', generateId('debt')), {
+      let newDebt: DebtRecord | null = null;
+      if (customer) {
+        const nextTotalPembelian = customer.totalPembelian + totalHarga;
+        const nextJumlahTransaksi = customer.jumlahTransaksi + 1;
+        const nextTotalUtang =
+          input.metodePembayaran === 'Utang / Kasbon'
+            ? customer.totalUtang + totalHarga
+            : customer.totalUtang;
+
+        ops.push({
+          type: 'update',
+          col: 'customers',
+          id: customer.id,
+          data: {
+            totalPembelian: nextTotalPembelian,
+            jumlahTransaksi: nextJumlahTransaksi,
+            totalUtang: nextTotalUtang,
+          },
+        });
+
+        if (input.metodePembayaran === 'Utang / Kasbon' && totalHarga > 0) {
+          const debtId = generateId('debt');
+          newDebt = {
+            id: debtId,
+            customerId: customer.id,
+            customerName: clip(customer.nama, 120),
+            tipe: 'tambah_utang',
+            jumlah: totalHarga,
+            metode: 'Utang / Kasbon',
+            catatan: clip(`Transaksi penjualan ${nomorInvoice}`, 300),
+            tanggal: nowIso,
+            saleId,
+          };
+          ops.push({
+            type: 'set',
+            col: 'debtRecords',
+            id: debtId,
+            data: {
               ownerId: uid,
               customerId: customer.id,
-              customerName: clip(customer.nama, 120),
+              customerName: newDebt.customerName,
               tipe: 'tambah_utang',
               jumlah: totalHarga,
               metode: 'Utang / Kasbon',
-              catatan: clip(`Transaksi penjualan ${nomorInvoice}`, 300),
+              catatan: newDebt.catatan,
               tanggal: nowIso,
               saleId,
-              createdAt: serverTimestamp(),
-            });
-          }
+            },
+          });
         }
+      }
 
-        if (input.metodePembayaran !== 'Utang / Kasbon' && totalHarga > 0) {
-          batch.set(doc(db, 'users', uid, 'finance', generateId('fin')), {
+      let newFin: FinanceEntry | null = null;
+      if (input.metodePembayaran !== 'Utang / Kasbon' && totalHarga > 0) {
+        const finId = generateId('fin');
+        newFin = {
+          id: finId,
+          tanggal: dateOnly,
+          tipe: 'pemasukan',
+          kategori: 'Penjualan Produk',
+          deskripsi: clip(`Penjualan ${nomorInvoice} (${customerName})`, 300),
+          jumlah: totalHarga,
+          metode: input.metodePembayaran,
+          referensiId: saleId,
+        };
+        ops.push({
+          type: 'set',
+          col: 'finance',
+          id: finId,
+          data: {
             ownerId: uid,
             tanggal: dateOnly,
             tipe: 'pemasukan',
             kategori: 'Penjualan Produk',
-            deskripsi: clip(`Penjualan ${nomorInvoice} (${customerName})`, 300),
+            deskripsi: newFin.deskripsi,
             jumlah: totalHarga,
             metode: input.metodePembayaran,
             referensiId: saleId,
-            createdAt: serverTimestamp(),
-          });
-        }
+          },
+        });
+      }
 
-        await batch.commit();
-      });
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: nowIso,
+        sales: [newSale, ...prev.sales].sort((a, b) => b.tanggal.localeCompare(a.tanggal)),
+        products: prev.products.map((p) =>
+          stockDeltaByProd.has(p.id)
+            ? { ...p, stok: stockDeltaByProd.get(p.id)!, updatedAt: nowIso }
+            : p
+        ),
+        stockHistory: [...newHistList, ...prev.stockHistory],
+        customers: customer
+          ? prev.customers.map((c) =>
+              c.id === customer.id
+                ? {
+                    ...c,
+                    totalPembelian: c.totalPembelian + totalHarga,
+                    jumlahTransaksi: c.jumlahTransaksi + 1,
+                    totalUtang:
+                      input.metodePembayaran === 'Utang / Kasbon'
+                        ? c.totalUtang + totalHarga
+                        : c.totalUtang,
+                  }
+                : c
+            )
+          : prev.customers,
+        debtRecords: newDebt ? [newDebt, ...prev.debtRecords] : prev.debtRecords,
+        finance: newFin ? [newFin, ...prev.finance] : prev.finance,
+      }));
 
+      commitOps(ops);
       notify(
         'success',
         `Transaksi ${nomorInvoice} tersimpan`,
@@ -2041,7 +1512,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
       return { ok: true };
     },
-    [data.customers, data.products, notify, runAsyncWrite, user]
+    [commitOps, data.customers, data.products, notify, user]
   );
 
   const cancelSale = useCallback(
@@ -2059,76 +1530,143 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const uid = user.uid;
       const nowIso = new Date().toISOString();
+      const ops: ServerBatchOp[] = [
+        { type: 'update', col: 'sales', id: saleId, data: { status: 'dibatalkan' } },
+      ];
 
-      runAsyncWrite(OperationType.UPDATE, `users/${uid}/sales/${saleId}`, async () => {
-        const batch = writeBatch(db);
-
-        batch.update(doc(db, 'users', uid, 'sales', saleId), {
-          status: 'dibatalkan',
-          updatedAt: serverTimestamp(),
-        });
-
-        for (const item of target.items) {
-          const prod = data.products.find((p) => p.id === item.productId);
-          if (!prod) continue; // Produk sudah dihapus sebelumnya
-          const nextStok = prod.stok + item.qty;
-          batch.update(doc(db, 'users', uid, 'products', prod.id), {
-            stok: nextStok,
-            updatedAt: serverTimestamp(),
-          });
-          batch.set(doc(db, 'users', uid, 'stockHistory', generateId('stk')), {
+      const stockAfterByProd = new Map<string, number>();
+      const newHistList: StockHistory[] = [];
+      for (const item of target.items) {
+        const prod = data.products.find((p) => p.id === item.productId);
+        if (!prod) continue;
+        const prevStok = stockAfterByProd.has(prod.id) ? stockAfterByProd.get(prod.id)! : prod.stok;
+        const nextStok = prevStok + item.qty;
+        stockAfterByProd.set(prod.id, nextStok);
+        const histId = generateId('stk');
+        const histItem: StockHistory = {
+          id: histId,
+          productId: prod.id,
+          productName: clip(item.productName, 150),
+          tipe: 'retur_batal',
+          jumlah: item.qty,
+          stokSebelum: prevStok,
+          stokSesudah: nextStok,
+          referensi: clip(target.nomorInvoice, 100),
+          catatan: clip(`Pengembalian stok dari pembatalan ${target.nomorInvoice}`, 300),
+          tanggal: nowIso,
+        };
+        newHistList.push(histItem);
+        ops.push({
+          type: 'set',
+          col: 'stockHistory',
+          id: histId,
+          data: {
             ownerId: uid,
             productId: prod.id,
-            productName: clip(item.productName, 150),
+            productName: histItem.productName,
             tipe: 'retur_batal',
             jumlah: item.qty,
-            stokSebelum: prod.stok,
+            stokSebelum: prevStok,
             stokSesudah: nextStok,
-            referensi: clip(target.nomorInvoice, 100),
-            catatan: clip(`Pengembalian stok dari pembatalan ${target.nomorInvoice}`, 300),
+            referensi: histItem.referensi,
+            catatan: histItem.catatan,
             tanggal: nowIso,
-            createdAt: serverTimestamp(),
+          },
+        });
+      }
+
+      for (const [prodId, nextStok] of stockAfterByProd.entries()) {
+        ops.push({ type: 'update', col: 'products', id: prodId, data: { stok: nextStok } });
+      }
+
+      let newDebt: DebtRecord | null = null;
+      const customer = target.customerId
+        ? data.customers.find((c) => c.id === target.customerId)
+        : undefined;
+      if (customer) {
+        ops.push({
+          type: 'update',
+          col: 'customers',
+          id: customer.id,
+          data: {
+            totalPembelian: Math.max(0, customer.totalPembelian - target.totalHarga),
+            jumlahTransaksi: Math.max(0, customer.jumlahTransaksi - 1),
+            totalUtang:
+              target.metodePembayaran === 'Utang / Kasbon'
+                ? Math.max(0, customer.totalUtang - target.totalHarga)
+                : customer.totalUtang,
+          },
+        });
+
+        if (target.metodePembayaran === 'Utang / Kasbon' && target.totalHarga > 0) {
+          const debtId = generateId('debt');
+          newDebt = {
+            id: debtId,
+            customerId: customer.id,
+            customerName: clip(target.customerName, 120),
+            tipe: 'bayar_utang',
+            jumlah: target.totalHarga,
+            metode: 'Pembatalan Transaksi',
+            catatan: clip(`Koreksi utang karena pembatalan ${target.nomorInvoice}`, 300),
+            tanggal: nowIso,
+            saleId: target.id,
+          };
+          ops.push({
+            type: 'set',
+            col: 'debtRecords',
+            id: debtId,
+            data: {
+              ownerId: uid,
+              customerId: customer.id,
+              customerName: newDebt.customerName,
+              tipe: 'bayar_utang',
+              jumlah: target.totalHarga,
+              metode: 'Pembatalan Transaksi',
+              catatan: newDebt.catatan,
+              tanggal: nowIso,
+              saleId: target.id,
+            },
           });
         }
+      }
 
-        if (target.customerId) {
-          const customer = data.customers.find((c) => c.id === target.customerId);
-          if (customer) {
-            batch.update(doc(db, 'users', uid, 'customers', customer.id), {
-              totalPembelian: Math.max(0, customer.totalPembelian - target.totalHarga),
-              jumlahTransaksi: Math.max(0, customer.jumlahTransaksi - 1),
-              totalUtang:
-                target.metodePembayaran === 'Utang / Kasbon'
-                  ? Math.max(0, customer.totalUtang - target.totalHarga)
-                  : customer.totalUtang,
-              updatedAt: serverTimestamp(),
-            });
+      const linkedFinanceIds = new Set(
+        data.finance.filter((f) => f.referensiId === saleId).map((f) => f.id)
+      );
+      for (const finId of linkedFinanceIds) {
+        ops.push({ type: 'delete', col: 'finance', id: finId });
+      }
 
-            if (target.metodePembayaran === 'Utang / Kasbon' && target.totalHarga > 0) {
-              batch.set(doc(db, 'users', uid, 'debtRecords', generateId('debt')), {
-                ownerId: uid,
-                customerId: customer.id,
-                customerName: clip(target.customerName, 120),
-                tipe: 'bayar_utang',
-                jumlah: target.totalHarga,
-                metode: 'Pembatalan Transaksi',
-                catatan: clip(`Koreksi utang karena pembatalan ${target.nomorInvoice}`, 300),
-                tanggal: nowIso,
-                saleId: target.id,
-                createdAt: serverTimestamp(),
-              });
-            }
-          }
-        }
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: nowIso,
+        sales: prev.sales.map((s) => (s.id === saleId ? { ...s, status: 'dibatalkan' } : s)),
+        products: prev.products.map((p) =>
+          stockAfterByProd.has(p.id)
+            ? { ...p, stok: stockAfterByProd.get(p.id)!, updatedAt: nowIso }
+            : p
+        ),
+        stockHistory: [...newHistList, ...prev.stockHistory],
+        customers: customer
+          ? prev.customers.map((c) =>
+              c.id === customer.id
+                ? {
+                    ...c,
+                    totalPembelian: Math.max(0, c.totalPembelian - target.totalHarga),
+                    jumlahTransaksi: Math.max(0, c.jumlahTransaksi - 1),
+                    totalUtang:
+                      target.metodePembayaran === 'Utang / Kasbon'
+                        ? Math.max(0, c.totalUtang - target.totalHarga)
+                        : c.totalUtang,
+                  }
+                : c
+            )
+          : prev.customers,
+        debtRecords: newDebt ? [newDebt, ...prev.debtRecords] : prev.debtRecords,
+        finance: prev.finance.filter((f) => !linkedFinanceIds.has(f.id)),
+      }));
 
-        const linkedFinance = data.finance.filter((f) => f.referensiId === saleId);
-        for (const fin of linkedFinance) {
-          batch.delete(doc(db, 'users', uid, 'finance', fin.id));
-        }
-
-        await batch.commit();
-      });
-
+      commitOps(ops);
       notify(
         'warning',
         `Transaksi ${target.nomorInvoice} dibatalkan`,
@@ -2136,7 +1674,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
       return { ok: true };
     },
-    [data.customers, data.finance, data.products, data.sales, notify, runAsyncWrite, user]
+    [commitOps, data.customers, data.finance, data.products, data.sales, notify, user]
   );
 
   const updateSale = useCallback(
@@ -2164,7 +1702,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: false };
       }
 
-      // Hitung qty lama per produk
       const oldQtyByProd = new Map<string, number>();
       const oldItemByProd = new Map<string, SaleItem>();
       for (const oldItem of target.items) {
@@ -2199,7 +1736,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             );
             return { ok: false };
           }
-          // Gunakan harga item sebelumnya jika produk sama & qty tidak mengubah identitas harga, atau gunakan harga produk saat ini jika item baru
           const unitPrice = oldItem ? oldItem.hargaJual : prod.hargaJual;
           const unitModal = oldItem ? oldItem.hargaModal : prod.hargaModal;
           const subtotal = unitPrice * reqItem.qty;
@@ -2243,13 +1779,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
       const nowIso = input.tanggal ? new Date(input.tanggal).toISOString() : target.tanggal;
       const dateOnly = nowIso.slice(0, 10);
+      const cleanCatatan = clip(input.catatan, 300);
       const uid = user.uid;
+      const updateNow = new Date().toISOString();
 
-      const ops: BatchOp[] = [
+      const ops: ServerBatchOp[] = [
         {
-          type: 'set',
-          ref: doc(db, 'users', uid, 'sales', saleId),
-          mergeUpdate: true,
+          type: 'update',
+          col: 'sales',
+          id: saleId,
           data: {
             tanggal: clip(nowIso, 40, target.tanggal),
             customerId: customer?.id || '',
@@ -2259,13 +1797,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             totalModal: newTotalModal,
             totalKeuntungan: newTotalKeuntungan,
             metodePembayaran: input.metodePembayaran,
-            catatan: clip(input.catatan, 300),
-            updatedAt: serverTimestamp(),
+            catatan: cleanCatatan,
           },
         },
       ];
 
-      // Sinkronkan delta stok untuk seluruh produk terdampak
+      const prodNextStok = new Map<string, number>();
+      const newHistList: StockHistory[] = [];
       const affectedProductIds = new Set<string>([
         ...Array.from(oldQtyByProd.keys()),
         ...Array.from(newQtyByProd.keys()),
@@ -2277,35 +1815,41 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const newQ = newQtyByProd.get(prodId) || 0;
         if (oldQ === newQ) continue;
         const nextStok = Math.max(0, prod.stok + oldQ - newQ);
+        prodNextStok.set(prod.id, nextStok);
+        ops.push({ type: 'update', col: 'products', id: prod.id, data: { stok: nextStok } });
+        const histId = generateId('stk');
+        const histItem: StockHistory = {
+          id: histId,
+          productId: prod.id,
+          productName: clip(prod.nama, 150),
+          tipe: 'penyesuaian',
+          jumlah: Math.abs(nextStok - prod.stok),
+          stokSebelum: prod.stok,
+          stokSesudah: nextStok,
+          referensi: clip(target.nomorInvoice, 100),
+          catatan: clip(`Edit penjualan ${target.nomorInvoice}`, 300),
+          tanggal: updateNow,
+        };
+        newHistList.push(histItem);
         ops.push({
           type: 'set',
-          ref: doc(db, 'users', uid, 'products', prod.id),
-          mergeUpdate: true,
-          data: {
-            stok: nextStok,
-            updatedAt: serverTimestamp(),
-          },
-        });
-        ops.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'stockHistory', generateId('stk')),
+          col: 'stockHistory',
+          id: histId,
           data: {
             ownerId: uid,
             productId: prod.id,
-            productName: clip(prod.nama, 150),
+            productName: histItem.productName,
             tipe: 'penyesuaian',
-            jumlah: Math.abs(nextStok - prod.stok),
+            jumlah: histItem.jumlah,
             stokSebelum: prod.stok,
             stokSesudah: nextStok,
-            referensi: clip(target.nomorInvoice, 100),
-            catatan: clip(`Edit penjualan ${target.nomorInvoice}`, 300),
-            tanggal: new Date().toISOString(),
-            createdAt: serverTimestamp(),
+            referensi: histItem.referensi,
+            catatan: histItem.catatan,
+            tanggal: updateNow,
           },
         });
       }
 
-      // Sinkronkan statistik & utang pelanggan
       const custDeltas = new Map<string, { pembelian: number; transaksi: number; utang: number }>();
       if (target.customerId) {
         custDeltas.set(target.customerId, {
@@ -2322,97 +1866,171 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           utang: curr.utang + (input.metodePembayaran === 'Utang / Kasbon' ? newTotalHarga : 0),
         });
       }
+      const custUpdates = new Map<
+        string,
+        { totalPembelian: number; jumlahTransaksi: number; totalUtang: number }
+      >();
       for (const [cId, delta] of custDeltas.entries()) {
         const cust = data.customers.find((c) => c.id === cId);
         if (!cust) continue;
-        ops.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'customers', cust.id),
-          mergeUpdate: true,
-          data: {
-            totalPembelian: Math.max(0, cust.totalPembelian + delta.pembelian),
-            jumlahTransaksi: Math.max(0, cust.jumlahTransaksi + delta.transaksi),
-            totalUtang: Math.max(0, cust.totalUtang + delta.utang),
-            updatedAt: serverTimestamp(),
-          },
-        });
+        const nextVals = {
+          totalPembelian: Math.max(0, cust.totalPembelian + delta.pembelian),
+          jumlahTransaksi: Math.max(0, cust.jumlahTransaksi + delta.transaksi),
+          totalUtang: Math.max(0, cust.totalUtang + delta.utang),
+        };
+        custUpdates.set(cust.id, nextVals);
+        ops.push({ type: 'update', col: 'customers', id: cust.id, data: nextVals });
       }
 
-      // Sinkronkan debtRecords terkait saleId
-      const linkedDebts = data.debtRecords.filter((d) => d.saleId === saleId);
-      for (const d of linkedDebts) {
-        ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'debtRecords', d.id) });
+      const linkedDebtIds = new Set(
+        data.debtRecords.filter((d) => d.saleId === saleId).map((d) => d.id)
+      );
+      for (const debtId of linkedDebtIds) {
+        ops.push({ type: 'delete', col: 'debtRecords', id: debtId });
       }
+      let addedDebt: DebtRecord | null = null;
       if (customer && input.metodePembayaran === 'Utang / Kasbon' && newTotalHarga > 0) {
+        const debtId = generateId('debt');
+        addedDebt = {
+          id: debtId,
+          customerId: customer.id,
+          customerName: clip(customer.nama, 120),
+          tipe: 'tambah_utang',
+          jumlah: newTotalHarga,
+          metode: 'Utang / Kasbon',
+          catatan: clip(`Transaksi penjualan ${target.nomorInvoice}`, 300),
+          tanggal: nowIso,
+          saleId,
+        };
         ops.push({
           type: 'set',
-          ref: doc(db, 'users', uid, 'debtRecords', generateId('debt')),
+          col: 'debtRecords',
+          id: debtId,
           data: {
             ownerId: uid,
             customerId: customer.id,
-            customerName: clip(customer.nama, 120),
+            customerName: addedDebt.customerName,
             tipe: 'tambah_utang',
             jumlah: newTotalHarga,
             metode: 'Utang / Kasbon',
-            catatan: clip(`Transaksi penjualan ${target.nomorInvoice}`, 300),
+            catatan: addedDebt.catatan,
             tanggal: nowIso,
             saleId,
-            createdAt: serverTimestamp(),
           },
         });
       }
 
-      // Sinkronkan finance terkait saleId
       const linkedFinance = data.finance.filter((f) => f.referensiId === saleId);
+      const removedFinIds = new Set<string>();
+      let updatedFin: { id: string; fields: Partial<FinanceEntry> } | null = null;
+      let addedFin: FinanceEntry | null = null;
+
       if (input.metodePembayaran !== 'Utang / Kasbon' && newTotalHarga > 0) {
+        const desc = clip(`Penjualan ${target.nomorInvoice} (${newCustomerName})`, 300);
         if (linkedFinance.length > 0) {
-          ops.push({
-            type: 'set',
-            ref: doc(db, 'users', uid, 'finance', linkedFinance[0].id),
-            mergeUpdate: true,
-            data: {
+          updatedFin = {
+            id: linkedFinance[0].id,
+            fields: {
               tanggal: dateOnly,
               tipe: 'pemasukan',
               kategori: 'Penjualan Produk',
-              deskripsi: clip(`Penjualan ${target.nomorInvoice} (${newCustomerName})`, 300),
+              deskripsi: desc,
               jumlah: newTotalHarga,
               metode: input.metodePembayaran,
             },
+          };
+          ops.push({
+            type: 'update',
+            col: 'finance',
+            id: linkedFinance[0].id,
+            data: updatedFin.fields as Record<string, unknown>,
           });
           for (let i = 1; i < linkedFinance.length; i++) {
-            ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', linkedFinance[i].id) });
+            removedFinIds.add(linkedFinance[i].id);
+            ops.push({ type: 'delete', col: 'finance', id: linkedFinance[i].id });
           }
         } else {
+          const finId = generateId('fin');
+          addedFin = {
+            id: finId,
+            tanggal: dateOnly,
+            tipe: 'pemasukan',
+            kategori: 'Penjualan Produk',
+            deskripsi: desc,
+            jumlah: newTotalHarga,
+            metode: input.metodePembayaran,
+            referensiId: saleId,
+          };
           ops.push({
             type: 'set',
-            ref: doc(db, 'users', uid, 'finance', generateId('fin')),
+            col: 'finance',
+            id: finId,
             data: {
               ownerId: uid,
               tanggal: dateOnly,
               tipe: 'pemasukan',
               kategori: 'Penjualan Produk',
-              deskripsi: clip(`Penjualan ${target.nomorInvoice} (${newCustomerName})`, 300),
+              deskripsi: desc,
               jumlah: newTotalHarga,
               metode: input.metodePembayaran,
               referensiId: saleId,
-              createdAt: serverTimestamp(),
             },
           });
         }
       } else {
         for (const fin of linkedFinance) {
-          ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', fin.id) });
+          removedFinIds.add(fin.id);
+          ops.push({ type: 'delete', col: 'finance', id: fin.id });
         }
       }
 
-      runAsyncWrite(OperationType.UPDATE, `users/${uid}/sales/${saleId}`, async () => {
-        await commitInChunks(ops);
+      setData((prev) => {
+        let nextFin = prev.finance
+          .filter((f) => !removedFinIds.has(f.id))
+          .map((f) => (updatedFin && f.id === updatedFin.id ? { ...f, ...updatedFin.fields } : f));
+        if (addedFin) nextFin = [addedFin, ...nextFin];
+
+        let nextDebts = prev.debtRecords.filter((d) => !linkedDebtIds.has(d.id));
+        if (addedDebt) nextDebts = [addedDebt, ...nextDebts];
+
+        return {
+          ...prev,
+          lastUpdated: updateNow,
+          sales: prev.sales.map((s) =>
+            s.id === saleId
+              ? {
+                  ...s,
+                  tanggal: clip(nowIso, 40, target.tanggal),
+                  customerId: customer?.id || undefined,
+                  customerName: newCustomerName,
+                  items: nextSaleItems,
+                  totalHarga: newTotalHarga,
+                  totalModal: newTotalModal,
+                  totalKeuntungan: newTotalKeuntungan,
+                  metodePembayaran: input.metodePembayaran,
+                  catatan: cleanCatatan,
+                }
+              : s
+          ),
+          products: prev.products.map((p) =>
+            prodNextStok.has(p.id)
+              ? { ...p, stok: prodNextStok.get(p.id)!, updatedAt: updateNow }
+              : p
+          ),
+          stockHistory: [...newHistList, ...prev.stockHistory],
+          customers: prev.customers.map((c) =>
+            custUpdates.has(c.id) ? { ...c, ...custUpdates.get(c.id)! } : c
+          ),
+          debtRecords: nextDebts,
+          finance: nextFin,
+        };
       });
 
+      commitOps(ops);
       notify('success', `Transaksi ${target.nomorInvoice} diperbarui`);
       return { ok: true };
     },
-    [data.customers, data.debtRecords, data.finance, data.products, data.sales, notify, runAsyncWrite, user]
+    [commitOps, data.customers, data.debtRecords, data.finance, data.products, data.sales, notify, user]
   );
 
   const deleteSale = useCallback(
@@ -2424,12 +2042,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: false };
       }
 
-      const uid = user.uid;
-      const ops: BatchOp[] = [
-        { type: 'delete', ref: doc(db, 'users', uid, 'sales', saleId) },
-      ];
+      const ops: ServerBatchOp[] = [{ type: 'delete', col: 'sales', id: saleId }];
+      const prodNextStok = new Map<string, number>();
+      let custPatch: {
+        id: string;
+        totalPembelian: number;
+        jumlahTransaksi: number;
+        totalUtang: number;
+      } | null = null;
 
-      // Jika transaksi masih selesai, kembalikan stok & sesuaikan data pelanggan
       if (target.status === 'selesai') {
         const qtyByProd = new Map<string, number>();
         for (const item of target.items) {
@@ -2438,49 +2059,75 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         for (const [prodId, qty] of qtyByProd.entries()) {
           const prod = data.products.find((p) => p.id === prodId);
           if (!prod) continue;
-          ops.push({
-            type: 'set',
-            ref: doc(db, 'users', uid, 'products', prod.id),
-            mergeUpdate: true,
-            data: {
-              stok: prod.stok + qty,
-              updatedAt: serverTimestamp(),
-            },
-          });
+          const nextStok = prod.stok + qty;
+          prodNextStok.set(prod.id, nextStok);
+          ops.push({ type: 'update', col: 'products', id: prod.id, data: { stok: nextStok } });
         }
 
         if (target.customerId) {
           const customer = data.customers.find((c) => c.id === target.customerId);
           if (customer) {
+            custPatch = {
+              id: customer.id,
+              totalPembelian: Math.max(0, customer.totalPembelian - target.totalHarga),
+              jumlahTransaksi: Math.max(0, customer.jumlahTransaksi - 1),
+              totalUtang:
+                target.metodePembayaran === 'Utang / Kasbon'
+                  ? Math.max(0, customer.totalUtang - target.totalHarga)
+                  : customer.totalUtang,
+            };
             ops.push({
-              type: 'set',
-              ref: doc(db, 'users', uid, 'customers', customer.id),
-              mergeUpdate: true,
+              type: 'update',
+              col: 'customers',
+              id: customer.id,
               data: {
-                totalPembelian: Math.max(0, customer.totalPembelian - target.totalHarga),
-                jumlahTransaksi: Math.max(0, customer.jumlahTransaksi - 1),
-                totalUtang:
-                  target.metodePembayaran === 'Utang / Kasbon'
-                    ? Math.max(0, customer.totalUtang - target.totalHarga)
-                    : customer.totalUtang,
-                updatedAt: serverTimestamp(),
+                totalPembelian: custPatch.totalPembelian,
+                jumlahTransaksi: custPatch.jumlahTransaksi,
+                totalUtang: custPatch.totalUtang,
               },
             });
           }
         }
       }
 
-      for (const dr of data.debtRecords.filter((d) => d.saleId === saleId)) {
-        ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'debtRecords', dr.id) });
+      const debtIds = new Set(
+        data.debtRecords.filter((d) => d.saleId === saleId).map((d) => d.id)
+      );
+      for (const drId of debtIds) {
+        ops.push({ type: 'delete', col: 'debtRecords', id: drId });
       }
-      for (const fin of data.finance.filter((f) => f.referensiId === saleId)) {
-        ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', fin.id) });
+      const finIds = new Set(
+        data.finance.filter((f) => f.referensiId === saleId).map((f) => f.id)
+      );
+      for (const finId of finIds) {
+        ops.push({ type: 'delete', col: 'finance', id: finId });
       }
 
-      runAsyncWrite(OperationType.DELETE, `users/${uid}/sales/${saleId}`, async () => {
-        await commitInChunks(ops);
-      });
+      const nowIso = new Date().toISOString();
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: nowIso,
+        sales: prev.sales.filter((s) => s.id !== saleId),
+        products: prev.products.map((p) =>
+          prodNextStok.has(p.id) ? { ...p, stok: prodNextStok.get(p.id)!, updatedAt: nowIso } : p
+        ),
+        customers: custPatch
+          ? prev.customers.map((c) =>
+              c.id === custPatch!.id
+                ? {
+                    ...c,
+                    totalPembelian: custPatch!.totalPembelian,
+                    jumlahTransaksi: custPatch!.jumlahTransaksi,
+                    totalUtang: custPatch!.totalUtang,
+                  }
+                : c
+            )
+          : prev.customers,
+        debtRecords: prev.debtRecords.filter((d) => !debtIds.has(d.id)),
+        finance: prev.finance.filter((f) => !finIds.has(f.id)),
+      }));
 
+      commitOps(ops);
       notify(
         'success',
         `Penjualan ${target.nomorInvoice} dihapus`,
@@ -2490,34 +2137,44 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
       return { ok: true };
     },
-    [data.customers, data.debtRecords, data.finance, data.products, data.sales, notify, runAsyncWrite, user]
+    [commitOps, data.customers, data.debtRecords, data.finance, data.products, data.sales, notify, user]
   );
 
   const deleteCancelledSales = useCallback((): ActionResult => {
     if (!user) return { ok: false };
     const cancelled = data.sales.filter((s) => s.status === 'dibatalkan');
     if (cancelled.length === 0) return { ok: true };
-    const uid = user.uid;
     const cancelledIds = new Set(cancelled.map((s) => s.id));
-    const ops: BatchOp[] = [];
+    const ops: ServerBatchOp[] = [];
 
     for (const s of cancelled) {
-      ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'sales', s.id) });
+      ops.push({ type: 'delete', col: 'sales', id: s.id });
     }
-    for (const dr of data.debtRecords.filter((d) => d.saleId && cancelledIds.has(d.saleId))) {
-      ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'debtRecords', dr.id) });
+    const debtIds = new Set(
+      data.debtRecords.filter((d) => d.saleId && cancelledIds.has(d.saleId)).map((d) => d.id)
+    );
+    for (const drId of debtIds) {
+      ops.push({ type: 'delete', col: 'debtRecords', id: drId });
     }
-    for (const fin of data.finance.filter((f) => f.referensiId && cancelledIds.has(f.referensiId))) {
-      ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', fin.id) });
+    const finIds = new Set(
+      data.finance.filter((f) => f.referensiId && cancelledIds.has(f.referensiId)).map((f) => f.id)
+    );
+    for (const finId of finIds) {
+      ops.push({ type: 'delete', col: 'finance', id: finId });
     }
 
-    runAsyncWrite(OperationType.DELETE, `users/${uid}/sales`, async () => {
-      await commitInChunks(ops);
-    });
+    setData((prev) => ({
+      ...prev,
+      lastUpdated: new Date().toISOString(),
+      sales: prev.sales.filter((s) => !cancelledIds.has(s.id)),
+      debtRecords: prev.debtRecords.filter((d) => !debtIds.has(d.id)),
+      finance: prev.finance.filter((f) => !finIds.has(f.id)),
+    }));
 
+    commitOps(ops);
     notify('success', `${cancelled.length} transaksi dibatalkan telah dihapus`);
     return { ok: true };
-  }, [data.debtRecords, data.finance, data.sales, notify, runAsyncWrite, user]);
+  }, [commitOps, data.debtRecords, data.finance, data.sales, notify, user]);
 
   // --- PELANGGAN & UTANG ---
   const addCustomer = useCallback(
@@ -2531,27 +2188,52 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       const uid = user.uid;
       const custId = generateId('cust');
+      const nowIso = new Date().toISOString();
       const nama = clip(input.nama, 120);
+      const kontak = clip(input.kontak, 40);
+      const alamat = clip(input.alamat, 240);
+      const catatan = clip(input.catatan, 300);
 
-      runAsyncWrite(OperationType.CREATE, `users/${uid}/customers/${custId}`, async () => {
-        await setDoc(doc(db, 'users', uid, 'customers', custId), {
-          ownerId: uid,
-          nama,
-          kontak: clip(input.kontak, 40),
-          alamat: clip(input.alamat, 240),
-          catatan: clip(input.catatan, 300),
-          totalPembelian: 0,
-          jumlahTransaksi: 0,
-          totalUtang: 0,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      });
+      const newCustomer: Customer = {
+        id: custId,
+        nama,
+        kontak,
+        alamat,
+        catatan,
+        totalPembelian: 0,
+        jumlahTransaksi: 0,
+        totalUtang: 0,
+        createdAt: nowIso,
+      };
+
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: nowIso,
+        customers: [newCustomer, ...prev.customers],
+      }));
+
+      commitOps([
+        {
+          type: 'set',
+          col: 'customers',
+          id: custId,
+          data: {
+            ownerId: uid,
+            nama,
+            kontak,
+            alamat,
+            catatan,
+            totalPembelian: 0,
+            jumlahTransaksi: 0,
+            totalUtang: 0,
+          },
+        },
+      ]);
 
       notify('success', 'Pelanggan ditambahkan', `${nama} berhasil disimpan.`);
       return { ok: true };
     },
-    [notify, runAsyncWrite, user]
+    [commitOps, notify, user]
   );
 
   const updateCustomer = useCallback(
@@ -2559,22 +2241,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!user) return { ok: false };
       const existing = data.customers.find((c) => c.id === id);
       if (!existing) return { ok: false };
-      const uid = user.uid;
 
-      runAsyncWrite(OperationType.UPDATE, `users/${uid}/customers/${id}`, async () => {
-        await updateDoc(doc(db, 'users', uid, 'customers', id), {
-          nama: clip(input.nama ?? existing.nama, 120, existing.nama),
-          kontak: clip(input.kontak ?? existing.kontak, 40),
-          alamat: clip(input.alamat ?? existing.alamat, 240),
-          catatan: clip(input.catatan ?? existing.catatan, 300),
-          updatedAt: serverTimestamp(),
-        });
-      });
+      const fields = {
+        nama: clip(input.nama ?? existing.nama, 120, existing.nama),
+        kontak: clip(input.kontak ?? existing.kontak, 40),
+        alamat: clip(input.alamat ?? existing.alamat, 240),
+        catatan: clip(input.catatan ?? existing.catatan, 300),
+      };
 
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        customers: prev.customers.map((c) => (c.id === id ? { ...c, ...fields } : c)),
+      }));
+
+      commitOps([{ type: 'update', col: 'customers', id, data: fields }]);
       notify('success', 'Data pelanggan diperbarui');
       return { ok: true };
     },
-    [data.customers, notify, runAsyncWrite, user]
+    [commitOps, data.customers, notify, user]
   );
 
   const deleteCustomer = useCallback(
@@ -2582,16 +2267,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!user) return { ok: false };
       const target = data.customers.find((c) => c.id === id);
       if (!target) return { ok: false };
-      const uid = user.uid;
 
-      runAsyncWrite(OperationType.DELETE, `users/${uid}/customers/${id}`, async () => {
-        await deleteDoc(doc(db, 'users', uid, 'customers', id));
-      });
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        customers: prev.customers.filter((c) => c.id !== id),
+      }));
 
+      commitOps([{ type: 'delete', col: 'customers', id }]);
       notify('success', 'Pelanggan dihapus', `${target.nama} telah dihapus.`);
       return { ok: true };
     },
-    [data.customers, notify, runAsyncWrite, user]
+    [commitOps, data.customers, notify, user]
   );
 
   const recordDebtTransaction = useCallback(
@@ -2621,44 +2308,85 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         tipe === 'tambah_utang'
           ? customer.totalUtang + jumlah
           : Math.max(0, customer.totalUtang - jumlah);
+      const cleanMetode = clip(metode, 60, 'Tunai');
+      const cleanCatatan = clip(
+        catatan.trim() || (tipe === 'bayar_utang' ? 'Pembayaran utang' : 'Pencatatan utang'),
+        300
+      );
 
-      runAsyncWrite(OperationType.CREATE, `users/${uid}/debtRecords/${recordId}`, async () => {
-        const batch = writeBatch(db);
-        batch.update(doc(db, 'users', uid, 'customers', customerId), {
-          totalUtang: nextUtang,
-          updatedAt: serverTimestamp(),
-        });
-        batch.set(doc(db, 'users', uid, 'debtRecords', recordId), {
-          ownerId: uid,
-          customerId: customer.id,
-          customerName: clip(customer.nama, 120),
-          tipe,
-          jumlah,
-          metode: clip(metode, 60, 'Tunai'),
-          catatan: clip(
-            catatan.trim() || (tipe === 'bayar_utang' ? 'Pembayaran utang' : 'Pencatatan utang'),
-            300
-          ),
-          tanggal: nowIso,
-          saleId: '',
-          createdAt: serverTimestamp(),
-        });
-        if (tipe === 'bayar_utang') {
-          batch.set(doc(db, 'users', uid, 'finance', generateId('fin')), {
+      const newDebt: DebtRecord = {
+        id: recordId,
+        customerId: customer.id,
+        customerName: clip(customer.nama, 120),
+        tipe,
+        jumlah,
+        metode: cleanMetode,
+        catatan: cleanCatatan,
+        tanggal: nowIso,
+      };
+
+      const ops: ServerBatchOp[] = [
+        { type: 'update', col: 'customers', id: customerId, data: { totalUtang: nextUtang } },
+        {
+          type: 'set',
+          col: 'debtRecords',
+          id: recordId,
+          data: {
             ownerId: uid,
-            tanggal: toISODateLocal(new Date()),
+            customerId: customer.id,
+            customerName: newDebt.customerName,
+            tipe,
+            jumlah,
+            metode: cleanMetode,
+            catatan: cleanCatatan,
+            tanggal: nowIso,
+            saleId: '',
+          },
+        },
+      ];
+
+      let newFin: FinanceEntry | null = null;
+      if (tipe === 'bayar_utang') {
+        const finId = generateId('fin');
+        const dateOnly = toISODateLocal(new Date());
+        newFin = {
+          id: finId,
+          tanggal: dateOnly,
+          tipe: 'pemasukan',
+          kategori: 'Pelunasan Piutang',
+          deskripsi: clip(`Pembayaran utang dari ${customer.nama}`, 300),
+          jumlah,
+          metode: cleanMetode,
+          referensiId: recordId,
+        };
+        ops.push({
+          type: 'set',
+          col: 'finance',
+          id: finId,
+          data: {
+            ownerId: uid,
+            tanggal: dateOnly,
             tipe: 'pemasukan',
             kategori: 'Pelunasan Piutang',
-            deskripsi: clip(`Pembayaran utang dari ${customer.nama}`, 300),
+            deskripsi: newFin.deskripsi,
             jumlah,
-            metode: clip(metode, 60, 'Tunai'),
+            metode: cleanMetode,
             referensiId: recordId,
-            createdAt: serverTimestamp(),
-          });
-        }
-        await batch.commit();
-      });
+          },
+        });
+      }
 
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: nowIso,
+        customers: prev.customers.map((c) =>
+          c.id === customerId ? { ...c, totalUtang: nextUtang } : c
+        ),
+        debtRecords: [newDebt, ...prev.debtRecords],
+        finance: newFin ? [newFin, ...prev.finance] : prev.finance,
+      }));
+
+      commitOps(ops);
       notify(
         'success',
         tipe === 'bayar_utang' ? 'Pembayaran utang dicatat' : 'Catatan utang ditambahkan',
@@ -2666,7 +2394,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
       return { ok: true };
     },
-    [data.customers, notify, runAsyncWrite, user]
+    [commitOps, data.customers, notify, user]
   );
 
   const updateDebtRecord = useCallback(
@@ -2682,36 +2410,29 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: false };
       }
       const customer = data.customers.find((c) => c.id === record.customerId);
-      const uid = user.uid;
       const nextTanggal = clip(input.tanggal, 40, record.tanggal);
       const nextMetode = clip(input.metode, 60, record.metode || 'Tunai');
       const nextCatatan = clip(input.catatan, 300, '');
 
-      const ops: BatchOp[] = [];
+      const ops: ServerBatchOp[] = [];
+      let nextUtang: number | null = null;
       if (customer) {
-        const nextUtang =
+        const computed =
           record.tipe === 'tambah_utang'
             ? Math.max(0, customer.totalUtang - record.jumlah + input.jumlah)
             : customer.totalUtang + record.jumlah - input.jumlah;
-        if (nextUtang < 0) {
+        if (computed < 0) {
           notify('error', 'Nominal pembayaran melebihi sisa utang pelanggan');
           return { ok: false };
         }
-        ops.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'customers', customer.id),
-          mergeUpdate: true,
-          data: {
-            totalUtang: nextUtang,
-            updatedAt: serverTimestamp(),
-          },
-        });
+        nextUtang = computed;
+        ops.push({ type: 'update', col: 'customers', id: customer.id, data: { totalUtang: computed } });
       }
 
       ops.push({
-        type: 'set',
-        ref: doc(db, 'users', uid, 'debtRecords', id),
-        mergeUpdate: true,
+        type: 'update',
+        col: 'debtRecords',
+        id,
         data: {
           jumlah: input.jumlah,
           metode: nextMetode,
@@ -2720,11 +2441,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         },
       });
 
+      const linkedFinIds = new Set<string>();
       for (const fin of data.finance.filter((f) => f.referensiId === id)) {
+        linkedFinIds.add(fin.id);
         ops.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'finance', fin.id),
-          mergeUpdate: true,
+          type: 'update',
+          col: 'finance',
+          id: fin.id,
           data: {
             tanggal: nextTanggal.slice(0, 10),
             jumlah: input.jumlah,
@@ -2733,14 +2456,43 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
       }
 
-      runAsyncWrite(OperationType.UPDATE, `users/${uid}/debtRecords/${id}`, async () => {
-        await commitInChunks(ops);
-      });
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        customers:
+          customer && nextUtang !== null
+            ? prev.customers.map((c) =>
+                c.id === customer.id ? { ...c, totalUtang: nextUtang! } : c
+              )
+            : prev.customers,
+        debtRecords: prev.debtRecords.map((d) =>
+          d.id === id
+            ? {
+                ...d,
+                jumlah: input.jumlah,
+                metode: nextMetode,
+                catatan: nextCatatan,
+                tanggal: nextTanggal,
+              }
+            : d
+        ),
+        finance: prev.finance.map((f) =>
+          linkedFinIds.has(f.id)
+            ? {
+                ...f,
+                tanggal: nextTanggal.slice(0, 10),
+                jumlah: input.jumlah,
+                metode: nextMetode,
+              }
+            : f
+        ),
+      }));
 
+      commitOps(ops);
       notify('success', 'Riwayat utang diperbarui');
       return { ok: true };
     },
-    [data.customers, data.debtRecords, data.finance, notify, runAsyncWrite, user]
+    [commitOps, data.customers, data.debtRecords, data.finance, notify, user]
   );
 
   const deleteDebtRecord = useCallback(
@@ -2749,40 +2501,47 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const record = data.debtRecords.find((d) => d.id === id);
       if (!record) return { ok: false };
       const customer = data.customers.find((c) => c.id === record.customerId);
-      const uid = user.uid;
 
-      const ops: BatchOp[] = [
-        { type: 'delete', ref: doc(db, 'users', uid, 'debtRecords', id) },
-      ];
-
+      const ops: ServerBatchOp[] = [{ type: 'delete', col: 'debtRecords', id }];
+      let nextUtang: number | null = null;
       if (customer) {
-        const nextUtang =
+        nextUtang =
           record.tipe === 'tambah_utang'
             ? Math.max(0, customer.totalUtang - record.jumlah)
             : customer.totalUtang + record.jumlah;
         ops.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'customers', customer.id),
-          mergeUpdate: true,
-          data: {
-            totalUtang: nextUtang,
-            updatedAt: serverTimestamp(),
-          },
+          type: 'update',
+          col: 'customers',
+          id: customer.id,
+          data: { totalUtang: nextUtang },
         });
       }
 
-      for (const fin of data.finance.filter((f) => f.referensiId === id)) {
-        ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', fin.id) });
+      const finIds = new Set(
+        data.finance.filter((f) => f.referensiId === id).map((f) => f.id)
+      );
+      for (const finId of finIds) {
+        ops.push({ type: 'delete', col: 'finance', id: finId });
       }
 
-      runAsyncWrite(OperationType.DELETE, `users/${uid}/debtRecords/${id}`, async () => {
-        await commitInChunks(ops);
-      });
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        customers:
+          customer && nextUtang !== null
+            ? prev.customers.map((c) =>
+                c.id === customer.id ? { ...c, totalUtang: nextUtang! } : c
+              )
+            : prev.customers,
+        debtRecords: prev.debtRecords.filter((d) => d.id !== id),
+        finance: prev.finance.filter((f) => !finIds.has(f.id)),
+      }));
 
+      commitOps(ops);
       notify('success', 'Catatan utang dihapus');
       return { ok: true };
     },
-    [data.customers, data.debtRecords, data.finance, notify, runAsyncWrite, user]
+    [commitOps, data.customers, data.debtRecords, data.finance, notify, user]
   );
 
   // --- PEMASOK ---
@@ -2795,29 +2554,52 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       const uid = user.uid;
       const supId = generateId('sup');
+      const nowIso = new Date().toISOString();
       const nama = clip(input.nama, 120);
+      const kontak = clip(input.kontak, 40);
+      const alamat = clip(input.alamat, 240);
+      const catatan = clip(input.catatan, 300);
       const produkDisediakan = (input.produkDisediakan || [])
         .slice(0, 50)
         .map((x) => clip(x, 100))
         .filter(Boolean);
 
-      runAsyncWrite(OperationType.CREATE, `users/${uid}/suppliers/${supId}`, async () => {
-        await setDoc(doc(db, 'users', uid, 'suppliers', supId), {
-          ownerId: uid,
-          nama,
-          kontak: clip(input.kontak, 40),
-          alamat: clip(input.alamat, 240),
-          produkDisediakan,
-          catatan: clip(input.catatan, 300),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      });
+      const newSup: Supplier = {
+        id: supId,
+        nama,
+        kontak,
+        alamat,
+        produkDisediakan,
+        catatan,
+        createdAt: nowIso,
+      };
+
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: nowIso,
+        suppliers: [newSup, ...prev.suppliers],
+      }));
+
+      commitOps([
+        {
+          type: 'set',
+          col: 'suppliers',
+          id: supId,
+          data: {
+            ownerId: uid,
+            nama,
+            kontak,
+            alamat,
+            produkDisediakan,
+            catatan,
+          },
+        },
+      ]);
 
       notify('success', 'Pemasok ditambahkan', nama);
       return { ok: true };
     },
-    [notify, runAsyncWrite, user]
+    [commitOps, notify, user]
   );
 
   const updateSupplier = useCallback(
@@ -2825,27 +2607,30 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!user) return { ok: false };
       const existing = data.suppliers.find((s) => s.id === id);
       if (!existing) return { ok: false };
-      const uid = user.uid;
       const produkDisediakan = (input.produkDisediakan ?? existing.produkDisediakan)
         .slice(0, 50)
         .map((x) => clip(x, 100))
         .filter(Boolean);
 
-      runAsyncWrite(OperationType.UPDATE, `users/${uid}/suppliers/${id}`, async () => {
-        await updateDoc(doc(db, 'users', uid, 'suppliers', id), {
-          nama: clip(input.nama ?? existing.nama, 120, existing.nama),
-          kontak: clip(input.kontak ?? existing.kontak, 40),
-          alamat: clip(input.alamat ?? existing.alamat, 240),
-          produkDisediakan,
-          catatan: clip(input.catatan ?? existing.catatan, 300),
-          updatedAt: serverTimestamp(),
-        });
-      });
+      const fields = {
+        nama: clip(input.nama ?? existing.nama, 120, existing.nama),
+        kontak: clip(input.kontak ?? existing.kontak, 40),
+        alamat: clip(input.alamat ?? existing.alamat, 240),
+        produkDisediakan,
+        catatan: clip(input.catatan ?? existing.catatan, 300),
+      };
 
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        suppliers: prev.suppliers.map((s) => (s.id === id ? { ...s, ...fields } : s)),
+      }));
+
+      commitOps([{ type: 'update', col: 'suppliers', id, data: fields }]);
       notify('success', 'Data pemasok diperbarui');
       return { ok: true };
     },
-    [data.suppliers, notify, runAsyncWrite, user]
+    [commitOps, data.suppliers, notify, user]
   );
 
   const deleteSupplier = useCallback(
@@ -2853,16 +2638,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!user) return { ok: false };
       const target = data.suppliers.find((s) => s.id === id);
       if (!target) return { ok: false };
-      const uid = user.uid;
 
-      runAsyncWrite(OperationType.DELETE, `users/${uid}/suppliers/${id}`, async () => {
-        await deleteDoc(doc(db, 'users', uid, 'suppliers', id));
-      });
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        suppliers: prev.suppliers.filter((s) => s.id !== id),
+      }));
 
+      commitOps([{ type: 'delete', col: 'suppliers', id }]);
       notify('success', 'Pemasok dihapus', target.nama);
       return { ok: true };
     },
-    [data.suppliers, notify, runAsyncWrite, user]
+    [commitOps, data.suppliers, notify, user]
   );
 
   // --- PEMBELIAN ---
@@ -2910,70 +2697,134 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const nomorPO = generateDocNumber('PO');
       const purchaseId = generateId('pur');
       const uid = user.uid;
+      const cleanMetode = clip(input.metodePembayaran, 60, 'Tunai');
+      const cleanCatatan = clip(input.catatan, 300);
 
-      runAsyncWrite(OperationType.CREATE, `users/${uid}/purchases/${purchaseId}`, async () => {
-        const batch = writeBatch(db);
+      const newPurchase: Purchase = {
+        id: purchaseId,
+        nomorPO,
+        tanggal: nowIso,
+        supplierId: supplier.id,
+        supplierName: clip(supplier.nama, 120),
+        items: purchaseItems,
+        totalBiaya,
+        metodePembayaran: cleanMetode,
+        catatan: cleanCatatan,
+      };
 
-        batch.set(doc(db, 'users', uid, 'purchases', purchaseId), {
-          ownerId: uid,
-          nomorPO,
+      const ops: ServerBatchOp[] = [
+        {
+          type: 'set',
+          col: 'purchases',
+          id: purchaseId,
+          data: {
+            ownerId: uid,
+            nomorPO,
+            tanggal: nowIso,
+            supplierId: supplier.id,
+            supplierName: newPurchase.supplierName,
+            items: purchaseItems,
+            totalBiaya,
+            metodePembayaran: cleanMetode,
+            catatan: cleanCatatan,
+          },
+        },
+      ];
+
+      const prodUpdates = new Map<string, { stok: number; hargaModal?: number }>();
+      const newHistList: StockHistory[] = [];
+      for (const item of purchaseItems) {
+        const prod = productMap.get(item.productId)!;
+        const currStok = prodUpdates.has(prod.id) ? prodUpdates.get(prod.id)!.stok : prod.stok;
+        const nextStok = currStok + item.qty;
+        prodUpdates.set(
+          prod.id,
+          input.updateHargaModal
+            ? { stok: nextStok, hargaModal: item.hargaBeliSatuan }
+            : { stok: nextStok }
+        );
+
+        const histId = generateId('stk');
+        const histItem: StockHistory = {
+          id: histId,
+          productId: prod.id,
+          productName: item.productName,
+          tipe: 'masuk',
+          jumlah: item.qty,
+          stokSebelum: currStok,
+          stokSesudah: nextStok,
+          referensi: nomorPO,
+          catatan: clip(`Pembelian dari ${supplier.nama}`, 300),
           tanggal: nowIso,
-          supplierId: supplier.id,
-          supplierName: clip(supplier.nama, 120),
-          items: purchaseItems,
-          totalBiaya,
-          metodePembayaran: clip(input.metodePembayaran, 60, 'Tunai'),
-          catatan: clip(input.catatan, 300),
-          createdAt: serverTimestamp(),
-        });
-
-        for (const item of purchaseItems) {
-          const prod = productMap.get(item.productId)!;
-          const nextStok = prod.stok + item.qty;
-          const prodUpdate: Record<string, FieldValue | number> = input.updateHargaModal
-            ? {
-                stok: nextStok,
-                hargaModal: item.hargaBeliSatuan,
-                updatedAt: serverTimestamp(),
-              }
-            : {
-                stok: nextStok,
-                updatedAt: serverTimestamp(),
-              };
-
-          batch.update(doc(db, 'users', uid, 'products', prod.id), prodUpdate);
-          batch.set(doc(db, 'users', uid, 'stockHistory', generateId('stk')), {
+        };
+        newHistList.push(histItem);
+        ops.push({
+          type: 'set',
+          col: 'stockHistory',
+          id: histId,
+          data: {
             ownerId: uid,
             productId: prod.id,
             productName: item.productName,
             tipe: 'masuk',
             jumlah: item.qty,
-            stokSebelum: prod.stok,
+            stokSebelum: currStok,
             stokSesudah: nextStok,
             referensi: nomorPO,
-            catatan: clip(`Pembelian dari ${supplier.nama}`, 300),
+            catatan: histItem.catatan,
             tanggal: nowIso,
-            createdAt: serverTimestamp(),
-          });
-        }
+          },
+        });
+      }
 
-        if (totalBiaya > 0) {
-          batch.set(doc(db, 'users', uid, 'finance', generateId('fin')), {
+      for (const [prodId, patch] of prodUpdates.entries()) {
+        ops.push({ type: 'update', col: 'products', id: prodId, data: patch });
+      }
+
+      let newFin: FinanceEntry | null = null;
+      if (totalBiaya > 0) {
+        const finId = generateId('fin');
+        newFin = {
+          id: finId,
+          tanggal: dateOnly,
+          tipe: 'pengeluaran',
+          kategori: 'Pembelian Stok',
+          deskripsi: clip(`Pembelian ${nomorPO} (${supplier.nama})`, 300),
+          jumlah: totalBiaya,
+          metode: cleanMetode,
+          referensiId: purchaseId,
+        };
+        ops.push({
+          type: 'set',
+          col: 'finance',
+          id: finId,
+          data: {
             ownerId: uid,
             tanggal: dateOnly,
             tipe: 'pengeluaran',
             kategori: 'Pembelian Stok',
-            deskripsi: clip(`Pembelian ${nomorPO} (${supplier.nama})`, 300),
+            deskripsi: newFin.deskripsi,
             jumlah: totalBiaya,
-            metode: clip(input.metodePembayaran, 60, 'Tunai'),
+            metode: cleanMetode,
             referensiId: purchaseId,
-            createdAt: serverTimestamp(),
-          });
-        }
+          },
+        });
+      }
 
-        await batch.commit();
-      });
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: nowIso,
+        purchases: [newPurchase, ...prev.purchases].sort((a, b) =>
+          b.tanggal.localeCompare(a.tanggal)
+        ),
+        products: prev.products.map((p) =>
+          prodUpdates.has(p.id) ? { ...p, ...prodUpdates.get(p.id)!, updatedAt: nowIso } : p
+        ),
+        stockHistory: [...newHistList, ...prev.stockHistory],
+        finance: newFin ? [newFin, ...prev.finance] : prev.finance,
+      }));
 
+      commitOps(ops);
       notify(
         'success',
         `Pembelian ${nomorPO} dicatat`,
@@ -2981,7 +2832,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
       return { ok: true };
     },
-    [data.products, data.suppliers, notify, runAsyncWrite, user]
+    [commitOps, data.products, data.suppliers, notify, user]
   );
 
   const updatePurchase = useCallback(
@@ -3044,24 +2895,27 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const nowIso = input.tanggal ? new Date(input.tanggal).toISOString() : target.tanggal;
       const dateOnly = nowIso.slice(0, 10);
       const uid = user.uid;
+      const cleanMetode = clip(input.metodePembayaran, 60, 'Tunai');
+      const cleanCatatan = clip(input.catatan, 300);
 
-      const ops: BatchOp[] = [
+      const ops: ServerBatchOp[] = [
         {
-          type: 'set',
-          ref: doc(db, 'users', uid, 'purchases', purchaseId),
-          mergeUpdate: true,
+          type: 'update',
+          col: 'purchases',
+          id: purchaseId,
           data: {
             tanggal: clip(nowIso, 40, target.tanggal),
             supplierId: supplier.id,
             supplierName: clip(supplier.nama, 120),
             items: nextItems,
             totalBiaya,
-            metodePembayaran: clip(input.metodePembayaran, 60, 'Tunai'),
-            catatan: clip(input.catatan, 300),
+            metodePembayaran: cleanMetode,
+            catatan: cleanCatatan,
           },
         },
       ];
 
+      const prodUpdates = new Map<string, { stok: number; hargaModal?: number }>();
       const affectedProds = new Set<string>([
         ...Array.from(oldQtyByProd.keys()),
         ...Array.from(newQtyByProd.keys()),
@@ -3074,74 +2928,113 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const nextStok = Math.max(0, prod.stok - oldQ + newQ);
         const shouldUpdateModal = input.updateHargaModal && latestCostByProd.has(prodId);
         if (nextStok === prod.stok && !shouldUpdateModal) continue;
-
-        ops.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'products', prod.id),
-          mergeUpdate: true,
-          data: shouldUpdateModal
-            ? {
-                stok: nextStok,
-                hargaModal: latestCostByProd.get(prodId)!,
-                updatedAt: serverTimestamp(),
-              }
-            : {
-                stok: nextStok,
-                updatedAt: serverTimestamp(),
-              },
-        });
+        const patch = shouldUpdateModal
+          ? { stok: nextStok, hargaModal: latestCostByProd.get(prodId)! }
+          : { stok: nextStok };
+        prodUpdates.set(prod.id, patch);
+        ops.push({ type: 'update', col: 'products', id: prod.id, data: patch });
       }
 
       const linkedFinance = data.finance.filter((f) => f.referensiId === purchaseId);
+      const removedFinIds = new Set<string>();
+      let updatedFin: { id: string; fields: Partial<FinanceEntry> } | null = null;
+      let addedFin: FinanceEntry | null = null;
+
       if (totalBiaya > 0) {
+        const desc = clip(`Pembelian ${target.nomorPO} (${supplier.nama})`, 300);
         if (linkedFinance.length > 0) {
-          ops.push({
-            type: 'set',
-            ref: doc(db, 'users', uid, 'finance', linkedFinance[0].id),
-            mergeUpdate: true,
-            data: {
+          updatedFin = {
+            id: linkedFinance[0].id,
+            fields: {
               tanggal: dateOnly,
               tipe: 'pengeluaran',
               kategori: 'Pembelian Stok',
-              deskripsi: clip(`Pembelian ${target.nomorPO} (${supplier.nama})`, 300),
+              deskripsi: desc,
               jumlah: totalBiaya,
-              metode: clip(input.metodePembayaran, 60, 'Tunai'),
+              metode: cleanMetode,
             },
+          };
+          ops.push({
+            type: 'update',
+            col: 'finance',
+            id: linkedFinance[0].id,
+            data: updatedFin.fields as Record<string, unknown>,
           });
           for (let i = 1; i < linkedFinance.length; i++) {
-            ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', linkedFinance[i].id) });
+            removedFinIds.add(linkedFinance[i].id);
+            ops.push({ type: 'delete', col: 'finance', id: linkedFinance[i].id });
           }
         } else {
+          const finId = generateId('fin');
+          addedFin = {
+            id: finId,
+            tanggal: dateOnly,
+            tipe: 'pengeluaran',
+            kategori: 'Pembelian Stok',
+            deskripsi: desc,
+            jumlah: totalBiaya,
+            metode: cleanMetode,
+            referensiId: purchaseId,
+          };
           ops.push({
             type: 'set',
-            ref: doc(db, 'users', uid, 'finance', generateId('fin')),
+            col: 'finance',
+            id: finId,
             data: {
               ownerId: uid,
               tanggal: dateOnly,
               tipe: 'pengeluaran',
               kategori: 'Pembelian Stok',
-              deskripsi: clip(`Pembelian ${target.nomorPO} (${supplier.nama})`, 300),
+              deskripsi: desc,
               jumlah: totalBiaya,
-              metode: clip(input.metodePembayaran, 60, 'Tunai'),
+              metode: cleanMetode,
               referensiId: purchaseId,
-              createdAt: serverTimestamp(),
             },
           });
         }
       } else {
         for (const fin of linkedFinance) {
-          ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', fin.id) });
+          removedFinIds.add(fin.id);
+          ops.push({ type: 'delete', col: 'finance', id: fin.id });
         }
       }
 
-      runAsyncWrite(OperationType.UPDATE, `users/${uid}/purchases/${purchaseId}`, async () => {
-        await commitInChunks(ops);
+      const updateNow = new Date().toISOString();
+      setData((prev) => {
+        let nextFin = prev.finance
+          .filter((f) => !removedFinIds.has(f.id))
+          .map((f) => (updatedFin && f.id === updatedFin.id ? { ...f, ...updatedFin.fields } : f));
+        if (addedFin) nextFin = [addedFin, ...nextFin];
+
+        return {
+          ...prev,
+          lastUpdated: updateNow,
+          purchases: prev.purchases.map((p) =>
+            p.id === purchaseId
+              ? {
+                  ...p,
+                  tanggal: clip(nowIso, 40, target.tanggal),
+                  supplierId: supplier.id,
+                  supplierName: clip(supplier.nama, 120),
+                  items: nextItems,
+                  totalBiaya,
+                  metodePembayaran: cleanMetode,
+                  catatan: cleanCatatan,
+                }
+              : p
+          ),
+          products: prev.products.map((p) =>
+            prodUpdates.has(p.id) ? { ...p, ...prodUpdates.get(p.id)!, updatedAt: updateNow } : p
+          ),
+          finance: nextFin,
+        };
       });
 
+      commitOps(ops);
       notify('success', `Pembelian ${target.nomorPO} diperbarui`);
       return { ok: true };
     },
-    [data.finance, data.products, data.purchases, data.suppliers, notify, runAsyncWrite, user]
+    [commitOps, data.finance, data.products, data.purchases, data.suppliers, notify, user]
   );
 
   const deletePurchase = useCallback(
@@ -3149,38 +3042,41 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!user) return { ok: false };
       const target = data.purchases.find((p) => p.id === purchaseId);
       if (!target) return { ok: false };
-      const uid = user.uid;
 
-      const ops: BatchOp[] = [
-        { type: 'delete', ref: doc(db, 'users', uid, 'purchases', purchaseId) },
-      ];
-
+      const ops: ServerBatchOp[] = [{ type: 'delete', col: 'purchases', id: purchaseId }];
       const qtyByProd = new Map<string, number>();
       for (const item of target.items) {
         qtyByProd.set(item.productId, (qtyByProd.get(item.productId) || 0) + item.qty);
       }
+
+      const prodNextStok = new Map<string, number>();
       for (const [prodId, qty] of qtyByProd.entries()) {
         const prod = data.products.find((p) => p.id === prodId);
         if (!prod) continue;
-        ops.push({
-          type: 'set',
-          ref: doc(db, 'users', uid, 'products', prod.id),
-          mergeUpdate: true,
-          data: {
-            stok: Math.max(0, prod.stok - qty),
-            updatedAt: serverTimestamp(),
-          },
-        });
+        const nextStok = Math.max(0, prod.stok - qty);
+        prodNextStok.set(prod.id, nextStok);
+        ops.push({ type: 'update', col: 'products', id: prod.id, data: { stok: nextStok } });
       }
 
-      for (const fin of data.finance.filter((f) => f.referensiId === purchaseId)) {
-        ops.push({ type: 'delete', ref: doc(db, 'users', uid, 'finance', fin.id) });
+      const finIds = new Set(
+        data.finance.filter((f) => f.referensiId === purchaseId).map((f) => f.id)
+      );
+      for (const finId of finIds) {
+        ops.push({ type: 'delete', col: 'finance', id: finId });
       }
 
-      runAsyncWrite(OperationType.DELETE, `users/${uid}/purchases/${purchaseId}`, async () => {
-        await commitInChunks(ops);
-      });
+      const nowIso = new Date().toISOString();
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: nowIso,
+        purchases: prev.purchases.filter((p) => p.id !== purchaseId),
+        products: prev.products.map((p) =>
+          prodNextStok.has(p.id) ? { ...p, stok: prodNextStok.get(p.id)!, updatedAt: nowIso } : p
+        ),
+        finance: prev.finance.filter((f) => !finIds.has(f.id)),
+      }));
 
+      commitOps(ops);
       notify(
         'success',
         `Pembelian ${target.nomorPO} dihapus`,
@@ -3188,7 +3084,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
       return { ok: true };
     },
-    [data.finance, data.products, data.purchases, notify, runAsyncWrite, user]
+    [commitOps, data.finance, data.products, data.purchases, notify, user]
   );
 
   // --- KEUANGAN ---
@@ -3201,28 +3097,52 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       const uid = user.uid;
       const finId = generateId('fin');
+      const tanggal = clip(input.tanggal, 40, toISODateLocal(new Date()));
+      const tipe: FinanceEntry['tipe'] = input.tipe === 'pemasukan' ? 'pemasukan' : 'pengeluaran';
+      const kategori = clip(input.kategori, 80, 'Lainnya');
+      const deskripsi = clip(input.deskripsi, 300);
+      const metode = clip(input.metode, 60, 'Tunai');
+      const referensiId = clip(input.referensiId, 128, '');
 
-      runAsyncWrite(OperationType.CREATE, `users/${uid}/finance/${finId}`, async () => {
-        await setDoc(doc(db, 'users', uid, 'finance', finId), {
-          ownerId: uid,
-          tanggal: clip(input.tanggal, 40, toISODateLocal(new Date())),
-          tipe: input.tipe === 'pemasukan' ? 'pemasukan' : 'pengeluaran',
-          kategori: clip(input.kategori, 80, 'Lainnya'),
-          deskripsi: clip(input.deskripsi, 300),
-          jumlah: input.jumlah,
-          metode: clip(input.metode, 60, 'Tunai'),
-          referensiId: clip(input.referensiId, 128, ''),
-          createdAt: serverTimestamp(),
-        });
-      });
+      const newEntry: FinanceEntry = {
+        id: finId,
+        tanggal,
+        tipe,
+        kategori,
+        deskripsi,
+        jumlah: input.jumlah,
+        metode,
+        referensiId: referensiId || undefined,
+      };
 
-      notify(
-        'success',
-        input.tipe === 'pemasukan' ? 'Pemasukan dicatat' : 'Pengeluaran dicatat'
-      );
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        finance: [newEntry, ...prev.finance].sort((a, b) => b.tanggal.localeCompare(a.tanggal)),
+      }));
+
+      commitOps([
+        {
+          type: 'set',
+          col: 'finance',
+          id: finId,
+          data: {
+            ownerId: uid,
+            tanggal,
+            tipe,
+            kategori,
+            deskripsi,
+            jumlah: input.jumlah,
+            metode,
+            referensiId,
+          },
+        },
+      ]);
+
+      notify('success', tipe === 'pemasukan' ? 'Pemasukan dicatat' : 'Pengeluaran dicatat');
       return { ok: true };
     },
-    [notify, runAsyncWrite, user]
+    [commitOps, notify, user]
   );
 
   const updateFinanceEntry = useCallback(
@@ -3236,38 +3156,46 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         notify('error', 'Deskripsi dan nominal transaksi keuangan harus valid');
         return { ok: false };
       }
-      const uid = user.uid;
 
-      runAsyncWrite(OperationType.UPDATE, `users/${uid}/finance/${id}`, async () => {
-        await updateDoc(doc(db, 'users', uid, 'finance', id), {
-          tanggal: clip(input.tanggal ?? existing.tanggal, 40, existing.tanggal),
-          tipe: (input.tipe ?? existing.tipe) === 'pemasukan' ? 'pemasukan' : 'pengeluaran',
-          kategori: clip(input.kategori ?? existing.kategori, 80, existing.kategori),
-          deskripsi: nextDeskripsi,
-          jumlah: nextJumlah,
-          metode: clip(input.metode ?? existing.metode, 60, existing.metode || 'Tunai'),
-        });
-      });
+      const fields = {
+        tanggal: clip(input.tanggal ?? existing.tanggal, 40, existing.tanggal),
+        tipe: ((input.tipe ?? existing.tipe) === 'pemasukan'
+          ? 'pemasukan'
+          : 'pengeluaran') as FinanceEntry['tipe'],
+        kategori: clip(input.kategori ?? existing.kategori, 80, existing.kategori),
+        deskripsi: nextDeskripsi,
+        jumlah: nextJumlah,
+        metode: clip(input.metode ?? existing.metode, 60, existing.metode || 'Tunai'),
+      };
 
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        finance: prev.finance.map((f) => (f.id === id ? { ...f, ...fields } : f)),
+      }));
+
+      commitOps([{ type: 'update', col: 'finance', id, data: fields }]);
       notify('success', 'Catatan keuangan diperbarui');
       return { ok: true };
     },
-    [data.finance, notify, runAsyncWrite, user]
+    [commitOps, data.finance, notify, user]
   );
 
   const deleteFinanceEntry = useCallback(
     (id: string): ActionResult => {
       if (!user) return { ok: false };
-      const uid = user.uid;
 
-      runAsyncWrite(OperationType.DELETE, `users/${uid}/finance/${id}`, async () => {
-        await deleteDoc(doc(db, 'users', uid, 'finance', id));
-      });
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        finance: prev.finance.filter((f) => f.id !== id),
+      }));
 
+      commitOps([{ type: 'delete', col: 'finance', id }]);
       notify('success', 'Catatan keuangan dihapus');
       return { ok: true };
     },
-    [notify, runAsyncWrite, user]
+    [commitOps, notify, user]
   );
 
   // --- PESANAN & AGENDA ---
@@ -3281,30 +3209,66 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const uid = user.uid;
       const ordId = generateId('ord');
       const status = ALLOWED_ORDER_STATUSES.includes(input.status) ? input.status : 'menunggu';
+      const judul = clip(input.judul, 160);
+      const customerId = clip(input.customerId, 128, '');
+      const customerName = clip(input.customerName, 120, 'Umum');
+      const kontak = clip(input.kontak, 40);
+      const produkRingkasan = clip(input.produkRingkasan, 240);
+      const estimasiNilai = nonNeg(input.estimasiNilai, 0);
+      const tanggalPesan = clip(input.tanggalPesan, 40, toISODateLocal(new Date()));
+      const tenggatWaktu = clip(input.tenggatWaktu, 40, toISODateLocal(new Date()));
+      const catatan = clip(input.catatan, 300);
+      const tipe: OrderAgenda['tipe'] = input.tipe === 'pengingat' ? 'pengingat' : 'pesanan';
 
-      runAsyncWrite(OperationType.CREATE, `users/${uid}/orders/${ordId}`, async () => {
-        await setDoc(doc(db, 'users', uid, 'orders', ordId), {
-          ownerId: uid,
-          judul: clip(input.judul, 160),
-          customerId: clip(input.customerId, 128, ''),
-          customerName: clip(input.customerName, 120, 'Umum'),
-          kontak: clip(input.kontak, 40),
-          produkRingkasan: clip(input.produkRingkasan, 240),
-          estimasiNilai: nonNeg(input.estimasiNilai, 0),
-          status,
-          tanggalPesan: clip(input.tanggalPesan, 40, toISODateLocal(new Date())),
-          tenggatWaktu: clip(input.tenggatWaktu, 40, toISODateLocal(new Date())),
-          catatan: clip(input.catatan, 300),
-          tipe: input.tipe === 'pengingat' ? 'pengingat' : 'pesanan',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      });
+      const newOrder: OrderAgenda = {
+        id: ordId,
+        judul,
+        customerId: customerId || undefined,
+        customerName,
+        kontak,
+        produkRingkasan,
+        estimasiNilai,
+        status,
+        tanggalPesan,
+        tenggatWaktu,
+        catatan,
+        tipe,
+      };
+
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        orders: [...prev.orders, newOrder].sort((a, b) =>
+          a.tenggatWaktu.localeCompare(b.tenggatWaktu)
+        ),
+      }));
+
+      commitOps([
+        {
+          type: 'set',
+          col: 'orders',
+          id: ordId,
+          data: {
+            ownerId: uid,
+            judul,
+            customerId,
+            customerName,
+            kontak,
+            produkRingkasan,
+            estimasiNilai,
+            status,
+            tanggalPesan,
+            tenggatWaktu,
+            catatan,
+            tipe,
+          },
+        },
+      ]);
 
       notify('success', 'Pesanan / agenda ditambahkan');
       return { ok: true };
     },
-    [notify, runAsyncWrite, user]
+    [commitOps, notify, user]
   );
 
   const updateOrder = useCallback(
@@ -3316,30 +3280,43 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         notify('error', 'Pesanan yang sudah dibatalkan tidak dapat diubah');
         return { ok: false };
       }
-      const uid = user.uid;
       const nextStatus = input.status ?? existing.status;
 
-      runAsyncWrite(OperationType.UPDATE, `users/${uid}/orders/${id}`, async () => {
-        await updateDoc(doc(db, 'users', uid, 'orders', id), {
-          judul: clip(input.judul ?? existing.judul, 160, existing.judul),
-          customerId: clip(input.customerId ?? existing.customerId, 128, ''),
-          customerName: clip(input.customerName ?? existing.customerName, 120, existing.customerName),
-          kontak: clip(input.kontak ?? existing.kontak, 40),
-          produkRingkasan: clip(input.produkRingkasan ?? existing.produkRingkasan, 240),
-          estimasiNilai: nonNeg(input.estimasiNilai ?? existing.estimasiNilai, existing.estimasiNilai),
-          status: ALLOWED_ORDER_STATUSES.includes(nextStatus) ? nextStatus : existing.status,
-          tanggalPesan: clip(input.tanggalPesan ?? existing.tanggalPesan, 40, existing.tanggalPesan),
-          tenggatWaktu: clip(input.tenggatWaktu ?? existing.tenggatWaktu, 40, existing.tenggatWaktu),
-          catatan: clip(input.catatan ?? existing.catatan, 300),
-          tipe: (input.tipe ?? existing.tipe) === 'pengingat' ? 'pengingat' : 'pesanan',
-          updatedAt: serverTimestamp(),
-        });
-      });
+      const fields = {
+        judul: clip(input.judul ?? existing.judul, 160, existing.judul),
+        customerId: clip(input.customerId ?? existing.customerId, 128, ''),
+        customerName: clip(input.customerName ?? existing.customerName, 120, existing.customerName),
+        kontak: clip(input.kontak ?? existing.kontak, 40),
+        produkRingkasan: clip(input.produkRingkasan ?? existing.produkRingkasan, 240),
+        estimasiNilai: nonNeg(input.estimasiNilai ?? existing.estimasiNilai, existing.estimasiNilai),
+        status: ALLOWED_ORDER_STATUSES.includes(nextStatus) ? nextStatus : existing.status,
+        tanggalPesan: clip(input.tanggalPesan ?? existing.tanggalPesan, 40, existing.tanggalPesan),
+        tenggatWaktu: clip(input.tenggatWaktu ?? existing.tenggatWaktu, 40, existing.tenggatWaktu),
+        catatan: clip(input.catatan ?? existing.catatan, 300),
+        tipe: ((input.tipe ?? existing.tipe) === 'pengingat'
+          ? 'pengingat'
+          : 'pesanan') as OrderAgenda['tipe'],
+      };
 
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        orders: prev.orders.map((o) =>
+          o.id === id
+            ? {
+                ...o,
+                ...fields,
+                customerId: fields.customerId || undefined,
+              }
+            : o
+        ),
+      }));
+
+      commitOps([{ type: 'update', col: 'orders', id, data: fields }]);
       notify('success', 'Pesanan / agenda diperbarui');
       return { ok: true };
     },
-    [data.orders, notify, runAsyncWrite, user]
+    [commitOps, data.orders, notify, user]
   );
 
   const updateOrderStatus = useCallback(
@@ -3351,34 +3328,35 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         notify('error', 'Pesanan yang sudah dibatalkan tidak dapat diubah');
         return { ok: false };
       }
-      const uid = user.uid;
 
-      runAsyncWrite(OperationType.UPDATE, `users/${uid}/orders/${id}`, async () => {
-        await updateDoc(doc(db, 'users', uid, 'orders', id), {
-          status,
-          updatedAt: serverTimestamp(),
-        });
-      });
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        orders: prev.orders.map((o) => (o.id === id ? { ...o, status } : o)),
+      }));
 
+      commitOps([{ type: 'update', col: 'orders', id, data: { status } }]);
       notify('success', 'Status pesanan diperbarui');
       return { ok: true };
     },
-    [data.orders, notify, runAsyncWrite, user]
+    [commitOps, data.orders, notify, user]
   );
 
   const deleteOrder = useCallback(
     (id: string): ActionResult => {
       if (!user) return { ok: false };
-      const uid = user.uid;
 
-      runAsyncWrite(OperationType.DELETE, `users/${uid}/orders/${id}`, async () => {
-        await deleteDoc(doc(db, 'users', uid, 'orders', id));
-      });
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        orders: prev.orders.filter((o) => o.id !== id),
+      }));
 
+      commitOps([{ type: 'delete', col: 'orders', id }]);
       notify('success', 'Pesanan / agenda dihapus');
       return { ok: true };
     },
-    [notify, runAsyncWrite, user]
+    [commitOps, notify, user]
   );
 
   // --- PENGATURAN & BACKUP ---
@@ -3389,57 +3367,38 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         notify('error', 'Nama usaha dan nama pemilik wajib diisi');
         return { ok: false };
       }
-      const uid = user.uid;
 
-      runAsyncWrite(OperationType.UPDATE, `users/${uid}/profile/business`, async () => {
-        await updateDoc(doc(db, 'users', uid, 'profile', 'business'), {
-          namaUsaha: clip(profile.namaUsaha, 120, 'Usaha Saya'),
-          taglineUsaha: clip(profile.taglineUsaha, 200),
-          kategoriUsaha: clip(profile.kategoriUsaha, 80, 'UMKM'),
-          alamat: clip(profile.alamat, 240),
-          telepon: clip(profile.telepon, 40),
-          namaPemilik: clip(profile.namaPemilik, 100, 'Pemilik Usaha'),
-          emailPemilik: clip(profile.emailPemilik, 120),
-          avatarUrl: sanitizeAvatarUrl(profile.avatarUrl),
-          batasStokMenipisDefault: Math.min(
-            10000,
-            Math.max(0, Math.round(nonNeg(profile.batasStokMenipisDefault, 5)))
-          ),
-          updatedAt: serverTimestamp(),
-        });
-      });
+      const fields = {
+        namaUsaha: clip(profile.namaUsaha, 120, 'Usaha Saya'),
+        taglineUsaha: clip(profile.taglineUsaha, 200),
+        kategoriUsaha: clip(profile.kategoriUsaha, 80, 'UMKM'),
+        alamat: clip(profile.alamat, 240),
+        telepon: clip(profile.telepon, 40),
+        namaPemilik: clip(profile.namaPemilik, 100, 'Pemilik Usaha'),
+        emailPemilik: clip(profile.emailPemilik, 120),
+        avatarUrl: sanitizeAvatarUrl(profile.avatarUrl),
+        batasStokMenipisDefault: Math.min(
+          10000,
+          Math.max(0, Math.round(nonNeg(profile.batasStokMenipisDefault, 5)))
+        ),
+      };
 
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        profile: {
+          ...prev.profile,
+          ...fields,
+          mataUang: 'IDR',
+        },
+      }));
+
+      commitOps([{ type: 'update', col: 'profile', id: 'business', data: fields }]);
       notify('success', 'Profil usaha & pengguna disimpan');
       return { ok: true };
     },
-    [notify, runAsyncWrite, user]
+    [commitOps, notify, user]
   );
-
-  const deleteAllCollectionsForUser = useCallback(async (uid: string) => {
-    const collectionsToClear = [
-      'stockHistory',
-      'sales',
-      'debtRecords',
-      'purchases',
-      'finance',
-      'orders',
-      'products',
-      'customers',
-      'suppliers',
-    ];
-    const deleteOps: BatchOp[] = [];
-    for (const colName of collectionsToClear) {
-      const snap = await getDocs(
-        query(collection(db, 'users', uid, colName), where('ownerId', '==', uid))
-      );
-      for (const docSnap of snap.docs) {
-        deleteOps.push({ type: 'delete', ref: docSnap.ref });
-      }
-    }
-    if (deleteOps.length > 0) {
-      await commitInChunks(deleteOps);
-    }
-  }, []);
 
   const importBackupData = useCallback(
     (rawOrData: string | UsahaKuData): ActionResult => {
@@ -3447,10 +3406,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       try {
         const parsed = validateBackupDataset(rawOrData);
 
-        const uid = user.uid;
-        runAsyncWrite(OperationType.WRITE, `users/${uid}`, async () => {
-          await deleteAllCollectionsForUser(uid);
-          await writeDatasetToFirestore(uid, parsed, user, true);
+        setData({
+          ...parsed,
+          lastUpdated: new Date().toISOString(),
+        });
+
+        enqueueServerTask(async (token) => {
+          await apiFetch(token, '/api/data/import', {
+            method: 'POST',
+            body: JSON.stringify({ dataset: parsed }),
+          });
+          await loadBusinessData();
         });
 
         notify('success', 'Data backup sedang dipulihkan ke cloud');
@@ -3465,47 +3431,54 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: false };
       }
     },
-    [deleteAllCollectionsForUser, hasLicenseAccess, notify, runAsyncWrite, user, writeDatasetToFirestore]
+    [enqueueServerTask, hasLicenseAccess, loadBusinessData, notify, user]
   );
 
   const clearAllData = useCallback(() => {
     if (!user || !hasLicenseAccess) return;
-    const uid = user.uid;
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch {
       // ignore
     }
-    runAsyncWrite(OperationType.DELETE, `users/${uid}`, async () => {
-      await deleteAllCollectionsForUser(uid);
+
+    setData((prev) => ({
+      ...createEmptyData(),
+      profile: prev.profile,
+      lastUpdated: new Date().toISOString(),
+    }));
+
+    enqueueServerTask(async (token) => {
+      await apiFetch(token, '/api/data/all', { method: 'DELETE' });
     });
+
     notify('warning', 'Seluruh data transaksi dan produk telah dikosongkan dari cloud');
-  }, [deleteAllCollectionsForUser, hasLicenseAccess, notify, runAsyncWrite, user]);
+  }, [enqueueServerTask, hasLicenseAccess, notify, user]);
 
   return (
     <StoreContext.Provider
       value={{
         user,
+        authStatus,
         authLoading,
         authSubmitting,
         authError,
+        clearAuthError,
         syncLoading,
         isSyncingWrite: pendingWrites > 0,
-        signInWithGoogle,
+        loginWithRegistration,
+        registerWithRegistration,
+        setupFirstAdmin,
+        changePassword,
         logout,
         isAdmin,
-        licenseLoading,
         hasLicenseAccess,
         accessGrant,
-        adminLicenses,
-        adminWhitelist,
-        activateLicenseCode,
-        createLicenseCodes,
-        updateLicenseStatus,
-        deleteLicenseCode,
-        addWhitelistedEmail,
-        toggleWhitelistStatus,
-        deleteWhitelistedEmail,
+        adminRegistrations,
+        createRegistrations,
+        updateRegistrationStatus,
+        resetRegistrationId,
+        deleteRegistration,
         data,
         activePage,
         setActivePage,

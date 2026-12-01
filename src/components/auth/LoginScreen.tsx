@@ -1,21 +1,83 @@
-import React from 'react';
-import { Cloud, CheckCircle2, ShieldCheck, Smartphone, Store } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  CheckCircle2,
+  Cloud,
+  Eye,
+  EyeOff,
+  HelpCircle,
+  KeyRound,
+  Lock,
+  LogIn,
+  ShieldCheck,
+  Smartphone,
+  Store,
+  UserPlus,
+} from 'lucide-react';
 import { usePreferences } from '../../context/PreferencesContext';
+import { AuthPublicStatus } from '../../types/business';
+import { normalizeRegistrationId } from '../../utils/licenseUtils';
 import { PWAInstallButton } from '../ui/PWAInstallButton';
 import { ThemeLanguageControls } from '../ui/ThemeLanguageControls';
 
+type LoginMode = 'login' | 'register' | 'admin_setup';
+
 interface LoginScreenProps {
-  onLogin: () => Promise<void>;
+  authStatus: AuthPublicStatus;
+  onLogin: (registrationId: string, password: string) => Promise<{ ok: boolean; message?: string }>;
+  onRegister: (registrationId: string, password: string) => Promise<{ ok: boolean; message?: string }>;
+  onAdminSetup: (registrationId: string, password: string) => Promise<{ ok: boolean; message?: string }>;
+  onClearError: () => void;
   isLoading: boolean;
   errorMessage: string | null;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
+  authStatus,
   onLogin,
+  onRegister,
+  onAdminSetup,
+  onClearError,
   isLoading,
   errorMessage,
 }) => {
   const { t } = usePreferences();
+  const [mode, setMode] = useState<LoginMode>('login');
+  const [registrationId, setRegistrationId] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
+
+  useEffect(() => {
+    if (mode === 'admin_setup' && authStatus.adminConfigured) {
+      setMode('login');
+      setRegistrationId('');
+    }
+  }, [authStatus.adminConfigured, mode]);
+
+  const switchMode = (nextMode: LoginMode) => {
+    setMode(nextMode);
+    setPassword('');
+    onClearError();
+    if (nextMode === 'admin_setup') {
+      setRegistrationId(authStatus.adminIdHint || 'ADMIN');
+    } else if (registrationId === (authStatus.adminIdHint || 'ADMIN') && nextMode === 'register') {
+      setRegistrationId('');
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (mode === 'login') {
+      await onLogin(registrationId, password);
+    } else if (mode === 'register') {
+      await onRegister(registrationId, password);
+    } else {
+      await onAdminSetup(registrationId || authStatus.adminIdHint || 'ADMIN', password);
+    }
+  };
+
+  const isSetupMode = mode === 'admin_setup' && !authStatus.adminConfigured;
+  const isRegisterMode = mode === 'register';
 
   return (
     <div className="min-h-screen bg-[#F7F8FC] flex flex-col lg:flex-row">
@@ -39,20 +101,35 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <div className="mt-12 space-y-4 max-w-md">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-snug text-white">
               {t(
-                'Catatan usaha tersimpan aman dan bisa dibuka dari mana saja.',
-                'Your business records saved safely and accessible from anywhere.'
+                'Catatan usaha tersimpan aman dengan Nomor Registrasi pribadi Anda.',
+                'Your business records kept private with your personal Registration ID.'
               )}
             </h1>
             <p className="text-sm text-white/80 leading-relaxed">
               {t(
-                'Masuk dengan akun Google untuk menyinkronkan penjualan, stok produk, piutang pelanggan, dan arus kas secara otomatis ke cloud.',
-                'Sign in with Google to automatically sync sales, product inventory, customer receivables, and cashflow to the cloud.'
+                'Masuk menggunakan Nomor Registrasi dari Admin dan password yang Anda buat sendiri. Tanpa login pihak ketiga, tanpa data pribadi yang terbuka.',
+                'Sign in using your Admin-issued Registration ID and your own password. Zero third-party popups and zero exposed credentials.'
               )}
             </p>
           </div>
         </div>
 
         <div className="mt-10 grid grid-cols-1 gap-3.5 max-w-md">
+          <div className="flex items-start gap-3 p-3.5 rounded-[14px] bg-white/10 border border-white/15 backdrop-blur-xs">
+            <KeyRound className="w-5 h-5 text-[#DDF7EC] shrink-0 mt-0.5" />
+            <div>
+              <p className="text-xs font-semibold text-white">
+                {t('1 Nomor Registrasi = 1 Password Pribadi', '1 Registration ID = 1 Personal Password')}
+              </p>
+              <p className="text-xs text-white/75 mt-0.5">
+                {t(
+                  'Pelanggan menerima ID Registrasi dari Admin lalu membuat password sendiri saat aktivasi pertama.',
+                  'Customers receive a Registration ID from Admin and create their own password on first activation.'
+                )}
+              </p>
+            </div>
+          </div>
+
           <div className="flex items-start gap-3 p-3.5 rounded-[14px] bg-white/10 border border-white/15 backdrop-blur-xs">
             <Cloud className="w-5 h-5 text-[#DDF7EC] shrink-0 mt-0.5" />
             <div>
@@ -61,8 +138,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </p>
               <p className="text-xs text-white/75 mt-0.5">
                 {t(
-                  'Riwayat transaksi dan stok tidak hilang saat browser dibersihkan atau berganti perangkat.',
-                  'Transaction history and inventory stay safe even when clearing browser data or switching devices.'
+                  'Riwayat penjualan, stok produk, dan keuangan tersimpan aman serta dapat dibuka dari perangkat mana saja.',
+                  'Sales history, inventory, and cashflow stay safely synced across any of your devices.'
                 )}
               </p>
             </div>
@@ -72,27 +149,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <Smartphone className="w-5 h-5 text-[#DDF7EC] shrink-0 mt-0.5" />
             <div>
               <p className="text-xs font-semibold text-white">
-                {t('Akses Multi-Perangkat Real-Time', 'Real-Time Multi-Device Access')}
+                {t('Privasi & Keamanan Server-Side', 'Server-Side Privacy & Isolation')}
               </p>
               <p className="text-xs text-white/75 mt-0.5">
                 {t(
-                  'Buka pencatatan usaha yang sama dari laptop toko, tablet kasir, maupun ponsel Anda.',
-                  'Open the same business workspace from your store laptop, POS tablet, or phone.'
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3 p-3.5 rounded-[14px] bg-white/10 border border-white/15 backdrop-blur-xs">
-            <ShieldCheck className="w-5 h-5 text-[#DDF7EC] shrink-0 mt-0.5" />
-            <div>
-              <p className="text-xs font-semibold text-white">
-                {t('Data Terpisah Per Akun', 'Isolated Data Per Account')}
-              </p>
-              <p className="text-xs text-white/75 mt-0.5">
-                {t(
-                  'Setiap akun Google hanya dapat mengakses catatan usaha miliknya sendiri.',
-                  'Each Google account can only access its own private business records.'
+                  'Setiap ID Registrasi hanya dapat membuka ruang kerja dan data usahanya sendiri.',
+                  'Each Registration ID can strictly access only its own isolated business workspace.'
                 )}
               </p>
             </div>
@@ -106,20 +168,88 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <ThemeLanguageControls variant="auth" />
         </div>
 
-        <div className="w-full max-w-md bg-white border border-[#E8EBF2] rounded-[18px] p-7 sm:p-9 shadow-[0_8px_28px_rgba(15,61,46,0.08)] space-y-6">
+        <div className="w-full max-w-md bg-white border border-[#E8EBF2] rounded-[18px] p-7 sm:p-9 shadow-[0_8px_28px_rgba(15,61,46,0.08)] space-y-5">
           <div className="space-y-1.5">
-            <span className="inline-flex items-center px-2.5 py-1 rounded-[8px] bg-[#E8F8F0] text-[#15803D] text-xs font-semibold">
-              {t('Manajemen UMKM · Cloud Sync', 'MSME Management · Cloud Sync')}
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[#E8F8F0] text-[#15803D] text-xs font-semibold">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>{t('Manajemen UMKM · Akses Terproteksi', 'MSME Management · Protected Access')}</span>
             </span>
             <h2 className="text-xl font-bold text-[#182230] pt-1">
-              {t('Masuk ke UsahaKu', 'Sign in to UsahaKu')}
+              {isSetupMode
+                ? t('Aktivasi Admin Pertama Kali', 'First-Time Admin Setup')
+                : isRegisterMode
+                ? t('Buat Password Baru', 'Create Your Password')
+                : t('Masuk ke UsahaKu', 'Sign in to UsahaKu')}
             </h2>
             <p className="text-sm text-[#5D677B]">
-              {t(
-                'Gunakan akun Google Anda untuk mulai mencatat atau melanjutkan riwayat usaha Anda.',
-                'Use your Google account to start recording or continue managing your business.'
-              )}
+              {isSetupMode
+                ? t(
+                    `Buat password untuk akun Admin (${authStatus.adminIdHint}) agar Anda dapat menerbitkan ID Registrasi pelanggan.`,
+                    `Create a password for Admin (${authStatus.adminIdHint}) so you can issue customer Registration IDs.`
+                  )
+                : isRegisterMode
+                ? t(
+                    'Masukkan ID Registrasi yang diberikan Admin, lalu tentukan password pribadi Anda.',
+                    'Enter the Registration ID issued by Admin, then set your personal password.'
+                  )
+                : t(
+                    'Masukkan ID Registrasi dan password Anda untuk membuka catatan usaha.',
+                    'Enter your Registration ID and password to access your business workspace.'
+                  )}
             </p>
+          </div>
+
+          {/* Mode Tabs */}
+          <div
+            role="tablist"
+            aria-label={t('Mode autentikasi', 'Authentication mode')}
+            className={`grid gap-1.5 p-1 rounded-[12px] bg-[#F2F4FA] border border-[#E8EBF2] ${
+              !authStatus.adminConfigured ? 'grid-cols-3' : 'grid-cols-2'
+            }`}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
+              onClick={() => switchMode('login')}
+              className={`px-3 py-2 rounded-[9px] text-xs font-semibold transition-colors ${
+                mode === 'login'
+                  ? 'bg-white text-[#15803D] shadow-xs border border-[#DCE5DF]'
+                  : 'text-[#5D677B] hover:text-[#182230]'
+              }`}
+            >
+              {t('Masuk', 'Sign In')}
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'register'}
+              onClick={() => switchMode('register')}
+              className={`px-3 py-2 rounded-[9px] text-xs font-semibold transition-colors ${
+                mode === 'register'
+                  ? 'bg-white text-[#15803D] shadow-xs border border-[#DCE5DF]'
+                  : 'text-[#5D677B] hover:text-[#182230]'
+              }`}
+            >
+              {t('Buat Password', 'New Password')}
+            </button>
+
+            {!authStatus.adminConfigured && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'admin_setup'}
+                onClick={() => switchMode('admin_setup')}
+                className={`px-3 py-2 rounded-[9px] text-xs font-semibold transition-colors ${
+                  mode === 'admin_setup'
+                    ? 'bg-white text-[#15803D] shadow-xs border border-[#DCE5DF]'
+                    : 'text-[#5D677B] hover:text-[#182230]'
+                }`}
+              >
+                {t('Setup Admin', 'Admin Setup')}
+              </button>
+            )}
           </div>
 
           {errorMessage && (
@@ -128,53 +258,169 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={onLogin}
-            disabled={isLoading}
-            className="w-full flex items-center justify-center gap-3 px-5 py-3 text-sm font-semibold text-[#182230] bg-white border border-[#E8EBF2] hover:border-[#15803D]/50 hover:bg-[#F7F8FC] rounded-[12px] transition-colors shadow-xs disabled:opacity-60 disabled:cursor-not-allowed min-h-[48px]"
-          >
-            <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="#4285F4"
-                d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97Z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-              />
-            </svg>
-            <span>
-              {isLoading
-                ? t('Menghubungkan ke Google...', 'Connecting to Google...')
-                : t('Masuk dengan Google', 'Sign in with Google')}
-            </span>
-          </button>
+          {/* 2-Box Registration ID + Password Form */}
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+            <div>
+              <label
+                htmlFor="reg-id-input"
+                className="block text-xs font-semibold text-[#182230] mb-1.5"
+              >
+                {t('ID Registrasi', 'Registration ID')}
+              </label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-[#5D677B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="reg-id-input"
+                  type="text"
+                  required
+                  readOnly={isSetupMode}
+                  autoComplete="username"
+                  maxLength={64}
+                  value={isSetupMode ? authStatus.adminIdHint || 'ADMIN' : registrationId}
+                  onChange={(e) => {
+                    if (isSetupMode) return;
+                    setRegistrationId(normalizeRegistrationId(e.target.value));
+                  }}
+                  placeholder={
+                    isRegisterMode
+                      ? 'REG-XXXX-XXXX-XXXX'
+                      : t('Contoh: REG-XXXX-XXXX-XXXX / ADMIN', 'E.g.: REG-XXXX-XXXX-XXXX / ADMIN')
+                  }
+                  className={`w-full pl-10 pr-3.5 py-2.5 text-sm font-mono uppercase border border-[#DCE5DF] rounded-[12px] focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] min-h-[46px] ${
+                    isSetupMode ? 'bg-[#F4F8F5] text-[#5D677B]' : 'bg-white text-[#182230]'
+                  }`}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="reg-password-input"
+                className="block text-xs font-semibold text-[#182230] mb-1.5"
+              >
+                {isSetupMode
+                  ? t('Buat Password Admin', 'Create Admin Password')
+                  : isRegisterMode
+                  ? t('Buat Password Pribadi (Min. 8 Karakter)', 'Create Personal Password (Min. 8 Chars)')
+                  : t('Password', 'Password')}
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#5D677B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="reg-password-input"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={mode === 'login' ? 1 : 8}
+                  maxLength={128}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={
+                    mode === 'login'
+                      ? t('Masukkan password Anda', 'Enter your password')
+                      : t('Minimal 8 karakter', 'Minimum 8 characters')
+                  }
+                  className="w-full pl-10 pr-11 py-2.5 text-sm border border-[#DCE5DF] rounded-[12px] bg-white text-[#182230] focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] min-h-[46px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={
+                    showPassword
+                      ? t('Sembunyikan password', 'Hide password')
+                      : t('Lihat password', 'Show password')
+                  }
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[#5D677B] hover:text-[#182230] rounded-lg"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {mode === 'login' && (
+                <div className="mt-1.5 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowForgotHelp((prev) => !prev)}
+                    aria-expanded={showForgotHelp}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#15803D] hover:underline"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    <span>{t('Lupa password?', 'Forgot password?')}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {mode === 'login' && showForgotHelp && (
+              <div className="p-3.5 rounded-[12px] bg-[#F8FBF9] border border-[#DCE5DF] text-xs text-[#5D677B] space-y-2 leading-relaxed">
+                <p className="font-bold text-[#182230]">
+                  {t('Panduan Pemulihan Password:', 'Password Recovery Guide:')}
+                </p>
+                <p>
+                  <strong className="text-[#182230]">
+                    {t('• Pengguna / Pelanggan:', '• Customers / Users:')}
+                  </strong>{' '}
+                  {t(
+                    'Hubungi Admin untuk menekan tombol "Reset ID" pada nomor registrasi Anda. Setelah mendapat ID Pengganti, buka tab "Buat Password" untuk menentukan password baru (cadangan .json tetap bisa diimpor ulang).',
+                    'Contact Admin to press "Reset ID" on your registration. Once you receive a replacement ID, open the "New Password" tab to set a new password (any .json backup can be re-imported).'
+                  )}
+                </p>
+                <p>
+                  <strong className="text-[#182230]">
+                    {t('• Pemilik / Admin:', '• Owner / Admin:')}
+                  </strong>{' '}
+                  {t(
+                    'Gunakan kode pada secret ADMIN_PASSCODE bila sudah diatur di server, atau ubah password saat masih masuk melalui menu Pengaturan → Ubah Password Akun.',
+                    'Use your server ADMIN_PASSCODE secret if configured, or update it while signed in via Settings → Change Account Password.'
+                  )}
+                </p>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isLoading || (!isSetupMode && !registrationId.trim()) || !password}
+              className="w-full flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-[12px] transition-colors shadow-[0_6px_16px_rgba(21,128,61,0.22)] disabled:opacity-60 disabled:cursor-not-allowed min-h-[48px]"
+            >
+              {isSetupMode ? (
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+              ) : isRegisterMode ? (
+                <UserPlus className="w-4 h-4 shrink-0" />
+              ) : (
+                <LogIn className="w-4 h-4 shrink-0" />
+              )}
+              <span>
+                {isLoading
+                  ? t('Memproses...', 'Processing...')
+                  : isSetupMode
+                  ? t('Aktifkan Akun Admin', 'Activate Admin Account')
+                  : isRegisterMode
+                  ? t('Simpan Password & Aktifkan Akun', 'Save Password & Activate Account')
+                  : t('Masuk ke UsahaKu', 'Sign In to UsahaKu')}
+              </span>
+            </button>
+          </form>
 
           <div className="pt-4 border-t border-[#E8EBF2] space-y-2 text-xs text-[#5D677B]">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#16A36A] shrink-0" />
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#16A36A] shrink-0 mt-0.5" />
               <span>
-                {t(
-                  'Ekspor backup JSON (dapat diimpor ke akun lain) & ekspor laporan XLSX',
-                  'JSON backup export (importable to other accounts) & XLSX report export'
-                )}
+                {isRegisterMode
+                  ? t(
+                      'Password Anda hanya perlu dibuat satu kali saat mengaktifkan ID Registrasi baru.',
+                      'Your password only needs to be created once when activating a new Registration ID.'
+                    )
+                  : t(
+                      'Baru menerima ID Registrasi dari Admin? Pilih tab "Buat Password" di atas untuk mengaktifkan akun Anda.',
+                      'Just received a Registration ID from Admin? Switch to the "New Password" tab above to activate.'
+                    )}
               </span>
             </div>
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#16A36A] shrink-0" />
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#16A36A] shrink-0 mt-0.5" />
               <span>
                 {t(
-                  'Dilindungi sistem lisensi eksklusif per akun Google pembeli',
-                  'Protected by exclusive licensing per buyer Google account'
+                  'Ekspor backup JSON (dapat dipindah ke akun lain) & ekspor laporan XLSX tersedia di dalam aplikasi.',
+                  'JSON backup export (portable across accounts) & XLSX report export are built in.'
                 )}
               </span>
             </div>
