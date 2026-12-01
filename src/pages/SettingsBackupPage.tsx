@@ -253,7 +253,7 @@ export const SettingsBackupPage: React.FC = () => {
                     if (safe.startsWith('data:image/')) {
                       return t('Foto Unggahan', 'Uploaded Photo');
                     }
-                    if (/^https?:\/\//i.test(safe)) {
+                    if (/^https:\/\//i.test(safe)) {
                       return t('Foto dari Link URL', 'Photo from URL Link');
                     }
                     return t('Belum ada foto (Inisial nama)', 'No photo set (Initials)');

@@ -90,6 +90,11 @@ export function exportToJson(filename: string, payload: unknown): void {
 }
 
 export function exportBackupSpreadsheet(filename: string, data: UsahaKuData): void {
+  const safeAvatarCell =
+    data.profile.avatarUrl && data.profile.avatarUrl.length > 30_000
+      ? '[Foto Unggahan Tersimpan di Backup JSON]'
+      : data.profile.avatarUrl;
+
   const profileRows: SpreadsheetCell[][] = [
     ['namaUsaha', data.profile.namaUsaha],
     ['taglineUsaha', data.profile.taglineUsaha],
@@ -98,7 +103,7 @@ export function exportBackupSpreadsheet(filename: string, data: UsahaKuData): vo
     ['telepon', data.profile.telepon],
     ['namaPemilik', data.profile.namaPemilik],
     ['emailPemilik', data.profile.emailPemilik],
-    ['avatarUrl', data.profile.avatarUrl],
+    ['avatarUrl', safeAvatarCell],
     ['mataUang', data.profile.mataUang],
     ['batasStokMenipisDefault', data.profile.batasStokMenipisDefault],
     ['version', data.version],

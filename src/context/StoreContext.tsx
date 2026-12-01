@@ -652,10 +652,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       setPendingWrites((n) => n + 1);
       try {
-        await apiFetch<{ ok: boolean }>(token, '/api/auth/change-password', {
-          method: 'POST',
-          body: JSON.stringify({ currentPassword, newPassword }),
-        });
+        const res = await apiFetch<{ ok: boolean; token?: string }>(
+          token,
+          '/api/auth/change-password',
+          {
+            method: 'POST',
+            body: JSON.stringify({ currentPassword, newPassword }),
+          }
+        );
+        if (res.token) {
+          sessionTokenRef.current = res.token;
+        }
         notify('success', 'Password Berhasil Diperbarui', 'Gunakan password baru untuk login berikutnya.');
         return { ok: true };
       } catch (err) {

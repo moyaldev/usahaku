@@ -49,11 +49,53 @@ export function sanitizePlainObject<T>(input: T, depth = 0): T {
   return clean as T;
 }
 
+function isBlockedExternalHost(rawHost: string): boolean {
+  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return true;
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return true;
+  }
+  if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) {
+    return true;
+  }
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (ipv4Match) {
+    const [a, b] = [Number(ipv4Match[1]), Number(ipv4Match[2])];
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127)
+    ) {
+      return true;
+    }
+  }
+  if (
+    host === '::1' ||
+    host === '::' ||
+    host.startsWith('fe80:') ||
+    host.startsWith('fc') ||
+    host.startsWith('fd')
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Validates that an avatar/URL value is strictly an empty string, a safe non-human
  * character preset (`avatar:<char>:<theme>`), a compressed raster image data URL
- * (`data:image/png|jpeg|jpg|webp;base64,...`), or an http/https URL.
- * Blocks javascript:, data:text/html, data:image/svg+xml, vbscript:, file:, and control characters.
+ * (`data:image/png|jpeg|jpg|webp;base64,...`), or a public https:// URL.
+ * Blocks http:, javascript:, data:text/html, data:image/svg+xml, vbscript:, file:,
+ * embedded credentials, private/loopback hosts, and control characters.
  */
 export function sanitizeSafeUrl(
   rawUrl: unknown,
@@ -72,10 +114,15 @@ export function sanitizeSafeUrl(
   ) {
     return str;
   }
-  if (str.length <= 500) {
+  if (/^https:\/\/[^\s]+$/i.test(str) && str.length <= 500) {
     try {
       const parsed = new URL(str);
-      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      if (
+        parsed.protocol === 'https:' &&
+        !parsed.username &&
+        !parsed.password &&
+        !isBlockedExternalHost(parsed.hostname)
+      ) {
         return parsed.toString().slice(0, 500);
       }
     } catch {

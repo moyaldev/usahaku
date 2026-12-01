@@ -24,7 +24,7 @@ service cloud.firestore {
         && (
           url == ''
           || (url.size() <= 64 && url.matches('^avatar:[a-z0-9_\\-]+:[a-z0-9_\\-]+$'))
-          || (url.size() <= 500 && url.matches('^https?://[^\\s]+$'))
+          || (url.size() <= 500 && url.matches('^https://[^\\s@]+$'))
           || (url.size() <= 120000 && url.matches('^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$'))
         );
     }

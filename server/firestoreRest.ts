@@ -75,6 +75,35 @@ export interface IdentitySessionTokens {
   expiresInSec: number;
 }
 
+const UPSTREAM_TIMEOUT_MS = 15_000;
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number = UPSTREAM_TIMEOUT_MS
+): Promise<globalThis.Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new FirestoreRestError(
+        504,
+        'UPSTREAM_TIMEOUT',
+        'Koneksi ke layanan cloud melebihi batas waktu. Silakan coba lagi.'
+      );
+    }
+    throw new FirestoreRestError(
+      502,
+      'UPSTREAM_UNREACHABLE',
+      'Gagal terhubung ke layanan cloud. Periksa koneksi server.'
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function mapIdentityError(status: number, rawBody: string): FirestoreRestError {
   let reason = '';
   try {
@@ -143,7 +172,7 @@ export async function signUpPasswordRest(
 ): Promise<IdentitySessionTokens> {
   const cfg = getServerFirebaseConfig();
   const url = `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(cfg.apiKey)}`;
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -176,7 +205,7 @@ export async function signInPasswordRest(
 ): Promise<IdentitySessionTokens> {
   const cfg = getServerFirebaseConfig();
   const url = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(cfg.apiKey)}`;
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -210,7 +239,7 @@ export async function refreshIdTokenRest(refreshToken: string): Promise<Identity
     grant_type: 'refresh_token',
     refresh_token: refreshToken,
   });
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: body.toString(),
@@ -239,7 +268,7 @@ export async function updatePasswordRest(
 ): Promise<{ idToken: string; refreshToken: string; expiresInSec: number }> {
   const cfg = getServerFirebaseConfig();
   const url = `https://identitytoolkit.googleapis.com/v1/accounts:update?key=${encodeURIComponent(cfg.apiKey)}`;
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -267,7 +296,7 @@ export async function updatePasswordRest(
 export async function deleteAuthUserRest(idToken: string): Promise<void> {
   const cfg = getServerFirebaseConfig();
   const url = `https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${encodeURIComponent(cfg.apiKey)}`;
-  await fetch(url, {
+  await fetchWithTimeout(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ idToken }),
@@ -420,7 +449,7 @@ export async function getDocRest(
 ): Promise<{ exists: boolean; id: string; data: Record<string, unknown> | null }> {
   const cleanPath = docPath.replace(/^\/+/, '');
   const url = `${getBaseUrl()}/${cleanPath}`;
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${idToken}`,
@@ -466,7 +495,7 @@ export async function runQueryRest(
     };
   }
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${idToken}`,
@@ -538,7 +567,7 @@ export async function commitRest(idToken: string, writes: RestWriteSpec[]): Prom
       return writeObj;
     });
 
-    const res = await fetch(commitUrl, {
+    const res = await fetchWithTimeout(commitUrl, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${idToken}`,

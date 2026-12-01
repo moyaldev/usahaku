@@ -46,6 +46,7 @@ interface ServerSession {
   fbRefreshToken: string;
   fbExpiresAt: number;
   expiresAt: number;
+  lastAccessVerifiedAt: number;
 }
 
 interface RateLimitEntry {
@@ -65,13 +66,28 @@ const SESSION_HMAC_KEY = crypto
   .update(process.env.SESSION_SECRET || crypto.randomBytes(32))
   .digest();
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const ACCESS_VERIFY_INTERVAL_MS = 2 * 60 * 1000;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_ATTEMPTS = 12;
+const MAX_SESSIONS = 5000;
+const MAX_AUTH_FAILURES = 10_000;
+const MAX_VERSION_CACHE = 5000;
+const MAX_COLLECTION_ITEMS = 2500;
+const MAX_TOTAL_IMPORT_ITEMS = 10_000;
+const FORBIDDEN_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 let adminClaimedInMemory = Boolean(ENV_ADMIN_PASSCODE);
 const sessions = new Map<string, ServerSession>();
 const authFailures = new Map<string, RateLimitEntry>();
 const regResetVersionCache = new Map<string, number>();
+
+function setCachedResetVersion(regId: string, version: number): void {
+  if (!regResetVersionCache.has(regId) && regResetVersionCache.size >= MAX_VERSION_CACHE) {
+    const firstKey = regResetVersionCache.keys().next().value;
+    if (firstKey !== undefined) regResetVersionCache.delete(firstKey);
+  }
+  regResetVersionCache.set(regId, version);
+}
 
 // Periodic cleanup of expired sessions & rate limit buckets
 setInterval(() => {
@@ -141,7 +157,8 @@ function normalizeRegistrationId(raw: string): string {
 }
 
 function getClientIp(req: Request): string {
-  return req.socket?.remoteAddress || req.ip || 'unknown';
+  const rawIp = req.ip || req.socket?.remoteAddress || 'unknown';
+  return String(rawIp).slice(0, 64);
 }
 
 function isRateLimited(key: string): boolean {
@@ -159,6 +176,10 @@ function recordAuthFailure(key: string): void {
   const now = Date.now();
   const existing = authFailures.get(key);
   if (!existing || existing.resetAt <= now) {
+    if (!existing && authFailures.size >= MAX_AUTH_FAILURES) {
+      const oldestKey = authFailures.keys().next().value;
+      if (oldestKey !== undefined) authFailures.delete(oldestKey);
+    }
     authFailures.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
   } else {
     existing.count += 1;
@@ -167,6 +188,21 @@ function recordAuthFailure(key: string): void {
 
 function clearAuthFailure(key: string): void {
   authFailures.delete(key);
+}
+
+function sanitizePlainObjectServer<T>(input: T, depth = 0): T {
+  if (depth > 12 || input === null || typeof input !== 'object') {
+    return input;
+  }
+  if (Array.isArray(input)) {
+    return input.map((item) => sanitizePlainObjectServer(item, depth + 1)) as unknown as T;
+  }
+  const clean: Record<string, unknown> = {};
+  for (const key of Object.keys(input as Record<string, unknown>)) {
+    if (FORBIDDEN_JSON_KEYS.has(key)) continue;
+    clean[key] = sanitizePlainObjectServer((input as Record<string, unknown>)[key], depth + 1);
+  }
+  return clean as T;
 }
 
 function hashPasswordScrypt(password: string): string {
@@ -251,6 +287,10 @@ function createServerSession(params: {
 }): { token: string; session: ServerSession } {
   const sessionId = crypto.randomBytes(24).toString('base64url');
   const now = Date.now();
+  if (sessions.size >= MAX_SESSIONS) {
+    const oldestKey = sessions.keys().next().value;
+    if (oldestKey !== undefined) sessions.delete(oldestKey);
+  }
   const session: ServerSession = {
     sessionId,
     uid: params.uid,
@@ -263,6 +303,7 @@ function createServerSession(params: {
     fbRefreshToken: params.fbRefreshToken,
     fbExpiresAt: now + params.expiresInSec * 1000,
     expiresAt: now + SESSION_TTL_MS,
+    lastAccessVerifiedAt: now,
   };
   sessions.set(sessionId, session);
   return { token: signSessionToken(sessionId), session };
@@ -291,6 +332,47 @@ function clampProfit(val: unknown): number {
   return Math.min(MAX_CURRENCY_AMOUNT, Math.max(-MAX_CURRENCY_AMOUNT, n));
 }
 
+function isBlockedExternalHost(rawHost: string): boolean {
+  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return true;
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return true;
+  }
+  if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) {
+    return true;
+  }
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (ipv4Match) {
+    const [a, b] = [Number(ipv4Match[1]), Number(ipv4Match[2])];
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127)
+    ) {
+      return true;
+    }
+  }
+  if (
+    host === '::1' ||
+    host === '::' ||
+    host.startsWith('fe80:') ||
+    host.startsWith('fc') ||
+    host.startsWith('fd')
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function sanitizeSafeUrlServer(url: unknown, fallback = DEFAULT_AVATAR_URL): string {
   if (typeof url !== 'string') return fallback;
   const trimmed = url.trim();
@@ -302,8 +384,20 @@ function sanitizeSafeUrlServer(url: unknown, fallback = DEFAULT_AVATAR_URL): str
   if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed) && trimmed.length <= 120_000) {
     return trimmed;
   }
-  if (/^https?:\/\/[^\s]+$/i.test(trimmed) && trimmed.length <= 500) {
-    return trimmed;
+  if (/^https:\/\/[^\s]+$/i.test(trimmed) && trimmed.length <= 500) {
+    try {
+      const parsed = new URL(trimmed);
+      if (
+        parsed.protocol === 'https:' &&
+        !parsed.username &&
+        !parsed.password &&
+        !isBlockedExternalHost(parsed.hostname)
+      ) {
+        return parsed.toString().slice(0, 500);
+      }
+    } catch {
+      return fallback;
+    }
   }
   return fallback;
 }
@@ -377,9 +471,35 @@ function buildProfileDocServer(
 
 function buildDatasetWrites(
   authUser: AuthUser,
-  source: Record<string, unknown>,
+  rawSource: Record<string, unknown>,
   profileExists: boolean
 ): { parentWrites: RestWriteSpec[]; childWrites: RestWriteSpec[] } {
+  const source = sanitizePlainObjectServer(rawSource);
+  const collectionKeys = USER_DATA_COLLECTIONS;
+  let totalImportedDocs = 0;
+  for (const colKey of collectionKeys) {
+    const arr = source[colKey];
+    if (arr !== undefined && !Array.isArray(arr)) {
+      throw new FirestoreRestError(400, 'INVALID_ARGUMENT', `Struktur koleksi ${colKey} tidak valid.`);
+    }
+    const len = Array.isArray(arr) ? arr.length : 0;
+    if (len > MAX_COLLECTION_ITEMS) {
+      throw new FirestoreRestError(
+        400,
+        'INVALID_ARGUMENT',
+        `Jumlah data ${colKey} melebihi batas maksimal ${MAX_COLLECTION_ITEMS} item.`
+      );
+    }
+    totalImportedDocs += len;
+  }
+  if (totalImportedDocs > MAX_TOTAL_IMPORT_ITEMS) {
+    throw new FirestoreRestError(
+      400,
+      'INVALID_ARGUMENT',
+      `Total dokumen impor melebihi batas maksimal ${MAX_TOTAL_IMPORT_ITEMS} item.`
+    );
+  }
+
   const uid = authUser.workspaceUid || authUser.uid;
   const parentWrites: RestWriteSpec[] = [];
   const childWrites: RestWriteSpec[] = [];
@@ -782,6 +902,26 @@ async function requireVerifiedAuth(
 
   try {
     const idToken = await ensureFreshSessionToken(session);
+    const now = Date.now();
+    if (now - session.lastAccessVerifiedAt >= ACCESS_VERIFY_INTERVAL_MS) {
+      if (session.isAdmin) {
+        const adminDoc = await getDocRest(idToken, `admins/${session.uid}`);
+        if (!adminDoc.exists || adminDoc.data?.role !== 'admin') {
+          sessions.delete(sessionId);
+          res.status(401).json({ error: 'Hak akses Admin tidak lagi valid.' });
+          return;
+        }
+      } else {
+        const grantDoc = await getDocRest(idToken, `accessGrants/${session.uid}`);
+        if (!grantDoc.exists || !grantDoc.data || grantDoc.data.status !== 'active') {
+          sessions.delete(sessionId);
+          res.status(401).json({ error: 'Akses akun Anda sedang dinonaktifkan atau direset.' });
+          return;
+        }
+      }
+      session.lastAccessVerifiedAt = now;
+    }
+
     req.authUser = {
       uid: session.uid,
       workspaceUid: session.workspaceUid || session.uid,
@@ -806,16 +946,118 @@ function sendErrorResponse(res: Response, err: unknown): void {
   res.status(500).json({ error: 'Terjadi gangguan pada server aplikasi.' });
 }
 
+function getAllowedRequestHosts(req: Request): Set<string> {
+  const hosts = new Set<string>();
+  const hostHeader = req.get('host');
+  if (hostHeader) hosts.add(hostHeader.trim().toLowerCase());
+  const fwdHost = req.get('x-forwarded-host');
+  if (fwdHost) {
+    for (const part of fwdHost.split(',')) {
+      const cleaned = part.trim().toLowerCase();
+      if (cleaned) hosts.add(cleaned);
+    }
+  }
+  if (process.env.APP_URL) {
+    try {
+      hosts.add(new URL(process.env.APP_URL).host.toLowerCase());
+    } catch {
+      // ignore invalid APP_URL
+    }
+  }
+  return hosts;
+}
+
 async function startServer(): Promise<void> {
   const app = express();
+  const isProd = process.env.NODE_ENV === 'production';
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '5mb' }));
 
-  app.use((_req, res, next) => {
+  const cspDirectives = isProd
+    ? [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "img-src 'self' data: blob: https:",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        'upgrade-insecure-requests',
+      ].join('; ')
+    : [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "img-src 'self' data: blob: https:",
+        "connect-src 'self' ws: wss:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+      ].join('; ');
+
+  app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
+    );
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('Content-Security-Policy', cspDirectives);
     res.setHeader('Cache-Control', 'no-store');
+    if (req.path.startsWith('/api')) {
+      res.setHeader('Pragma', 'no-cache');
+    }
     next();
+  });
+
+  // Reject hostile cross-origin mutations on /api/* (CSRF / cross-site request defense)
+  app.use('/api', (req, res, next) => {
+    const method = req.method.toUpperCase();
+    if (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') {
+      const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+      if (fetchSite === 'cross-site') {
+        res.status(403).json({ ok: false, error: 'Permintaan lintas situs ditolak.' });
+        return;
+      }
+      const origin = req.headers.origin;
+      if (typeof origin === 'string' && origin.trim()) {
+        try {
+          const originHost = new URL(origin).host.toLowerCase();
+          const allowedHosts = getAllowedRequestHosts(req);
+          if (!allowedHosts.has(originHost)) {
+            res.status(403).json({ ok: false, error: 'Permintaan lintas asal ditolak.' });
+            return;
+          }
+        } catch {
+          res.status(403).json({ ok: false, error: 'Header Origin tidak valid.' });
+          return;
+        }
+      }
+    }
+    next();
+  });
+
+  // Route-scoped JSON body size caps (64kb auth/admin, 512kb atomic commit, 5mb backup import/bootstrap)
+  const parseSmallJson = express.json({ limit: '64kb' });
+  const parseCommitJson = express.json({ limit: '512kb' });
+  const parseLargeJson = express.json({ limit: '5mb' });
+
+  app.use('/api', (req, res, next) => {
+    if (req.path === '/data/bootstrap' || req.path === '/data/import') {
+      parseLargeJson(req, res, next);
+      return;
+    }
+    if (req.path === '/data/commit') {
+      parseCommitJson(req, res, next);
+      return;
+    }
+    parseSmallJson(req, res, next);
   });
 
   // Public auth status (reveals zero secrets, zero Firebase info, zero owner identity)
@@ -1065,7 +1307,7 @@ async function startServer(): Promise<void> {
       }
 
       const expectedVersion = normalizeResetVersion(regData.resetVersion);
-      regResetVersionCache.set(regId, expectedVersion);
+      setCachedResetVersion(regId, expectedVersion);
 
       if (expectedVersion !== usedVersion) {
         await deleteAuthUserRest(authRes.idToken);
@@ -1398,7 +1640,7 @@ async function startServer(): Promise<void> {
       }
 
       const { authRes, regData, grantData, version } = matchedOk;
-      regResetVersionCache.set(regId, version);
+      setCachedResetVersion(regId, version);
       clearAuthFailure(`ip:${ip}`);
       clearAuthFailure(rateKey);
 
@@ -1492,19 +1734,26 @@ async function startServer(): Promise<void> {
         ]);
       }
 
-      // Refresh active session tokens for this caller
-      const header = req.headers.authorization || '';
-      const rawToken = /^Bearer\s+(.+)$/i.exec(header)?.[1]?.trim() || '';
-      const sessionId = verifySignedSessionId(rawToken);
-      const sess = sessionId ? sessions.get(sessionId) : undefined;
-      if (sess) {
-        sess.fbIdToken = updated.idToken;
-        sess.fbRefreshToken = updated.refreshToken;
-        sess.fbExpiresAt = Date.now() + updated.expiresInSec * 1000;
+      // Revoke all existing sessions for this uid and rotate into a fresh session token
+      for (const [sid, sess] of sessions.entries()) {
+        if (sess.uid === authUser.uid) {
+          sessions.delete(sid);
+        }
       }
+      const { token: rotatedToken } = createServerSession({
+        uid: authUser.uid,
+        workspaceUid: authUser.workspaceUid,
+        registrationId: authUser.registrationId,
+        resetVersion: authUser.resetVersion,
+        displayName: authUser.displayName,
+        isAdmin: authUser.isAdmin,
+        fbIdToken: updated.idToken,
+        fbRefreshToken: updated.refreshToken,
+        expiresInSec: updated.expiresInSec,
+      });
 
       clearAuthFailure(rateKey);
-      res.json({ ok: true });
+      res.json({ ok: true, token: rotatedToken });
     } catch (err) {
       recordAuthFailure(rateKey);
       if (err instanceof FirestoreRestError) {
@@ -1536,7 +1785,7 @@ async function startServer(): Promise<void> {
           .map(({ id, data: val }) => {
             const registrationId = String(val.registrationId || id);
             const resetVersion = normalizeResetVersion(val.resetVersion);
-            regResetVersionCache.set(registrationId, resetVersion);
+            setCachedResetVersion(registrationId, resetVersion);
             return {
               registrationId,
               plan: val.plan === 'personal' ? 'personal' : 'pro',
@@ -1671,7 +1920,7 @@ async function startServer(): Promise<void> {
 
       await commitRest(authUser.idToken, writes);
       for (const id of newIds) {
-        regResetVersionCache.set(id, 0);
+        setCachedResetVersion(id, 0);
       }
       res.json({ ok: true, registrationIds: newIds });
     } catch (err) {
@@ -1915,7 +2164,7 @@ async function startServer(): Promise<void> {
         }
 
         await commitRest(authUser.idToken, writes);
-        regResetVersionCache.set(regId, nextResetVersion);
+        setCachedResetVersion(regId, nextResetVersion);
         res.json({
           ok: true,
           registrationId: regId,
@@ -2191,12 +2440,24 @@ async function startServer(): Promise<void> {
         return;
       }
 
-      const payload =
+      const cleanPayload = sanitizePlainObjectServer(
         op.data && typeof op.data === 'object' && !Array.isArray(op.data)
-          ? { ...(op.data as Record<string, unknown>) }
-          : {};
+          ? (op.data as Record<string, unknown>)
+          : {}
+      );
+      const payload: Record<string, unknown> = { ...cleanPayload };
       delete payload.createdAt;
       delete payload.updatedAt;
+
+      if (col === 'profile' && 'avatarUrl' in payload) {
+        payload.avatarUrl = sanitizeSafeUrlServer(payload.avatarUrl, DEFAULT_AVATAR_URL);
+      }
+      if ((col === 'sales' || col === 'purchases') && Array.isArray(payload.items)) {
+        payload.items = payload.items.slice(0, 50);
+      }
+      if (col === 'suppliers' && Array.isArray(payload.produkDisediakan)) {
+        payload.produkDisediakan = payload.produkDisediakan.slice(0, 50);
+      }
 
       if (op.type === 'set') {
         payload.ownerId = dataUid;
@@ -2272,9 +2533,32 @@ async function startServer(): Promise<void> {
     }
   });
 
+  // Explicit JSON & payload size error handler for /api (never leaks stack traces)
+  app.use('/api', (err: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (!err) {
+      next();
+      return;
+    }
+    const typed = err as { type?: string; status?: number; statusCode?: number };
+    if (typed.type === 'entity.too.large' || typed.status === 413 || typed.statusCode === 413) {
+      res.status(413).json({
+        ok: false,
+        error: 'Ukuran payload melebihi batas maksimal yang diizinkan.',
+      });
+      return;
+    }
+    if (typed.type === 'entity.parse.failed' || typed.status === 400 || typed.statusCode === 400) {
+      res.status(400).json({
+        ok: false,
+        error: 'Format JSON tidak valid.',
+      });
+      return;
+    }
+    res.status(500).json({ ok: false, error: 'Terjadi gangguan pada server aplikasi.' });
+  });
+
   const httpServer = http.createServer(app);
 
-  const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

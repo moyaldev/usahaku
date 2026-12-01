@@ -45,12 +45,12 @@ export const ProfileAvatarPicker: React.FC<ProfileAvatarPickerProps> = ({
 
   const [tab, setTab] = useState<AvatarTab>(() => {
     if (parsedChar) return 'character';
-    if (/^https?:\/\//i.test(safeCurrent)) return 'link';
+    if (/^https:\/\//i.test(safeCurrent)) return 'link';
     return 'upload';
   });
 
   const [linkInput, setLinkInput] = useState(() =>
-    /^https?:\/\//i.test(safeCurrent) ? safeCurrent : ''
+    /^https:\/\//i.test(safeCurrent) ? safeCurrent : ''
   );
   const [selectedTheme, setSelectedTheme] = useState<AvatarThemeId>(
     parsedChar?.themeId || 'emerald'
@@ -67,7 +67,7 @@ export const ProfileAvatarPicker: React.FC<ProfileAvatarPickerProps> = ({
     if (parsedChar) {
       setSelectedChar(parsedChar.charId);
       setSelectedTheme(parsedChar.themeId);
-    } else if (/^https?:\/\//i.test(safeCurrent)) {
+    } else if (/^https:\/\//i.test(safeCurrent)) {
       setLinkInput(safeCurrent);
     }
   }, [parsedChar, safeCurrent]);
@@ -170,13 +170,13 @@ export const ProfileAvatarPicker: React.FC<ProfileAvatarPickerProps> = ({
   const handleApplyLink = async () => {
     const trimmed = linkInput.trim();
     const safeUrl = sanitizeSafeUrl(trimmed, '');
-    if (!safeUrl || !/^https?:\/\//i.test(safeUrl)) {
+    if (!safeUrl || !/^https:\/\//i.test(safeUrl)) {
       onNotify(
         'error',
         t('Link gambar tidak valid', 'Invalid image link'),
         t(
-          'Masukkan URL gambar valid yang diawali https:// atau http://.',
-          'Enter a valid image URL starting with https:// or http://.'
+          'Masukkan URL gambar publik yang valid dan diawali https://.',
+          'Enter a valid public image URL starting with https://.'
         )
       );
       return;
@@ -186,9 +186,20 @@ export const ProfileAvatarPicker: React.FC<ProfileAvatarPickerProps> = ({
     try {
       await new Promise<void>((resolve, reject) => {
         const probe = new Image();
+        const timer = window.setTimeout(() => {
+          probe.onload = null;
+          probe.onerror = null;
+          reject(new Error('load_timeout'));
+        }, 10_000);
         probe.referrerPolicy = 'no-referrer';
-        probe.onload = () => resolve();
-        probe.onerror = () => reject(new Error('load_failed'));
+        probe.onload = () => {
+          window.clearTimeout(timer);
+          resolve();
+        };
+        probe.onerror = () => {
+          window.clearTimeout(timer);
+          reject(new Error('load_failed'));
+        };
         probe.src = safeUrl;
       });
       onChangeAvatar(safeUrl);
@@ -205,8 +216,8 @@ export const ProfileAvatarPicker: React.FC<ProfileAvatarPickerProps> = ({
         'error',
         t('Gambar dari link gagal dimuat', 'Could not load image from link'),
         t(
-          'Pastikan tautan mengarah langsung ke file gambar (PNG/JPG/WEBP) dan dapat diakses publik.',
-          'Ensure the URL points directly to a publicly accessible image file (PNG/JPG/WEBP).'
+          'Pastikan tautan https:// mengarah langsung ke file gambar (PNG/JPG/WEBP) dan dapat diakses publik.',
+          'Ensure the https:// URL points directly to a publicly accessible image file (PNG/JPG/WEBP).'
         )
       );
     } finally {
@@ -227,7 +238,7 @@ export const ProfileAvatarPicker: React.FC<ProfileAvatarPickerProps> = ({
       )}`
     : safeCurrent.startsWith('data:image/')
     ? t('Foto Unggahan (Tersimpan di Cloud)', 'Uploaded Photo (Cloud Synced)')
-    : /^https?:\/\//i.test(safeCurrent)
+    : /^https:\/\//i.test(safeCurrent)
     ? t('Foto dari Link URL', 'Photo from URL Link')
     : t('Belum ada foto (Menampilkan Inisial)', 'No photo set (Showing Initials)');
 
