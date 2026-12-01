@@ -3,7 +3,8 @@ import { safeJsonParse, sanitizeSafeUrl } from '../utils/security';
 
 export const STORAGE_KEY = 'usahaku_data_v2';
 
-export const DEFAULT_AVATAR_URL = './src/assets/images/avatar_pemilik_umkm_1795869972308.jpg';
+export const LEGACY_EXAMPLE_AVATAR_URL = './src/assets/images/avatar_pemilik_umkm_1795869972308.jpg';
+export const DEFAULT_AVATAR_URL = '';
 
 /**
  * StorageAdapter interface dirancang modular agar nantinya mudah diganti

@@ -15,13 +15,17 @@ service cloud.firestore {
       return id is string && id.size() >= 4 && id.size() <= 64 && id.matches('^[A-Z0-9_\\-]+$');
     }
 
+    function isValidWorkspaceUid(val) {
+      return val is string && val.size() <= 128 && (val == '' || isValidId(val));
+    }
+
     function isSafeAvatarUrl(url) {
       return url is string
-        && url.size() <= 500
         && (
           url == ''
-          || url == './src/assets/images/avatar_pemilik_umkm_1795869972308.jpg'
-          || url.matches('^https?://[^\\s]+$')
+          || (url.size() <= 64 && url.matches('^avatar:[a-z0-9_\\-]+:[a-z0-9_\\-]+$'))
+          || (url.size() <= 500 && url.matches('^https?://[^\\s]+$'))
+          || (url.size() <= 120000 && url.matches('^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$'))
         );
     }
 
@@ -60,10 +64,44 @@ service cloud.firestore {
         && request.auth.uid == userId;
     }
 
-    function hasActiveLicenseAccess() {
-      return isAdmin()
-        || (exists(/databases/$(database)/documents/accessGrants/$(request.auth.uid))
-            && get(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data.status == 'active');
+    function isActiveGrantForWorkspace(grant, userId) {
+      return grant.status == 'active'
+        && (
+          (!('workspaceUid' in grant) && request.auth.uid == userId)
+          || (
+            'workspaceUid' in grant
+            && (
+              (grant.workspaceUid == '' && request.auth.uid == userId)
+              || grant.workspaceUid == userId
+            )
+          )
+        );
+    }
+
+    function canAccessWorkspace(userId) {
+      return isSignedIn()
+        && isValidId(userId)
+        && (
+          (request.auth.uid == userId && isAdmin())
+          || (
+            exists(/databases/$(database)/documents/accessGrants/$(request.auth.uid))
+            && isActiveGrantForWorkspace(
+              get(/databases/$(database)/documents/accessGrants/$(request.auth.uid)).data,
+              userId
+            )
+          )
+        );
+    }
+
+    function matchesRegistrationWorkspace(reg, workspaceUid, userId) {
+      return (
+        (!('workspaceUid' in reg) || reg.workspaceUid == '')
+        && workspaceUid == userId
+      ) || (
+        'workspaceUid' in reg
+        && reg.workspaceUid != ''
+        && workspaceUid == reg.workspaceUid
+      );
     }
 
     // 3. Validation Blueprints — Registration IDs, Admin Setup & Access Grants
@@ -74,7 +112,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'registrationId', 'plan', 'status', 'buyerLabel', 'claimedByUid',
-          'passwordSet', 'createdAt', 'claimedAt', 'updatedAt'
+          'passwordSet', 'workspaceUid', 'resetVersion', 'createdAt', 'claimedAt', 'updatedAt'
         ])
         && isValidRegistrationId(data.registrationId)
         && data.plan in ['personal', 'pro']
@@ -82,6 +120,8 @@ service cloud.firestore {
         && data.buyerLabel is string && data.buyerLabel.size() <= 120
         && data.claimedByUid is string && data.claimedByUid.size() <= 128
         && data.passwordSet is bool
+        && (!('workspaceUid' in data) || isValidWorkspaceUid(data.workspaceUid))
+        && (!('resetVersion' in data) || (data.resetVersion is int && data.resetVersion >= 0 && data.resetVersion <= 1000))
         && data.createdAt is timestamp
         && data.claimedAt is timestamp
         && data.updatedAt is timestamp;
@@ -115,19 +155,20 @@ service cloud.firestore {
           'ownerId', 'registrationId', 'grantedBy', 'plan', 'status', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'registrationId', 'grantedBy', 'plan', 'status', 'createdAt', 'updatedAt'
+          'ownerId', 'registrationId', 'grantedBy', 'plan', 'status', 'workspaceUid', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && isValidRegistrationId(data.registrationId)
         && data.grantedBy in ['registration', 'admin']
         && data.plan in ['personal', 'pro']
         && data.status in ['active', 'revoked']
+        && (!('workspaceUid' in data) || isValidWorkspaceUid(data.workspaceUid))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     // 4. Validation Blueprints — UMKM Business Entities
-    function isValidBusinessProfile(data) {
+    function isValidBusinessProfile(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'namaUsaha', 'taglineUsaha', 'kategoriUsaha',
           'alamat', 'telepon', 'namaPemilik', 'emailPemilik',
@@ -138,7 +179,7 @@ service cloud.firestore {
           'alamat', 'telepon', 'namaPemilik', 'emailPemilik',
           'avatarUrl', 'mataUang', 'batasStokMenipisDefault', 'createdAt', 'updatedAt'
         ])
-        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
         && data.namaUsaha is string && data.namaUsaha.size() >= 1 && data.namaUsaha.size() <= 120
         && data.taglineUsaha is string && data.taglineUsaha.size() <= 200
         && data.kategoriUsaha is string && data.kategoriUsaha.size() <= 80
@@ -154,7 +195,7 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidProduct(data) {
+    function isValidProduct(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'sku', 'nama', 'kategori', 'hargaModal',
           'hargaJual', 'stok', 'stokMinimum', 'satuan', 'createdAt', 'updatedAt'
@@ -163,7 +204,7 @@ service cloud.firestore {
           'ownerId', 'sku', 'nama', 'kategori', 'hargaModal',
           'hargaJual', 'stok', 'stokMinimum', 'satuan', 'createdAt', 'updatedAt'
         ])
-        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
         && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 60
         && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 150
         && data.kategori is string && data.kategori.size() >= 1 && data.kategori.size() <= 80
@@ -176,7 +217,7 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidStockHistory(data) {
+    function isValidStockHistory(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'productId', 'productName', 'tipe', 'jumlah',
           'stokSebelum', 'stokSesudah', 'referensi', 'catatan', 'tanggal', 'createdAt'
@@ -185,7 +226,7 @@ service cloud.firestore {
           'ownerId', 'productId', 'productName', 'tipe', 'jumlah',
           'stokSebelum', 'stokSesudah', 'referensi', 'catatan', 'tanggal', 'createdAt'
         ])
-        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
         && isValidId(data.productId)
         && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 150
         && data.tipe in ['masuk', 'keluar', 'penyesuaian', 'retur_batal']
@@ -198,7 +239,7 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
-    function isValidSale(data) {
+    function isValidSale(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'nomorInvoice', 'tanggal', 'customerId', 'customerName',
           'items', 'totalHarga', 'totalModal', 'totalKeuntungan',
@@ -209,7 +250,7 @@ service cloud.firestore {
           'items', 'totalHarga', 'totalModal', 'totalKeuntungan',
           'metodePembayaran', 'status', 'catatan', 'createdAt', 'updatedAt'
         ])
-        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
         && data.nomorInvoice is string && data.nomorInvoice.size() >= 1 && data.nomorInvoice.size() <= 60
         && data.tanggal is string && data.tanggal.size() >= 1 && data.tanggal.size() <= 40
         && data.customerId is string && data.customerId.size() <= 128
@@ -226,7 +267,7 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidCustomer(data) {
+    function isValidCustomer(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'nama', 'kontak', 'alamat', 'catatan',
           'totalPembelian', 'jumlahTransaksi', 'totalUtang', 'createdAt', 'updatedAt'
@@ -235,7 +276,7 @@ service cloud.firestore {
           'ownerId', 'nama', 'kontak', 'alamat', 'catatan',
           'totalPembelian', 'jumlahTransaksi', 'totalUtang', 'createdAt', 'updatedAt'
         ])
-        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
         && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 120
         && data.kontak is string && data.kontak.size() <= 40
         && data.alamat is string && data.alamat.size() <= 240
@@ -247,7 +288,7 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidDebtRecord(data) {
+    function isValidDebtRecord(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'customerId', 'customerName', 'tipe', 'jumlah',
           'metode', 'catatan', 'tanggal', 'saleId', 'createdAt'
@@ -256,7 +297,7 @@ service cloud.firestore {
           'ownerId', 'customerId', 'customerName', 'tipe', 'jumlah',
           'metode', 'catatan', 'tanggal', 'saleId', 'createdAt'
         ])
-        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
         && isValidId(data.customerId)
         && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
         && data.tipe in ['tambah_utang', 'bayar_utang']
@@ -268,7 +309,7 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
-    function isValidSupplier(data) {
+    function isValidSupplier(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'nama', 'kontak', 'alamat', 'produkDisediakan',
           'catatan', 'createdAt', 'updatedAt'
@@ -277,7 +318,7 @@ service cloud.firestore {
           'ownerId', 'nama', 'kontak', 'alamat', 'produkDisediakan',
           'catatan', 'createdAt', 'updatedAt'
         ])
-        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
         && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 120
         && data.kontak is string && data.kontak.size() <= 40
         && data.alamat is string && data.alamat.size() <= 240
@@ -288,7 +329,7 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidPurchase(data) {
+    function isValidPurchase(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'nomorPO', 'tanggal', 'supplierId', 'supplierName',
           'items', 'totalBiaya', 'metodePembayaran', 'catatan', 'createdAt'
@@ -297,7 +338,7 @@ service cloud.firestore {
           'ownerId', 'nomorPO', 'tanggal', 'supplierId', 'supplierName',
           'items', 'totalBiaya', 'metodePembayaran', 'catatan', 'createdAt'
         ])
-        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
         && data.nomorPO is string && data.nomorPO.size() >= 1 && data.nomorPO.size() <= 60
         && data.tanggal is string && data.tanggal.size() >= 1 && data.tanggal.size() <= 40
         && isValidId(data.supplierId)
@@ -310,7 +351,7 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
-    function isValidFinanceEntry(data) {
+    function isValidFinanceEntry(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'tanggal', 'tipe', 'kategori', 'deskripsi',
           'jumlah', 'metode', 'referensiId', 'createdAt'
@@ -319,7 +360,7 @@ service cloud.firestore {
           'ownerId', 'tanggal', 'tipe', 'kategori', 'deskripsi',
           'jumlah', 'metode', 'referensiId', 'createdAt'
         ])
-        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
         && data.tanggal is string && data.tanggal.size() >= 1 && data.tanggal.size() <= 40
         && data.tipe in ['pemasukan', 'pengeluaran']
         && data.kategori is string && data.kategori.size() >= 1 && data.kategori.size() <= 80
@@ -330,7 +371,7 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
-    function isValidOrderAgenda(data) {
+    function isValidOrderAgenda(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'judul', 'customerId', 'customerName', 'kontak',
           'produkRingkasan', 'estimasiNilai', 'status', 'tanggalPesan',
@@ -341,7 +382,7 @@ service cloud.firestore {
           'produkRingkasan', 'estimasiNilai', 'status', 'tanggalPesan',
           'tenggatWaktu', 'catatan', 'tipe', 'createdAt', 'updatedAt'
         ])
-        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
         && data.judul is string && data.judul.size() >= 1 && data.judul.size() <= 160
         && data.customerId is string && data.customerId.size() <= 128
         && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
@@ -412,6 +453,8 @@ service cloud.firestore {
         && incoming().status == 'pending'
         && incoming().claimedByUid == ''
         && incoming().passwordSet == false
+        && (!('workspaceUid' in incoming()) || isValidWorkspaceUid(incoming().workspaceUid))
+        && (!('resetVersion' in incoming()) || incoming().resetVersion == 0)
         && incoming().createdAt == request.time
         && incoming().claimedAt == request.time
         && incoming().updatedAt == request.time;
@@ -422,7 +465,7 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'plan', 'status', 'buyerLabel', 'claimedByUid', 'passwordSet', 'claimedAt', 'updatedAt'
+            'plan', 'status', 'buyerLabel', 'claimedByUid', 'passwordSet', 'workspaceUid', 'resetVersion', 'claimedAt', 'updatedAt'
           ]))
         || (isSignedIn()
           && isValidRegistrationId(regId)
@@ -464,12 +507,19 @@ service cloud.firestore {
           && incoming().status == 'active'
           && incoming().grantedBy == 'registration'
           && isValidRegistrationId(incoming().registrationId)
+          && 'workspaceUid' in incoming()
+          && isValidId(incoming().workspaceUid)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/registrations/$(incoming().registrationId))
           && get(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.status == 'pending'
           && get(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.claimedByUid == ''
           && incoming().plan == get(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.plan
+          && matchesRegistrationWorkspace(
+            get(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data,
+            incoming().workspaceUid,
+            userId
+          )
           && getAfter(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.status == 'active'
           && getAfter(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.claimedByUid == userId);
       allow update: if isAdmin()
@@ -479,7 +529,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'registrationId', 'grantedBy', 'plan', 'status', 'updatedAt'
+          'registrationId', 'grantedBy', 'plan', 'status', 'workspaceUid', 'updatedAt'
         ]);
       allow delete: if isAdmin();
     }
@@ -493,21 +543,19 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // 7. User-Scoped Subcollections
+    // 7. User-Scoped Subcollections (with workspaceUid preservation across password resets)
     match /users/{userId} {
       allow read, write: if false;
 
       match /profile/{docId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(docId) && hasActiveLicenseAccess();
+        allow get: if canAccessWorkspace(userId) && isValidId(docId);
         allow list: if false;
-        allow create: if isVerifiedOwner(userId) && docId == 'business'
-          && hasActiveLicenseAccess()
-          && isValidBusinessProfile(incoming())
+        allow create: if canAccessWorkspace(userId) && docId == 'business'
+          && isValidBusinessProfile(incoming(), userId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
-        allow update: if isVerifiedOwner(userId) && docId == 'business'
-          && hasActiveLicenseAccess()
-          && isValidBusinessProfile(incoming())
+        allow update: if canAccessWorkspace(userId) && docId == 'business'
+          && isValidBusinessProfile(incoming(), userId)
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
@@ -519,16 +567,14 @@ service cloud.firestore {
       }
 
       match /products/{productId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(productId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
-        allow create: if isVerifiedOwner(userId) && isValidId(productId)
-          && hasActiveLicenseAccess()
-          && isValidProduct(incoming())
+        allow get: if canAccessWorkspace(userId) && isValidId(productId);
+        allow list: if canAccessWorkspace(userId) && resource.data.ownerId == userId;
+        allow create: if canAccessWorkspace(userId) && isValidId(productId)
+          && isValidProduct(incoming(), userId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
-        allow update: if isVerifiedOwner(userId) && isValidId(productId)
-          && hasActiveLicenseAccess()
-          && isValidProduct(incoming())
+        allow update: if canAccessWorkspace(userId) && isValidId(productId)
+          && isValidProduct(incoming(), userId)
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
@@ -539,38 +585,34 @@ service cloud.firestore {
             || incoming().diff(existing()).affectedKeys().hasOnly(['stok', 'updatedAt'])
             || incoming().diff(existing()).affectedKeys().hasOnly(['stok', 'hargaModal', 'updatedAt'])
           );
-        allow delete: if isVerifiedOwner(userId) && isValidId(productId) && hasActiveLicenseAccess();
+        allow delete: if canAccessWorkspace(userId) && isValidId(productId);
       }
 
       match /stockHistory/{historyId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(historyId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
-        allow create: if isVerifiedOwner(userId) && isValidId(historyId)
-          && hasActiveLicenseAccess()
-          && isValidStockHistory(incoming())
+        allow get: if canAccessWorkspace(userId) && isValidId(historyId);
+        allow list: if canAccessWorkspace(userId) && resource.data.ownerId == userId;
+        allow create: if canAccessWorkspace(userId) && isValidId(historyId)
+          && isValidStockHistory(incoming(), userId)
           && incoming().createdAt == request.time
           && existsAfter(/databases/$(database)/documents/users/$(userId)/products/$(incoming().productId));
-        allow update: if isVerifiedOwner(userId) && isValidId(historyId)
-          && hasActiveLicenseAccess()
-          && isValidStockHistory(incoming())
+        allow update: if canAccessWorkspace(userId) && isValidId(historyId)
+          && isValidStockHistory(incoming(), userId)
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().diff(existing()).affectedKeys().hasOnly(['catatan']);
-        allow delete: if isVerifiedOwner(userId) && isValidId(historyId) && hasActiveLicenseAccess();
+        allow delete: if canAccessWorkspace(userId) && isValidId(historyId);
       }
 
       match /sales/{saleId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(saleId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
-        allow create: if isVerifiedOwner(userId) && isValidId(saleId)
-          && hasActiveLicenseAccess()
-          && isValidSale(incoming())
+        allow get: if canAccessWorkspace(userId) && isValidId(saleId);
+        allow list: if canAccessWorkspace(userId) && resource.data.ownerId == userId;
+        allow create: if canAccessWorkspace(userId) && isValidId(saleId)
+          && isValidSale(incoming(), userId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && (incoming().customerId == '' || existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId)));
-        allow update: if isVerifiedOwner(userId) && isValidId(saleId)
-          && hasActiveLicenseAccess()
-          && isValidSale(incoming())
+        allow update: if canAccessWorkspace(userId) && isValidId(saleId)
+          && isValidSale(incoming(), userId)
           && existing().status == 'selesai'
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
@@ -590,20 +632,18 @@ service cloud.firestore {
               ])
             )
           );
-        allow delete: if isVerifiedOwner(userId) && isValidId(saleId) && hasActiveLicenseAccess();
+        allow delete: if canAccessWorkspace(userId) && isValidId(saleId);
       }
 
       match /customers/{customerId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(customerId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
-        allow create: if isVerifiedOwner(userId) && isValidId(customerId)
-          && hasActiveLicenseAccess()
-          && isValidCustomer(incoming())
+        allow get: if canAccessWorkspace(userId) && isValidId(customerId);
+        allow list: if canAccessWorkspace(userId) && resource.data.ownerId == userId;
+        allow create: if canAccessWorkspace(userId) && isValidId(customerId)
+          && isValidCustomer(incoming(), userId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
-        allow update: if isVerifiedOwner(userId) && isValidId(customerId)
-          && hasActiveLicenseAccess()
-          && isValidCustomer(incoming())
+        allow update: if canAccessWorkspace(userId) && isValidId(customerId)
+          && isValidCustomer(incoming(), userId)
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
@@ -612,58 +652,52 @@ service cloud.firestore {
             || incoming().diff(existing()).affectedKeys().hasOnly(['totalPembelian', 'jumlahTransaksi', 'totalUtang', 'updatedAt'])
             || incoming().diff(existing()).affectedKeys().hasOnly(['totalUtang', 'updatedAt'])
           );
-        allow delete: if isVerifiedOwner(userId) && isValidId(customerId) && hasActiveLicenseAccess();
+        allow delete: if canAccessWorkspace(userId) && isValidId(customerId);
       }
 
       match /debtRecords/{recordId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(recordId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
-        allow create: if isVerifiedOwner(userId) && isValidId(recordId)
-          && hasActiveLicenseAccess()
-          && isValidDebtRecord(incoming())
+        allow get: if canAccessWorkspace(userId) && isValidId(recordId);
+        allow list: if canAccessWorkspace(userId) && resource.data.ownerId == userId;
+        allow create: if canAccessWorkspace(userId) && isValidId(recordId)
+          && isValidDebtRecord(incoming(), userId)
           && incoming().createdAt == request.time
           && existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId));
-        allow update: if isVerifiedOwner(userId) && isValidId(recordId)
-          && hasActiveLicenseAccess()
-          && isValidDebtRecord(incoming())
+        allow update: if canAccessWorkspace(userId) && isValidId(recordId)
+          && isValidDebtRecord(incoming(), userId)
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().customerId == existing().customerId
           && incoming().diff(existing()).affectedKeys().hasOnly(['jumlah', 'metode', 'catatan', 'tanggal']);
-        allow delete: if isVerifiedOwner(userId) && isValidId(recordId) && hasActiveLicenseAccess();
+        allow delete: if canAccessWorkspace(userId) && isValidId(recordId);
       }
 
       match /suppliers/{supplierId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(supplierId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
-        allow create: if isVerifiedOwner(userId) && isValidId(supplierId)
-          && hasActiveLicenseAccess()
-          && isValidSupplier(incoming())
+        allow get: if canAccessWorkspace(userId) && isValidId(supplierId);
+        allow list: if canAccessWorkspace(userId) && resource.data.ownerId == userId;
+        allow create: if canAccessWorkspace(userId) && isValidId(supplierId)
+          && isValidSupplier(incoming(), userId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
-        allow update: if isVerifiedOwner(userId) && isValidId(supplierId)
-          && hasActiveLicenseAccess()
-          && isValidSupplier(incoming())
+        allow update: if canAccessWorkspace(userId) && isValidId(supplierId)
+          && isValidSupplier(incoming(), userId)
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'nama', 'kontak', 'alamat', 'produkDisediakan', 'catatan', 'updatedAt'
           ]);
-        allow delete: if isVerifiedOwner(userId) && isValidId(supplierId) && hasActiveLicenseAccess();
+        allow delete: if canAccessWorkspace(userId) && isValidId(supplierId);
       }
 
       match /purchases/{purchaseId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(purchaseId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
-        allow create: if isVerifiedOwner(userId) && isValidId(purchaseId)
-          && hasActiveLicenseAccess()
-          && isValidPurchase(incoming())
+        allow get: if canAccessWorkspace(userId) && isValidId(purchaseId);
+        allow list: if canAccessWorkspace(userId) && resource.data.ownerId == userId;
+        allow create: if canAccessWorkspace(userId) && isValidId(purchaseId)
+          && isValidPurchase(incoming(), userId)
           && incoming().createdAt == request.time
           && existsAfter(/databases/$(database)/documents/users/$(userId)/suppliers/$(incoming().supplierId));
-        allow update: if isVerifiedOwner(userId) && isValidId(purchaseId)
-          && hasActiveLicenseAccess()
-          && isValidPurchase(incoming())
+        allow update: if canAccessWorkspace(userId) && isValidId(purchaseId)
+          && isValidPurchase(incoming(), userId)
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && existsAfter(/databases/$(database)/documents/users/$(userId)/suppliers/$(incoming().supplierId))
@@ -671,39 +705,35 @@ service cloud.firestore {
             'tanggal', 'supplierId', 'supplierName', 'items',
             'totalBiaya', 'metodePembayaran', 'catatan'
           ]);
-        allow delete: if isVerifiedOwner(userId) && isValidId(purchaseId) && hasActiveLicenseAccess();
+        allow delete: if canAccessWorkspace(userId) && isValidId(purchaseId);
       }
 
       match /finance/{entryId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(entryId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
-        allow create: if isVerifiedOwner(userId) && isValidId(entryId)
-          && hasActiveLicenseAccess()
-          && isValidFinanceEntry(incoming())
+        allow get: if canAccessWorkspace(userId) && isValidId(entryId);
+        allow list: if canAccessWorkspace(userId) && resource.data.ownerId == userId;
+        allow create: if canAccessWorkspace(userId) && isValidId(entryId)
+          && isValidFinanceEntry(incoming(), userId)
           && incoming().createdAt == request.time;
-        allow update: if isVerifiedOwner(userId) && isValidId(entryId)
-          && hasActiveLicenseAccess()
-          && isValidFinanceEntry(incoming())
+        allow update: if canAccessWorkspace(userId) && isValidId(entryId)
+          && isValidFinanceEntry(incoming(), userId)
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'tanggal', 'tipe', 'kategori', 'deskripsi', 'jumlah', 'metode'
           ]);
-        allow delete: if isVerifiedOwner(userId) && isValidId(entryId) && hasActiveLicenseAccess();
+        allow delete: if canAccessWorkspace(userId) && isValidId(entryId);
       }
 
       match /orders/{orderId} {
-        allow get: if isVerifiedOwner(userId) && isValidId(orderId) && hasActiveLicenseAccess();
-        allow list: if isVerifiedOwner(userId) && hasActiveLicenseAccess() && resource.data.ownerId == request.auth.uid;
-        allow create: if isVerifiedOwner(userId) && isValidId(orderId)
-          && hasActiveLicenseAccess()
-          && isValidOrderAgenda(incoming())
+        allow get: if canAccessWorkspace(userId) && isValidId(orderId);
+        allow list: if canAccessWorkspace(userId) && resource.data.ownerId == userId;
+        allow create: if canAccessWorkspace(userId) && isValidId(orderId)
+          && isValidOrderAgenda(incoming(), userId)
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && (incoming().customerId == '' || existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId)));
-        allow update: if isVerifiedOwner(userId) && isValidId(orderId)
-          && hasActiveLicenseAccess()
-          && isValidOrderAgenda(incoming())
+        allow update: if canAccessWorkspace(userId) && isValidId(orderId)
+          && isValidOrderAgenda(incoming(), userId)
           && existing().status != 'dibatalkan'
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
@@ -716,7 +746,7 @@ service cloud.firestore {
             ])
             || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           );
-        allow delete: if isVerifiedOwner(userId) && isValidId(orderId) && hasActiveLicenseAccess();
+        allow delete: if canAccessWorkspace(userId) && isValidId(orderId);
       }
     }
   }

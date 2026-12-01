@@ -99,8 +99,8 @@ const UsahaKuShell: React.FC = () => {
             </h2>
             <p className="text-xs text-[#5D677B] leading-relaxed">
               {t(
-                `ID Registrasi "${user.registrationId}" saat ini berstatus nonaktif. Silakan hubungi Admin untuk mengaktifkan kembali akses Anda.`,
-                `Registration ID "${user.registrationId}" is currently inactive. Please contact Admin to restore access.`
+                `ID Registrasi "${user.registrationId}" saat ini berstatus nonaktif. Silakan hubungi 081997525144 untuk mengaktifkan kembali akses Anda.`,
+                `Registration ID "${user.registrationId}" is currently inactive. Please contact 081997525144 to restore access.`
               )}
             </p>
             <button

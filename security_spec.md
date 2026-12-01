@@ -1,13 +1,13 @@
 # Security Specification (`security_spec.md`) — UsahaKu
 
 ## 1. Data Invariants
-1. **Strict Tenant Isolation**: Every user document lives under `/users/{userId}/...` where `userId == request.auth.uid`, `hasActiveRegistrationAccess() == true` (for both `get` and `list`), and `data.ownerId == request.auth.uid`. No cross-user reads or writes are permitted.
+1. **Strict Tenant Isolation**: Every user document lives under `/users/{userId}/...` where either `userId == request.auth.uid` (for admin or standard registration) or an active `/accessGrants/{request.auth.uid}` issued from an Admin-reset replacement ID explicitly sets `workspaceUid == userId`, and `data.ownerId == userId`. No cross-user reads or writes are permitted.
 2. **Path ID Hardening**: All document IDs (`userId`, `productId`, `saleId`, `customerId`, `supplierId`, `purchaseId`, `historyId`, `recordId`, `entryId`, `orderId`) must match `^[a-zA-Z0-9_\-]+$` with length `1..128`, and registration IDs (`regId`) must match `^[A-Z0-9_\-]+$` with length `4..64`.
 3. **Immutable Ownership & Timestamps**: `ownerId` and `createdAt` cannot be modified after creation. `createdAt == request.time` on creation and `updatedAt == request.time` on creation/update.
 4. **No Ghost Fields**: Every `create` validates exact required and allowed key sets (`hasAll` + `hasOnly`). Every `update` validates `isValid[Entity](incoming())` and restricts `affectedKeys().hasOnly(...)` per action.
 5. **Terminal State Locking**: Cancelled sales (`status == 'dibatalkan'`) and cancelled orders (`status == 'dibatalkan'`) cannot be mutated after cancellation.
-6. **Bounded Arrays, Strings, URLs & Numbers**: Strings have explicit `.size()` bounds; arrays (`items`, `produkDisediakan`) are bounded to `.size() <= 50`; `avatarUrl` only permits empty string, the bundled default avatar path, or `https?://` URLs; numeric fields reject `NaN`, `Infinity`, negative values, and overflows (`<= 10^13` currency / `<= 10^9` quantities).
-7. **Atomic Registration Activation**: Activating a `pending` `/registrations/{regId}` enforces `incoming().plan == source.plan`, `claimedByUid == userId`, `passwordSet == true`, and synchronous `/accessGrants/{userId}` creation via `getAfter`/`existsAfter`.
+6. **Bounded Arrays, Strings, URLs & Numbers**: Strings have explicit `.size()` bounds; arrays (`items`, `produkDisediakan`) are bounded to `.size() <= 50`; `avatarUrl` only permits empty string, `avatar:<character>:<theme>` presets, `https?://` URLs (`<= 500` chars), or compressed raster `data:image/(png|jpeg|jpg|webp);base64,...` strings (`<= 120000` chars); numeric fields reject `NaN`, `Infinity`, negative values, and overflows (`<= 10^13` currency / `<= 10^9` quantities).
+7. **Atomic Registration Activation & Workspace Integrity**: Activating a `pending` `/registrations/{regId}` enforces `incoming().plan == source.plan`, `claimedByUid == userId`, `passwordSet == true`, synchronous `/accessGrants/{userId}` creation via `getAfter`/`existsAfter`, strict matching of `accessGrants/{userId}.workspaceUid` against the Admin-issued `registrations/{regId}.workspaceUid` (defaulting strictly to `userId` when empty), and prevents non-admins from mutating `resetVersion` or `workspaceUid`.
 8. **Single-Claim Admin Bootstrap & Zero Public Admin Config**: `/admins/{userId}` and `/adminConfig/setup` can be created ONLY once when `!exists(/adminConfig/setup)`, never read by non-admins, and never deleted.
 9. **Anti-Enumeration**: `registrations/{regId}` denies `get` when `resource == null` or when `claimedByUid` belongs to another UID, and restricts `list` strictly to `isAdmin()`.
 
@@ -28,3 +28,4 @@
 14. **Self-Granted Access / Plan Escalation**: User with a `personal` registration creating `/accessGrants/{uid}` with `plan: 'pro'` or `grantedBy: 'admin'` -> DENIED.
 15. **Second Admin Hijack**: Any user attempting to create `/admins/{uid}` or `/adminConfig/setup` after `/adminConfig/setup` already exists -> DENIED.
 16. **Unsafe Avatar Scheme**: Updating `profile.avatarUrl` to `javascript:alert(1)` or `data:text/html,...` -> DENIED (`isSafeAvatarUrl`).
+17. **Reset Workspace Hijack**: User `u2` registering a standard registration ID (`workspaceUid: ''`) and setting `/accessGrants/u2.workspaceUid = 'u1'`, or updating `/accessGrants/u2.workspaceUid` directly -> DENIED.

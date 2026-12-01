@@ -1,4 +1,4 @@
-import { DEFAULT_AVATAR_URL } from '../services/storageAdapter';
+import { DEFAULT_AVATAR_URL, LEGACY_EXAMPLE_AVATAR_URL } from '../services/storageAdapter';
 import { UsahaKuData } from '../types/business';
 
 export const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -50,27 +50,37 @@ export function sanitizePlainObject<T>(input: T, depth = 0): T {
 }
 
 /**
- * Validates that a URL is strictly http://, https://, or the exact bundled default avatar path.
- * Blocks javascript:, data:, vbscript:, file:, protocol-relative //, and control characters.
+ * Validates that an avatar/URL value is strictly an empty string, a safe non-human
+ * character preset (`avatar:<char>:<theme>`), a compressed raster image data URL
+ * (`data:image/png|jpeg|jpg|webp;base64,...`), or an http/https URL.
+ * Blocks javascript:, data:text/html, data:image/svg+xml, vbscript:, file:, and control characters.
  */
 export function sanitizeSafeUrl(
   rawUrl: unknown,
   fallback: string = DEFAULT_AVATAR_URL
 ): string {
   const str = typeof rawUrl === 'string' ? rawUrl.trim() : '';
-  if (!str || str.length > 500 || /[\u0000-\u001f\u007f]/.test(str)) {
-    return fallback;
+  if (!str || str === LEGACY_EXAMPLE_AVATAR_URL || /[\u0000-\u001f\u007f]/.test(str)) {
+    return str === LEGACY_EXAMPLE_AVATAR_URL ? '' : fallback;
   }
-  if (str === DEFAULT_AVATAR_URL) {
+  if (/^avatar:[a-z0-9_-]+:[a-z0-9_-]+$/i.test(str) && str.length <= 64) {
+    return str.toLowerCase();
+  }
+  if (
+    /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(str) &&
+    str.length <= 120_000
+  ) {
     return str;
   }
-  try {
-    const parsed = new URL(str);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-      return parsed.toString().slice(0, 500);
+  if (str.length <= 500) {
+    try {
+      const parsed = new URL(str);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.toString().slice(0, 500);
+      }
+    } catch {
+      return fallback;
     }
-  } catch {
-    return fallback;
   }
   return fallback;
 }

@@ -146,9 +146,9 @@ interface StoreContextValue {
     registrationId: string,
     status: Extract<RegistrationStatus, 'active' | 'revoked'>
   ) => Promise<ActionResult>;
-  resetRegistrationId: (
+  resetRegistrationPassword: (
     registrationId: string
-  ) => Promise<ActionResult & { newRegistrationId?: string }>;
+  ) => Promise<ActionResult & { registrationId?: string }>;
   deleteRegistration: (registrationId: string) => Promise<ActionResult>;
 
   data: UsahaKuData;
@@ -568,7 +568,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     async (rawRegId: string, password: string): Promise<ActionResult> => {
       const registrationId = normalizeRegistrationId(rawRegId);
       if (registrationId.length < 4) {
-        const msg = 'Masukkan ID Registrasi resmi yang diberikan oleh Admin.';
+        const msg = 'Masukkan ID Registrasi resmi yang diberikan oleh 081997525144.';
         setAuthError(msg);
         return { ok: false, message: msg };
       }
@@ -798,30 +798,33 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [handleServerError, isAdmin, loadSession, notify, user]
   );
 
-  const resetRegistrationId = useCallback(
+  const resetRegistrationPassword = useCallback(
     async (
       registrationId: string
-    ): Promise<ActionResult & { newRegistrationId?: string }> => {
+    ): Promise<ActionResult & { registrationId?: string }> => {
       const token = sessionTokenRef.current;
       if (!user || !isAdmin || !token) return { ok: false };
 
       setPendingWrites((n) => n + 1);
       try {
-        const res = await apiFetch<{ ok: boolean; newRegistrationId?: string }>(
-          token,
-          `/api/admin/registrations/${encodeURIComponent(registrationId)}/reset`,
-          { method: 'POST' }
-        );
+        const res = await apiFetch<{
+          ok: boolean;
+          registrationId?: string;
+          resetVersion?: number;
+          workspacePreserved?: boolean;
+        }>(token, `/api/admin/registrations/${encodeURIComponent(registrationId)}/reset`, {
+          method: 'POST',
+        });
         await loadSession();
-        const nextId = res.newRegistrationId || '';
+        const targetId = res.registrationId || registrationId;
         notify(
           'success',
-          'ID Pengganti Berhasil Dibuat',
-          nextId
-            ? `ID lama ${registrationId} dinonaktifkan. Berikan ID baru "${nextId}" ke pelanggan untuk membuat password baru.`
-            : undefined
+          'Password Berhasil Direset',
+          res.workspacePreserved
+            ? `Password lama dinonaktifkan. Pelanggan tetap memakai ID Registrasi "${targetId}" di tab "Buat Password" untuk membuat password baru — seluruh data usaha lama tetap aman dan otomatis terhubung.`
+            : `ID Registrasi "${targetId}" siap digunakan kembali di tab "Buat Password" untuk membuat password baru.`
         );
-        return { ok: true, newRegistrationId: nextId };
+        return { ok: true, registrationId: targetId };
       } catch (err) {
         handleServerError(err);
         return { ok: false };
@@ -3477,7 +3480,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         adminRegistrations,
         createRegistrations,
         updateRegistrationStatus,
-        resetRegistrationId,
+        resetRegistrationPassword,
         deleteRegistration,
         data,
         activePage,

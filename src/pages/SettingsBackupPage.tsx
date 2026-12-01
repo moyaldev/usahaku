@@ -1,13 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, Building2, CheckCircle2, ChevronDown, Cloud, Download, Eye, EyeOff, FileJson, FileSpreadsheet, KeyRound, Lock, LogOut, Palette, Save, ShieldAlert, ShieldCheck, Trash2, Upload, XCircle } from 'lucide-react';
+import { BookOpen, Building2, Camera, CheckCircle2, ChevronDown, Cloud, Download, Eye, EyeOff, FileJson, FileSpreadsheet, KeyRound, Lock, LogOut, Palette, Save, ShieldAlert, ShieldCheck, Trash2, Upload, XCircle } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { formatDateTimeID, toISODateLocal } from '../utils/formatters';
 import { exportBackupSpreadsheet, exportToJson } from '../utils/spreadsheet';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
+import { Modal } from '../components/ui/Modal';
 import { PWAInstallButton } from '../components/ui/PWAInstallButton';
 import { ThemeLanguageControls } from '../components/ui/ThemeLanguageControls';
-import { MAX_BACKUP_FILE_BYTES, safeJsonParse } from '../utils/security';
+import { ProfileAvatar } from '../components/ui/ProfileAvatar';
+import { ProfileAvatarPicker } from '../components/settings/ProfileAvatarPicker';
+import { getCharacterOption, parseCharacterAvatar } from '../utils/avatarCharacters';
+import { MAX_BACKUP_FILE_BYTES, safeJsonParse, sanitizeSafeUrl } from '../utils/security';
 
 export const SettingsBackupPage: React.FC = () => {
   const { data, user, authStatus, logout, changePassword, updateProfile, importBackupData, clearAllData, notify, isAdmin, accessGrant, setActivePage } =
@@ -22,6 +26,7 @@ export const SettingsBackupPage: React.FC = () => {
   const [namaPemilik, setNamaPemilik] = useState(data.profile.namaPemilik);
   const [emailPemilik, setEmailPemilik] = useState(data.profile.emailPemilik);
   const [batasStok, setBatasStok] = useState(String(data.profile.batasStokMenipisDefault));
+  const [avatarUrl, setAvatarUrl] = useState(data.profile.avatarUrl);
 
   const [currentPw, setCurrentPw] = useState('');
   const [newPw, setNewPw] = useState('');
@@ -30,6 +35,7 @@ export const SettingsBackupPage: React.FC = () => {
   const [pwBusy, setPwBusy] = useState(false);
 
   const [confirmClear, setConfirmClear] = useState(false);
+  const [avatarModalOpen, setAvatarModalOpen] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -42,7 +48,25 @@ export const SettingsBackupPage: React.FC = () => {
     setNamaPemilik(data.profile.namaPemilik);
     setEmailPemilik(data.profile.emailPemilik);
     setBatasStok(String(data.profile.batasStokMenipisDefault));
+    setAvatarUrl(data.profile.avatarUrl);
   }, [data.profile]);
+
+  const handleAvatarChange = (nextAvatarUrl: string) => {
+    setAvatarUrl(nextAvatarUrl);
+    updateProfile({
+      ...data.profile,
+      namaUsaha: namaUsaha.trim() || data.profile.namaUsaha,
+      taglineUsaha: taglineUsaha.trim(),
+      kategoriUsaha: kategoriUsaha.trim() || data.profile.kategoriUsaha,
+      alamat: alamat.trim(),
+      telepon: telepon.trim(),
+      namaPemilik: namaPemilik.trim() || data.profile.namaPemilik,
+      emailPemilik: emailPemilik.trim(),
+      avatarUrl: nextAvatarUrl,
+      mataUang: 'IDR',
+      batasStokMenipisDefault: Math.max(1, Math.floor(Number(batasStok) || 5)),
+    });
+  };
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,6 +79,7 @@ export const SettingsBackupPage: React.FC = () => {
       telepon: telepon.trim(),
       namaPemilik: namaPemilik.trim(),
       emailPemilik: emailPemilik.trim(),
+      avatarUrl,
       mataUang: 'IDR',
       batasStokMenipisDefault: Math.max(1, Math.floor(Number(batasStok) || 5)),
     });
@@ -194,29 +219,103 @@ export const SettingsBackupPage: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Form Profil Usaha & Pemilik */}
-        <form
-          onSubmit={handleSaveProfile}
-          className="lg:col-span-7 bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-5"
-        >
-          <div className="flex items-start gap-3 pb-4 border-b border-[#E6EBE8]">
-            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
-              <Building2 className="w-4 h-4" />
-            </span>
-            <div>
-              <h3 className="text-base font-bold text-[#182230]">
-                {t('Profil Usaha & Pemilik', 'Business & Owner Profile')}
-              </h3>
-              <p className="text-xs text-[#5D677B] mt-0.5">
-                {t(
-                  'Informasi ini ditampilkan pada header aplikasi dan ringkasan usaha Anda.',
-                  'This information appears in the app header and your business summary.'
-                )}
-              </p>
+        <div className="lg:col-span-7 space-y-6">
+          {/* Card Ringkas Foto Profil & Karakter */}
+          <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setAvatarModalOpen(true)}
+                aria-label={t('Ubah foto profil', 'Change profile photo')}
+                className="relative group rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#15803D]/30 shrink-0"
+              >
+                <ProfileAvatar
+                  avatarUrl={avatarUrl}
+                  name={namaPemilik || namaUsaha || 'UK'}
+                  size="lg"
+                />
+                <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-lg bg-[#15803D] text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                  <Camera className="w-3 h-3" />
+                </span>
+              </button>
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-[#182230]">
+                  {t('Foto Profil Akun', 'Account Profile Photo')}
+                </h3>
+                <p className="text-xs text-[#15803D] font-semibold mt-0.5 truncate">
+                  {(() => {
+                    const safe = sanitizeSafeUrl(avatarUrl, '');
+                    const parsed = parseCharacterAvatar(safe);
+                    if (parsed) {
+                      const opt = getCharacterOption(parsed.charId);
+                      return `${t('Karakter', 'Character')}: ${t(opt.labelId, opt.labelEn)}`;
+                    }
+                    if (safe.startsWith('data:image/')) {
+                      return t('Foto Unggahan', 'Uploaded Photo');
+                    }
+                    if (/^https?:\/\//i.test(safe)) {
+                      return t('Foto dari Link URL', 'Photo from URL Link');
+                    }
+                    return t('Belum ada foto (Inisial nama)', 'No photo set (Initials)');
+                  })()}
+                </p>
+                <p className="text-[11px] text-[#5D677B] mt-0.5 truncate">
+                  {t(
+                    'Unggah file/gambar, pakai link, atau pilih karakter non-manusia.',
+                    'Upload file/image, use a link, or pick a non-human character.'
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setAvatarModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl transition-colors"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>{t('Atur Foto / Karakter', 'Set Photo / Character')}</span>
+              </button>
+              {sanitizeSafeUrl(avatarUrl, '') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleAvatarChange('');
+                    notify('info', t('Foto profil dihapus', 'Profile photo removed'));
+                  }}
+                  title={t('Hapus foto profil', 'Remove profile photo')}
+                  className="p-2 text-[#DC2626] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] rounded-xl transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Form Profil Usaha & Pemilik */}
+          <form
+            onSubmit={handleSaveProfile}
+            className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-5"
+          >
+            <div className="flex items-start gap-3 pb-4 border-b border-[#E6EBE8]">
+              <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+                <Building2 className="w-4 h-4" />
+              </span>
+              <div>
+                <h3 className="text-base font-bold text-[#182230]">
+                  {t('Profil Usaha & Pemilik', 'Business & Owner Profile')}
+                </h3>
+                <p className="text-xs text-[#5D677B] mt-0.5">
+                  {t(
+                    'Informasi ini ditampilkan pada header aplikasi dan ringkasan usaha Anda.',
+                    'This information appears in the app header and your business summary.'
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
                 {t('Nama Usaha *', 'Business Name *')}
@@ -336,16 +435,17 @@ export const SettingsBackupPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#E6EBE8] flex justify-end">
-            <button
-              type="submit"
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
-            >
-              <Save className="w-4 h-4" />
-              <span>{t('Simpan Pengaturan', 'Save Settings')}</span>
-            </button>
-          </div>
-        </form>
+            <div className="pt-4 border-t border-[#E6EBE8] flex justify-end">
+              <button
+                type="submit"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
+              >
+                <Save className="w-4 h-4" />
+                <span>{t('Simpan Pengaturan', 'Save Settings')}</span>
+              </button>
+            </div>
+          </form>
+        </div>
 
         {/* Backup, Tampilan & Penyimpanan Cloud */}
         <div className="lg:col-span-5 space-y-6">
@@ -484,8 +584,8 @@ export const SettingsBackupPage: React.FC = () => {
 
               <p className="text-[11px] text-[#5D677B] leading-relaxed">
                 {t(
-                  'Tip keamanan: Simpan file Ekspor JSON secara berkala agar data tetap dapat dipulihkan ke ID Registrasi baru apabila suatu saat lupa password.',
-                  'Security tip: Keep an Export JSON backup regularly so your business records can be restored to a replacement Registration ID if you ever forget your password.'
+                  'Tip keamanan: Jika suatu saat lupa password, hubungi 081997525144 untuk melakukan Reset Password langsung pada ID Registrasi yang sama tanpa mengubah ID atau menghapus data usaha Anda. Tetap simpan Ekspor JSON berkala sebagai cadangan tambahan.',
+                  'Security tip: If you ever forget your password, contact 081997525144 to reset your password on the exact same Registration ID without changing your ID or deleting your business data. Keep periodic JSON backups for extra peace of mind.'
                 )}
               </p>
             </form>
@@ -695,6 +795,21 @@ export const SettingsBackupPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <Modal
+        isOpen={avatarModalOpen}
+        onClose={() => setAvatarModalOpen(false)}
+        title={t('Atur Foto Profil & Karakter', 'Set Profile Photo & Character')}
+        maxWidthClass="max-w-lg"
+      >
+        <ProfileAvatarPicker
+          currentAvatarUrl={avatarUrl}
+          ownerName={namaPemilik || namaUsaha || 'UK'}
+          onChangeAvatar={handleAvatarChange}
+          onNotify={notify}
+          onDone={() => setAvatarModalOpen(false)}
+        />
+      </Modal>
 
       <ConfirmModal
         isOpen={confirmClear}

@@ -21,7 +21,7 @@ import { PageKey } from '../../types/business';
 import { formatDateID, formatIDR } from '../../utils/formatters';
 import { PWAInstallButton } from '../ui/PWAInstallButton';
 import { ThemeLanguageControls } from '../ui/ThemeLanguageControls';
-import { sanitizeSafeUrl } from '../../utils/security';
+import { ProfileAvatar } from '../ui/ProfileAvatar';
 
 interface TopHeaderProps {
   onOpenMobileMenu: () => void;
@@ -169,12 +169,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
   const totalNotifCount = lowStockProducts.length + pendingOrders.length;
   const pageInfo = PAGE_META[activePage];
-  const initials = data.profile.namaPemilik
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((s) => s[0]?.toUpperCase())
-    .join('') || 'UK';
 
   return (
     <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-sm border-b border-[#E8EBF2] px-4 lg:px-6 flex items-center justify-between gap-3 shrink-0">
@@ -400,37 +394,34 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             aria-label={t('Menu akun pengguna', 'User account menu')}
             className="flex items-center gap-2 p-1 rounded-[10px] hover:bg-[#F2F4FA] transition-colors"
           >
-            <div className="w-8 h-8 rounded-[10px] bg-[#E8F8F0] text-[#15803D] border border-[#E8EBF2] overflow-hidden flex items-center justify-center text-xs font-bold shrink-0">
-              {sanitizeSafeUrl(data.profile.avatarUrl, '') ? (
-                <img
-                  src={sanitizeSafeUrl(data.profile.avatarUrl, '')}
-                  alt={data.profile.namaPemilik}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).style.display = 'none';
-                  }}
-                />
-              ) : (
-                <span>{initials}</span>
-              )}
-            </div>
+            <ProfileAvatar
+              avatarUrl={data.profile.avatarUrl}
+              name={data.profile.namaPemilik || data.profile.namaUsaha}
+              size="sm"
+            />
           </button>
 
           {profileOpen && (
             <div className="absolute right-0 mt-2 w-64 bg-white border border-[#DCE5DF] rounded-2xl shadow-[0_16px_40px_rgba(15,61,46,0.14)] overflow-hidden z-50">
-              <div className="px-4 py-3 bg-[#F8FBF9] border-b border-[#E6EBE8]">
-                <p className="text-xs font-bold text-[#182230] truncate">
-                  {data.profile.namaPemilik}
-                </p>
-                <p className="text-[11px] font-mono text-[#15803D] font-semibold truncate">
-                  ID: {user?.registrationId || '-'}
-                </p>
-                <p className="text-[10px] font-medium text-[#16A36A] mt-1">
-                  {isSyncingWrite
-                    ? t('Menyinkronkan ke cloud...', 'Syncing to cloud...')
-                    : t('Terhubung ke Cloud', 'Connected to Cloud')}
-                </p>
+              <div className="px-4 py-3 bg-[#F8FBF9] border-b border-[#E6EBE8] flex items-center gap-3">
+                <ProfileAvatar
+                  avatarUrl={data.profile.avatarUrl}
+                  name={data.profile.namaPemilik || data.profile.namaUsaha}
+                  size="md"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-[#182230] truncate">
+                    {data.profile.namaPemilik}
+                  </p>
+                  <p className="text-[11px] font-mono text-[#15803D] font-semibold truncate">
+                    ID: {user?.registrationId || '-'}
+                  </p>
+                  <p className="text-[10px] font-medium text-[#16A36A] mt-0.5">
+                    {isSyncingWrite
+                      ? t('Menyinkronkan ke cloud...', 'Syncing to cloud...')
+                      : t('Terhubung ke Cloud', 'Connected to Cloud')}
+                  </p>
+                </div>
               </div>
               <div className="p-1.5 space-y-0.5">
                 <button

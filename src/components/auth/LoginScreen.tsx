@@ -107,8 +107,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </h1>
             <p className="text-sm text-white/80 leading-relaxed">
               {t(
-                'Masuk menggunakan Nomor Registrasi dari Admin dan password yang Anda buat sendiri. Tanpa login pihak ketiga, tanpa data pribadi yang terbuka.',
-                'Sign in using your Admin-issued Registration ID and your own password. Zero third-party popups and zero exposed credentials.'
+                'Masuk menggunakan Nomor Registrasi dari 081997525144 dan password yang Anda buat sendiri. Tanpa login pihak ketiga, tanpa data pribadi yang terbuka.',
+                'Sign in using your Registration ID from 081997525144 and your own password. Zero third-party popups and zero exposed credentials.'
               )}
             </p>
           </div>
@@ -123,8 +123,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </p>
               <p className="text-xs text-white/75 mt-0.5">
                 {t(
-                  'Pelanggan menerima ID Registrasi dari Admin lalu membuat password sendiri saat aktivasi pertama.',
-                  'Customers receive a Registration ID from Admin and create their own password on first activation.'
+                  'Pelanggan menerima ID Registrasi dari 081997525144 lalu membuat password sendiri saat aktivasi pertama.',
+                  'Customers receive a Registration ID from 081997525144 and create their own password on first activation.'
                 )}
               </p>
             </div>
@@ -189,8 +189,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   )
                 : isRegisterMode
                 ? t(
-                    'Masukkan ID Registrasi yang diberikan Admin, lalu tentukan password pribadi Anda.',
-                    'Enter the Registration ID issued by Admin, then set your personal password.'
+                    'Masukkan ID Registrasi yang diberikan 081997525144, lalu tentukan password pribadi Anda.',
+                    'Enter the Registration ID provided by 081997525144, then set your personal password.'
                   )
                 : t(
                     'Masukkan ID Registrasi dan password Anda untuk membuka catatan usaha.',
@@ -284,7 +284,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   placeholder={
                     isRegisterMode
                       ? 'REG-XXXX-XXXX-XXXX'
-                      : t('Contoh: REG-XXXX-XXXX-XXXX / ADMIN', 'E.g.: REG-XXXX-XXXX-XXXX / ADMIN')
+                      : t('Contoh: REG-XXXX-XXXX-XXXX', 'E.g.: REG-XXXX-XXXX-XXXX')
                   }
                   className={`w-full pl-10 pr-3.5 py-2.5 text-sm font-mono uppercase border border-[#DCE5DF] rounded-[12px] focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] min-h-[46px] ${
                     isSetupMode ? 'bg-[#F4F8F5] text-[#5D677B]' : 'bg-white text-[#182230]'
@@ -356,21 +356,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   {t('Panduan Pemulihan Password:', 'Password Recovery Guide:')}
                 </p>
                 <p>
-                  <strong className="text-[#182230]">
-                    {t('• Pengguna / Pelanggan:', '• Customers / Users:')}
-                  </strong>{' '}
                   {t(
-                    'Hubungi Admin untuk menekan tombol "Reset ID" pada nomor registrasi Anda. Setelah mendapat ID Pengganti, buka tab "Buat Password" untuk menentukan password baru (cadangan .json tetap bisa diimpor ulang).',
-                    'Contact Admin to press "Reset ID" on your registration. Once you receive a replacement ID, open the "New Password" tab to set a new password (any .json backup can be re-imported).'
-                  )}
-                </p>
-                <p>
-                  <strong className="text-[#182230]">
-                    {t('• Pemilik / Admin:', '• Owner / Admin:')}
-                  </strong>{' '}
-                  {t(
-                    'Gunakan kode pada secret ADMIN_PASSCODE bila sudah diatur di server, atau ubah password saat masih masuk melalui menu Pengaturan → Ubah Password Akun.',
-                    'Use your server ADMIN_PASSCODE secret if configured, or update it while signed in via Settings → Change Account Password.'
+                    'Hubungi 081997525144 untuk meminta Reset Password pada nomor registrasi Anda. Setelah direset, buka tab "Buat Password" dan masukkan ID Registrasi Anda yang sama untuk menentukan password baru — seluruh data usaha lama Anda tetap aman dan otomatis terhubung.',
+                    'Contact 081997525144 to request a password reset for your Registration ID. Once reset, open the "New Password" tab and enter your exact same Registration ID to set a new password — all your existing business data stays safe and automatically linked.'
                   )}
                 </p>
               </div>
@@ -410,8 +398,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                       'Your password only needs to be created once when activating a new Registration ID.'
                     )
                   : t(
-                      'Baru menerima ID Registrasi dari Admin? Pilih tab "Buat Password" di atas untuk mengaktifkan akun Anda.',
-                      'Just received a Registration ID from Admin? Switch to the "New Password" tab above to activate.'
+                      'Baru menerima ID Registrasi dari 081997525144? Pilih tab "Buat Password" di atas untuk mengaktifkan akun Anda.',
+                      'Just received a Registration ID from 081997525144? Switch to the "New Password" tab above to activate.'
                     )}
               </span>
             </div>

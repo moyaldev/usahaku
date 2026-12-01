@@ -27,7 +27,7 @@ export const LicenseAdminPage: React.FC = () => {
     adminRegistrations,
     createRegistrations,
     updateRegistrationStatus,
-    resetRegistrationId,
+    resetRegistrationPassword,
     deleteRegistration,
     notify,
   } = useStore();
@@ -549,7 +549,24 @@ export const LicenseAdminPage: React.FC = () => {
                           </span>
                         </div>
                       ) : (
-                        t('Belum membuat password', 'Waiting for password setup')
+                        <div>
+                          <span>
+                            {Boolean(reg.workspaceUid) || (reg.resetVersion ?? 0) > 0
+                              ? t(
+                                  'Menunggu password baru (data usaha lama aman)',
+                                  'Waiting for new password (business data preserved)'
+                                )
+                              : t('Belum membuat password', 'Waiting for password setup')}
+                          </span>
+                          {(Boolean(reg.workspaceUid) || (reg.resetVersion ?? 0) > 0) && (
+                            <span className="block text-[10px] font-semibold text-[#15803D] mt-0.5">
+                              {t(
+                                'Data usaha lama tetap aman & otomatis terhubung',
+                                'Existing business data stays safe & linked'
+                              )}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </td>
                     <td className="py-3 pl-3">
@@ -559,13 +576,13 @@ export const LicenseAdminPage: React.FC = () => {
                             type="button"
                             onClick={() => setConfirmResetId(reg.registrationId)}
                             title={t(
-                              'Terbitkan ID Pengganti jika pelanggan lupa password',
-                              'Issue a replacement ID if customer forgot password'
+                              'Reset password pelanggan jika lupa dengan tetap memakai ID yang sama',
+                              'Reset forgotten customer password while keeping the exact same Registration ID'
                             )}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] transition-colors"
                           >
                             <RotateCw className="w-3 h-3" />
-                            <span>{t('Reset ID', 'Reset ID')}</span>
+                            <span>{t('Reset Password', 'Reset Password')}</span>
                           </button>
                         )}
                         {reg.status !== 'revoked' ? (
@@ -618,11 +635,7 @@ export const LicenseAdminPage: React.FC = () => {
           const targetId = confirmResetId;
           setConfirmResetId(null);
           if (targetId) {
-            void resetRegistrationId(targetId).then((res) => {
-              if (res.ok && res.newRegistrationId) {
-                setLatestIds([res.newRegistrationId]);
-              }
-            });
+            void resetRegistrationPassword(targetId);
           }
         }}
         title={t(
@@ -630,10 +643,10 @@ export const LicenseAdminPage: React.FC = () => {
           `Reset Password for ${confirmResetId || ''}?`
         )}
         description={t(
-          'ID lama akan dinonaktifkan dan ID Registrasi pengganti yang baru akan langsung dibuat agar pelanggan dapat membuat password baru. Data usaha lama tidak ikut berpindah otomatis kecuali pelanggan mengimpor file backup JSON.',
-          'The old ID will be revoked and a replacement Registration ID will be issued so the customer can create a new password. Old business data does not transfer automatically unless the customer imports a JSON backup.'
+          `Password lama akan dinonaktifkan tanpa membuat ID baru. Pelanggan tetap menggunakan ID Registrasi yang sama (${confirmResetId || ''}) di tab "Buat Password" untuk menentukan password baru. Seluruh data usaha lama (produk, penjualan, pelanggan, utang, keuangan, dan pesanan) TETAP AMAN dan otomatis terhubung.`,
+          `The old password will be deactivated without creating a new ID. The customer keeps using the exact same Registration ID (${confirmResetId || ''}) in the "New Password" tab to set a new password. All existing business data (products, sales, customers, debts, finances, and orders) stays completely safe and automatically linked.`
         )}
-        confirmLabel={t('Ya, Buat ID Pengganti', 'Yes, Issue Replacement ID')}
+        confirmLabel={t('Ya, Reset Password', 'Yes, Reset Password')}
         tone="warning"
       />
 

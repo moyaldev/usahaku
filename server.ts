@@ -22,7 +22,9 @@ import type { RestWriteSpec } from './server/firestoreRest.ts';
 
 interface AuthUser {
   uid: string;
+  workspaceUid: string;
   registrationId: string;
+  resetVersion: number;
   displayName: string;
   isAdmin: boolean;
   idToken: string;
@@ -35,7 +37,9 @@ interface AuthenticatedRequest extends Request {
 interface ServerSession {
   sessionId: string;
   uid: string;
+  workspaceUid: string;
   registrationId: string;
+  resetVersion: number;
   displayName: string;
   isAdmin: boolean;
   fbIdToken: string;
@@ -67,6 +71,7 @@ const RATE_MAX_ATTEMPTS = 12;
 let adminClaimedInMemory = Boolean(ENV_ADMIN_PASSCODE);
 const sessions = new Map<string, ServerSession>();
 const authFailures = new Map<string, RateLimitEntry>();
+const regResetVersionCache = new Map<string, number>();
 
 // Periodic cleanup of expired sessions & rate limit buckets
 setInterval(() => {
@@ -125,7 +130,8 @@ const ALLOWED_PAYMENT_METHODS = new Set([
 const ALLOWED_ORDER_STATUSES = new Set(['menunggu', 'diproses', 'selesai', 'dibatalkan']);
 const MAX_CURRENCY_AMOUNT = 10_000_000_000_000;
 const MAX_QUANTITY_AMOUNT = 1_000_000_000;
-const DEFAULT_AVATAR_URL = './src/assets/images/avatar_pemilik_umkm_1795869972308.jpg';
+const LEGACY_EXAMPLE_AVATAR_URL = './src/assets/images/avatar_pemilik_umkm_1795869972308.jpg';
+const DEFAULT_AVATAR_URL = '';
 
 function normalizeRegistrationId(raw: string): string {
   return raw
@@ -186,8 +192,19 @@ function timingSafeEqualsText(a: string, b: string): boolean {
   return crypto.timingSafeEqual(hashA, hashB);
 }
 
-function customerSyntheticEmail(regId: string): string {
-  return `reg.${sha256HexServer(`customer:${cfg.projectId}:${regId}`).slice(0, 32)}@users.usahaku.local`;
+function normalizeResetVersion(raw: unknown): number {
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0 || n > 1000) return 0;
+  return n;
+}
+
+function customerSyntheticEmail(regId: string, resetVersion = 0): string {
+  const ver = normalizeResetVersion(resetVersion);
+  const seed =
+    ver === 0
+      ? `customer:${cfg.projectId}:${regId}`
+      : `customer:${cfg.projectId}:${regId}:r${ver}`;
+  return `reg.${sha256HexServer(seed).slice(0, 32)}@users.usahaku.local`;
 }
 
 function adminSyntheticEmail(): string {
@@ -223,7 +240,9 @@ function verifySignedSessionId(token: string): string | null {
 
 function createServerSession(params: {
   uid: string;
+  workspaceUid?: string;
   registrationId: string;
+  resetVersion?: number;
   displayName: string;
   isAdmin: boolean;
   fbIdToken: string;
@@ -235,7 +254,9 @@ function createServerSession(params: {
   const session: ServerSession = {
     sessionId,
     uid: params.uid,
+    workspaceUid: params.workspaceUid || params.uid,
     registrationId: params.registrationId,
+    resetVersion: normalizeResetVersion(params.resetVersion),
     displayName: params.displayName,
     isAdmin: params.isAdmin,
     fbIdToken: params.fbIdToken,
@@ -273,8 +294,14 @@ function clampProfit(val: unknown): number {
 function sanitizeSafeUrlServer(url: unknown, fallback = DEFAULT_AVATAR_URL): string {
   if (typeof url !== 'string') return fallback;
   const trimmed = url.trim();
-  if (!trimmed) return fallback;
-  if (trimmed === DEFAULT_AVATAR_URL) return trimmed;
+  if (!trimmed || trimmed === LEGACY_EXAMPLE_AVATAR_URL) return '';
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) return fallback;
+  if (/^avatar:[a-z0-9_-]+:[a-z0-9_-]+$/i.test(trimmed) && trimmed.length <= 64) {
+    return trimmed.toLowerCase();
+  }
+  if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed) && trimmed.length <= 120_000) {
+    return trimmed;
+  }
   if (/^https?:\/\/[^\s]+$/i.test(trimmed) && trimmed.length <= 500) {
     return trimmed;
   }
@@ -322,11 +349,12 @@ function buildProfileDocServer(
   authUser: AuthUser,
   p: Record<string, unknown>
 ): Record<string, unknown> {
+  const dataUid = authUser.workspaceUid || authUser.uid;
   const rawNamaPemilik = typeof p.namaPemilik === 'string' ? p.namaPemilik : '';
   const rawAvatar = typeof p.avatarUrl === 'string' ? p.avatarUrl : '';
 
   return {
-    ownerId: authUser.uid,
+    ownerId: dataUid,
     namaUsaha: clip(p.namaUsaha, 120, 'Usaha Saya'),
     taglineUsaha: clip(p.taglineUsaha, 200, 'Kelola Usaha Lebih Mudah, Kembangkan Lebih Cepat.'),
     kategoriUsaha: clip(p.kategoriUsaha, 80, 'UMKM'),
@@ -338,9 +366,7 @@ function buildProfileDocServer(
       'Pemilik Usaha'
     ),
     emailPemilik: clip(p.emailPemilik, 120, ''),
-    avatarUrl: sanitizeSafeUrlServer(
-      rawAvatar && rawAvatar !== DEFAULT_AVATAR_URL ? rawAvatar : DEFAULT_AVATAR_URL
-    ),
+    avatarUrl: sanitizeSafeUrlServer(rawAvatar, DEFAULT_AVATAR_URL),
     mataUang: 'IDR',
     batasStokMenipisDefault: Math.min(
       10000,
@@ -354,7 +380,7 @@ function buildDatasetWrites(
   source: Record<string, unknown>,
   profileExists: boolean
 ): { parentWrites: RestWriteSpec[]; childWrites: RestWriteSpec[] } {
-  const uid = authUser.uid;
+  const uid = authUser.workspaceUid || authUser.uid;
   const parentWrites: RestWriteSpec[] = [];
   const childWrites: RestWriteSpec[] = [];
 
@@ -694,10 +720,11 @@ function buildDatasetWrites(
 }
 
 async function deleteAllUserData(authUser: AuthUser): Promise<void> {
+  const dataUid = authUser.workspaceUid || authUser.uid;
   const deleteWrites: RestWriteSpec[] = [];
   const results = await Promise.all(
     USER_DATA_COLLECTIONS.map((col) =>
-      runQueryRest(authUser.idToken, `users/${authUser.uid}`, col, authUser.uid)
+      runQueryRest(authUser.idToken, `users/${dataUid}`, col, dataUid)
     )
   );
 
@@ -706,7 +733,7 @@ async function deleteAllUserData(authUser: AuthUser): Promise<void> {
     for (const docItem of results[i]) {
       deleteWrites.push({
         type: 'delete',
-        docPath: `users/${authUser.uid}/${col}/${docItem.id}`,
+        docPath: `users/${dataUid}/${col}/${docItem.id}`,
       });
     }
   }
@@ -757,7 +784,9 @@ async function requireVerifiedAuth(
     const idToken = await ensureFreshSessionToken(session);
     req.authUser = {
       uid: session.uid,
+      workspaceUid: session.workspaceUid || session.uid,
       registrationId: session.registrationId,
+      resetVersion: session.resetVersion || 0,
       displayName: session.displayName,
       isAdmin: session.isAdmin,
       idToken,
@@ -941,7 +970,7 @@ async function startServer(): Promise<void> {
       recordAuthFailure(`ip:${ip}`);
       res.status(400).json({
         ok: false,
-        error: 'Format ID Registrasi tidak valid. Gunakan nomor registrasi resmi dari Admin.',
+        error: 'Format ID Registrasi tidak valid. Gunakan nomor registrasi resmi dari 081997525144.',
       });
       return;
     }
@@ -956,7 +985,34 @@ async function startServer(): Promise<void> {
 
     let createdIdToken = '';
     try {
-      const authRes = await signUpPasswordRest(customerSyntheticEmail(regId), password);
+      const startVersion = regResetVersionCache.get(regId) ?? 0;
+      let usedVersion = startVersion;
+      let authRes: Awaited<ReturnType<typeof signUpPasswordRest>> | null = null;
+      const maxProbeEnd = Math.min(1000, startVersion + 25);
+
+      for (let v = startVersion; v <= maxProbeEnd; v++) {
+        try {
+          authRes = await signUpPasswordRest(customerSyntheticEmail(regId, v), password);
+          usedVersion = v;
+          break;
+        } catch (signUpErr) {
+          if (signUpErr instanceof FirestoreRestError && signUpErr.code === 'ALREADY_REGISTERED') {
+            continue;
+          }
+          throw signUpErr;
+        }
+      }
+
+      if (!authRes) {
+        recordAuthFailure(`ip:${ip}`);
+        recordAuthFailure(rateKey);
+        res.status(409).json({
+          ok: false,
+          error: 'ID Registrasi ini sudah diaktifkan. Silakan masuk di tab Masuk.',
+        });
+        return;
+      }
+
       createdIdToken = authRes.idToken;
 
       const regPath = `registrations/${regId}`;
@@ -965,22 +1021,24 @@ async function startServer(): Promise<void> {
         regSnap = await getDocRest(authRes.idToken, regPath);
       } catch {
         await deleteAuthUserRest(authRes.idToken);
+        createdIdToken = '';
         recordAuthFailure(`ip:${ip}`);
         recordAuthFailure(rateKey);
-        res.status(404).json({
+        res.status(409).json({
           ok: false,
-          error: 'ID Registrasi tidak ditemukan atau sudah digunakan akun lain.',
+          error: 'ID Registrasi ini sudah diaktifkan atau tidak tersedia. Silakan masuk di tab Masuk.',
         });
         return;
       }
 
       if (!regSnap.exists || !regSnap.data) {
         await deleteAuthUserRest(authRes.idToken);
+        createdIdToken = '';
         recordAuthFailure(`ip:${ip}`);
         recordAuthFailure(rateKey);
         res.status(404).json({
           ok: false,
-          error: 'ID Registrasi tidak terdaftar. Periksa kembali nomor dari Admin Anda.',
+          error: 'ID Registrasi tidak terdaftar. Periksa kembali nomor dari 081997525144.',
         });
         return;
       }
@@ -988,15 +1046,17 @@ async function startServer(): Promise<void> {
       const regData = regSnap.data;
       if (regData.status === 'revoked') {
         await deleteAuthUserRest(authRes.idToken);
+        createdIdToken = '';
         res.status(403).json({
           ok: false,
-          error: 'ID Registrasi ini telah dinonaktifkan oleh Admin.',
+          error: 'ID Registrasi ini saat ini dinonaktifkan. Silakan hubungi 081997525144.',
         });
         return;
       }
 
       if (regData.status !== 'pending' || String(regData.claimedByUid || '') !== '') {
         await deleteAuthUserRest(authRes.idToken);
+        createdIdToken = '';
         res.status(409).json({
           ok: false,
           error: 'ID Registrasi ini sudah diaktifkan. Silakan masuk di tab Masuk.',
@@ -1004,8 +1064,23 @@ async function startServer(): Promise<void> {
         return;
       }
 
+      const expectedVersion = normalizeResetVersion(regData.resetVersion);
+      regResetVersionCache.set(regId, expectedVersion);
+
+      if (expectedVersion !== usedVersion) {
+        await deleteAuthUserRest(authRes.idToken);
+        createdIdToken = '';
+        authRes = await signUpPasswordRest(customerSyntheticEmail(regId, expectedVersion), password);
+        createdIdToken = authRes.idToken;
+        usedVersion = expectedVersion;
+      }
+
       const plan = regData.plan === 'personal' ? 'personal' : 'pro';
       const buyerLabel = clip(regData.buyerLabel, 100, 'Pemilik Usaha');
+      const rawWorkspace =
+        typeof regData.workspaceUid === 'string' ? regData.workspaceUid.trim() : '';
+      const targetWorkspaceUid =
+        rawWorkspace && VALID_ID_RE.test(rawWorkspace) ? rawWorkspace : authRes.uid;
 
       await commitRest(authRes.idToken, [
         {
@@ -1027,6 +1102,7 @@ async function startServer(): Promise<void> {
             grantedBy: 'registration',
             plan,
             status: 'active',
+            workspaceUid: targetWorkspaceUid,
           },
           mustExist: false,
           serverTimestampFields: ['createdAt', 'updatedAt'],
@@ -1038,7 +1114,9 @@ async function startServer(): Promise<void> {
 
       const { token } = createServerSession({
         uid: authRes.uid,
+        workspaceUid: targetWorkspaceUid,
         registrationId: regId,
+        resetVersion: expectedVersion,
         displayName: buyerLabel,
         isAdmin: false,
         fbIdToken: authRes.idToken,
@@ -1183,41 +1261,157 @@ async function startServer(): Promise<void> {
         return;
       }
 
-      // Customer login path
-      const authRes = await signInPasswordRest(customerSyntheticEmail(regId), password);
-      const [regSnap, grantSnap] = await Promise.all([
-        getDocRest(authRes.idToken, `registrations/${regId}`),
-        getDocRest(authRes.idToken, `accessGrants/${authRes.uid}`),
-      ]);
+      // Customer login path (supports in-place resetVersion credentials)
+      type VersionAttemptResult =
+        | {
+            kind: 'ok';
+            authRes: Awaited<ReturnType<typeof signInPasswordRest>>;
+            regData: Record<string, unknown>;
+            grantData: Record<string, unknown>;
+            version: number;
+          }
+        | { kind: 'disabled'; message: string }
+        | { kind: 'revoked_or_stale' }
+        | { kind: 'invalid_creds' };
 
-      if (
-        !regSnap.exists ||
-        !regSnap.data ||
-        regSnap.data.claimedByUid !== authRes.uid ||
-        regSnap.data.status !== 'active'
-      ) {
+      const attemptCustomerVersionLogin = async (
+        version: number
+      ): Promise<VersionAttemptResult> => {
+        let authRes: Awaited<ReturnType<typeof signInPasswordRest>>;
+        try {
+          authRes = await signInPasswordRest(customerSyntheticEmail(regId, version), password);
+        } catch (signInErr) {
+          if (
+            signInErr instanceof FirestoreRestError &&
+            (signInErr.code === 'INVALID_CREDENTIALS' || signInErr.code === 'USER_DISABLED')
+          ) {
+            return { kind: 'invalid_creds' };
+          }
+          throw signInErr;
+        }
+
+        let regSnap: Awaited<ReturnType<typeof getDocRest>> | null = null;
+        let grantSnap: Awaited<ReturnType<typeof getDocRest>> | null = null;
+        try {
+          [regSnap, grantSnap] = await Promise.all([
+            getDocRest(authRes.idToken, `registrations/${regId}`),
+            getDocRest(authRes.idToken, `accessGrants/${authRes.uid}`),
+          ]);
+        } catch {
+          return { kind: 'revoked_or_stale' };
+        }
+
+        if (!regSnap.exists || !regSnap.data) {
+          return { kind: 'revoked_or_stale' };
+        }
+
+        const docVersion = normalizeResetVersion(regSnap.data.resetVersion);
+        if (regSnap.data.claimedByUid !== authRes.uid || docVersion !== version) {
+          return { kind: 'revoked_or_stale' };
+        }
+
+        if (regSnap.data.status !== 'active') {
+          return {
+            kind: 'disabled',
+            message: 'Akses ID Registrasi ini sedang dinonaktifkan atau belum aktif.',
+          };
+        }
+
+        if (!grantSnap.exists || !grantSnap.data || grantSnap.data.status !== 'active') {
+          return {
+            kind: 'disabled',
+            message: 'Hak akses untuk ID Registrasi ini sedang dinonaktifkan. Hubungi 081997525144 untuk mengaktifkan kembali.',
+          };
+        }
+
+        return {
+          kind: 'ok',
+          authRes,
+          regData: regSnap.data,
+          grantData: grantSnap.data,
+          version,
+        };
+      };
+
+      const cachedVersion = regResetVersionCache.get(regId);
+      const primaryVersion = typeof cachedVersion === 'number' ? cachedVersion : 0;
+      let matchedOk: Extract<VersionAttemptResult, { kind: 'ok' }> | null = null;
+      let matchedDisabled: Extract<VersionAttemptResult, { kind: 'disabled' }> | null = null;
+      let sawStaleCredential = false;
+
+      const primaryRes = await attemptCustomerVersionLogin(primaryVersion);
+      if (primaryRes.kind === 'ok') {
+        matchedOk = primaryRes;
+      } else if (primaryRes.kind === 'disabled') {
+        matchedDisabled = primaryRes;
+      } else {
+        if (primaryRes.kind === 'revoked_or_stale') {
+          sawStaleCredential = true;
+        }
+
+        const probeRounds: number[][] =
+          typeof cachedVersion === 'number'
+            ? [[Math.min(1000, cachedVersion + 1)]]
+            : [
+                [1, 2, 3],
+                [4, 5, 6],
+              ];
+
+        for (const round of probeRounds) {
+          const roundResults = await Promise.all(
+            round.map((v) => attemptCustomerVersionLogin(v))
+          );
+          for (const r of roundResults) {
+            if (r.kind === 'ok') {
+              matchedOk = r;
+              break;
+            }
+            if (r.kind === 'disabled' && !matchedDisabled) {
+              matchedDisabled = r;
+            }
+            if (r.kind === 'revoked_or_stale') {
+              sawStaleCredential = true;
+            }
+          }
+          if (matchedOk || matchedDisabled) break;
+        }
+      }
+
+      if (matchedDisabled) {
         res.status(403).json({
           ok: false,
-          error: 'Akses ID Registrasi ini sedang dinonaktifkan atau belum aktif.',
+          error: matchedDisabled.message,
         });
         return;
       }
 
-      if (!grantSnap.exists || !grantSnap.data || grantSnap.data.status !== 'active') {
-        res.status(403).json({
+      if (!matchedOk) {
+        recordAuthFailure(`ip:${ip}`);
+        recordAuthFailure(rateKey);
+        res.status(401).json({
           ok: false,
-          error: 'Hak akses untuk ID Registrasi ini sedang dinonaktifkan oleh Admin.',
+          error: sawStaleCredential
+            ? 'Password lama sudah direset. Masuk dengan password baru Anda atau buka tab "Buat Password" jika belum membuatnya.'
+            : 'ID Registrasi atau password salah, atau ID belum diaktifkan.',
         });
         return;
       }
 
+      const { authRes, regData, grantData, version } = matchedOk;
+      regResetVersionCache.set(regId, version);
       clearAuthFailure(`ip:${ip}`);
       clearAuthFailure(rateKey);
 
-      const buyerLabel = clip(regSnap.data.buyerLabel, 100, 'Pemilik Usaha');
+      const buyerLabel = clip(regData.buyerLabel, 100, 'Pemilik Usaha');
+      const rawWorkspace =
+        typeof grantData.workspaceUid === 'string' ? grantData.workspaceUid.trim() : '';
+      const targetWorkspaceUid =
+        rawWorkspace && VALID_ID_RE.test(rawWorkspace) ? rawWorkspace : authRes.uid;
       const { token } = createServerSession({
         uid: authRes.uid,
+        workspaceUid: targetWorkspaceUid,
         registrationId: regId,
+        resetVersion: version,
         displayName: buyerLabel,
         isAdmin: false,
         fbIdToken: authRes.idToken,
@@ -1279,7 +1473,7 @@ async function startServer(): Promise<void> {
 
     const internalEmail = authUser.isAdmin
       ? adminSyntheticEmail()
-      : customerSyntheticEmail(authUser.registrationId);
+      : customerSyntheticEmail(authUser.registrationId, authUser.resetVersion);
 
     try {
       const verified = await signInPasswordRest(internalEmail, currentPassword);
@@ -1339,18 +1533,25 @@ async function startServer(): Promise<void> {
       if (authUser.isAdmin) {
         const regRows = await runQueryRest(authUser.idToken, '', 'registrations');
         const adminRegistrations = regRows
-          .map(({ id, data: val }) => ({
-            registrationId: String(val.registrationId || id),
-            plan: val.plan === 'personal' ? 'personal' : 'pro',
-            status:
-              val.status === 'active' || val.status === 'revoked' ? val.status : 'pending',
-            buyerLabel: String(val.buyerLabel || ''),
-            claimedByUid: String(val.claimedByUid || ''),
-            passwordSet: Boolean(val.passwordSet),
-            createdAt: tsIso(val.createdAt),
-            claimedAt: tsIso(val.claimedAt),
-            updatedAt: tsIso(val.updatedAt),
-          }))
+          .map(({ id, data: val }) => {
+            const registrationId = String(val.registrationId || id);
+            const resetVersion = normalizeResetVersion(val.resetVersion);
+            regResetVersionCache.set(registrationId, resetVersion);
+            return {
+              registrationId,
+              plan: val.plan === 'personal' ? 'personal' : 'pro',
+              status:
+                val.status === 'active' || val.status === 'revoked' ? val.status : 'pending',
+              buyerLabel: String(val.buyerLabel || ''),
+              claimedByUid: String(val.claimedByUid || ''),
+              passwordSet: Boolean(val.passwordSet),
+              workspaceUid: typeof val.workspaceUid === 'string' ? val.workspaceUid : '',
+              resetVersion,
+              createdAt: tsIso(val.createdAt),
+              claimedAt: tsIso(val.claimedAt),
+              updatedAt: tsIso(val.updatedAt),
+            };
+          })
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
         res.json({
@@ -1376,6 +1577,11 @@ async function startServer(): Promise<void> {
               grantedBy: grantSnap.data.grantedBy === 'admin' ? 'admin' : 'registration',
               plan: grantSnap.data.plan === 'personal' ? 'personal' : 'pro',
               status: grantSnap.data.status === 'revoked' ? 'revoked' : 'active',
+              workspaceUid:
+                typeof grantSnap.data.workspaceUid === 'string' &&
+                VALID_ID_RE.test(grantSnap.data.workspaceUid)
+                  ? grantSnap.data.workspaceUid
+                  : authUser.workspaceUid,
               createdAt: tsIso(grantSnap.data.createdAt),
               updatedAt: tsIso(grantSnap.data.updatedAt),
             }
@@ -1456,12 +1662,17 @@ async function startServer(): Promise<void> {
           ),
           claimedByUid: '',
           passwordSet: false,
+          workspaceUid: '',
+          resetVersion: 0,
         },
         mustExist: false,
         serverTimestampFields: ['createdAt', 'claimedAt', 'updatedAt'],
       }));
 
       await commitRest(authUser.idToken, writes);
+      for (const id of newIds) {
+        regResetVersionCache.set(id, 0);
+      }
       res.json({ ok: true, registrationIds: newIds });
     } catch (err) {
       sendErrorResponse(res, err);
@@ -1598,14 +1809,14 @@ async function startServer(): Promise<void> {
     }
   );
 
-  // Admin: Reset Forgotten Password (Revoke old ID & Issue fresh replacement ID atomically)
+  // Admin: Reset Forgotten Password In-Place (Same Registration ID & Preserved Workspace Data)
   app.post(
     '/api/admin/registrations/:regId/reset',
     requireVerifiedAuth,
     async (req: AuthenticatedRequest, res) => {
       const authUser = req.authUser!;
       if (!authUser.isAdmin) {
-        res.status(403).json({ ok: false, error: 'Hanya Admin yang dapat mereset ID Registrasi.' });
+        res.status(403).json({ ok: false, error: 'Hanya Admin yang dapat mereset password.' });
         return;
       }
 
@@ -1623,56 +1834,59 @@ async function startServer(): Promise<void> {
           return;
         }
 
-        const existingRows = await runQueryRest(authUser.idToken, '', 'registrations');
-        const existingSet = new Set(existingRows.map((r) => String(r.data.registrationId || r.id)));
+        const currentStatus = String(regSnap.data.status || 'pending');
+        const claimedByUid = String(regSnap.data.claimedByUid || '').trim();
+        const currentVersion = normalizeResetVersion(regSnap.data.resetVersion);
 
-        const baseId = regId.replace(/-R\d+$/, '');
-        let newRegId = '';
-        for (let i = 1; i <= 99; i++) {
-          const candidate = `${baseId}-R${i}`;
+        if (currentStatus === 'pending' && !claimedByUid) {
+          res.status(400).json({
+            ok: false,
+            error: 'ID Registrasi ini belum memiliki password dan sudah siap dipakai untuk buat password baru.',
+          });
+          return;
+        }
+
+        if (claimedByUid && currentVersion >= 1000) {
+          res.status(400).json({
+            ok: false,
+            error: 'Batas maksimal reset password untuk ID ini telah tercapai.',
+          });
+          return;
+        }
+
+        let targetWorkspaceUid =
+          typeof regSnap.data.workspaceUid === 'string' &&
+          VALID_ID_RE.test(regSnap.data.workspaceUid)
+            ? regSnap.data.workspaceUid
+            : '';
+
+        if (!targetWorkspaceUid && claimedByUid && VALID_ID_RE.test(claimedByUid)) {
+          const grantSnap = await getDocRest(authUser.idToken, `accessGrants/${claimedByUid}`);
           if (
-            candidate.length <= 64 &&
-            VALID_REG_ID_RE.test(candidate) &&
-            !existingSet.has(candidate) &&
-            candidate !== ADMIN_REG_ID
+            grantSnap.exists &&
+            typeof grantSnap.data?.workspaceUid === 'string' &&
+            VALID_ID_RE.test(grantSnap.data.workspaceUid)
           ) {
-            newRegId = candidate;
-            break;
+            targetWorkspaceUid = grantSnap.data.workspaceUid;
+          } else {
+            targetWorkspaceUid = claimedByUid;
           }
         }
-        if (!newRegId) {
-          do {
-            newRegId = generateRegistrationIdServer('REG');
-          } while (existingSet.has(newRegId) || newRegId === ADMIN_REG_ID);
-        }
 
-        const plan = regSnap.data.plan === 'personal' ? 'personal' : 'pro';
-        const rawBuyer = String(regSnap.data.buyerLabel || 'Pelanggan UsahaKu').replace(/\s*\(Reset\)$/i, '').trim();
-        const buyerLabel = clip(`${rawBuyer || 'Pelanggan UsahaKu'} (Reset)`, 120, 'Pelanggan UsahaKu (Reset)');
-        const claimedByUid = String(regSnap.data.claimedByUid || '');
+        const nextResetVersion = claimedByUid ? currentVersion + 1 : currentVersion;
 
         const writes: RestWriteSpec[] = [
           {
             type: 'update',
             docPath: regPath,
             data: {
-              status: 'revoked',
-            },
-            serverTimestampFields: ['updatedAt'],
-          },
-          {
-            type: 'set',
-            docPath: `registrations/${newRegId}`,
-            data: {
-              registrationId: newRegId,
-              plan,
               status: 'pending',
-              buyerLabel,
               claimedByUid: '',
               passwordSet: false,
+              workspaceUid: targetWorkspaceUid,
+              resetVersion: nextResetVersion,
             },
-            mustExist: false,
-            serverTimestampFields: ['createdAt', 'claimedAt', 'updatedAt'],
+            serverTimestampFields: ['updatedAt'],
           },
         ];
 
@@ -1689,18 +1903,24 @@ async function startServer(): Promise<void> {
               serverTimestampFields: ['updatedAt'],
             });
           }
-          for (const [sid, sess] of sessions.entries()) {
-            if (sess.uid === claimedByUid) {
-              sessions.delete(sid);
-            }
+        }
+
+        for (const [sid, sess] of sessions.entries()) {
+          if (
+            (claimedByUid && sess.uid === claimedByUid) ||
+            sess.registrationId === regId
+          ) {
+            sessions.delete(sid);
           }
         }
 
         await commitRest(authUser.idToken, writes);
+        regResetVersionCache.set(regId, nextResetVersion);
         res.json({
           ok: true,
-          oldRegistrationId: regId,
-          newRegistrationId: newRegId,
+          registrationId: regId,
+          resetVersion: nextResetVersion,
+          workspacePreserved: Boolean(targetWorkspaceUid),
         });
       } catch (err) {
         sendErrorResponse(res, err);
@@ -1711,9 +1931,9 @@ async function startServer(): Promise<void> {
   // Load All User Business Data via Server Proxy
   app.get('/api/data', requireVerifiedAuth, async (req: AuthenticatedRequest, res) => {
     const authUser = req.authUser!;
-    const uid = authUser.uid;
+    const dataUid = authUser.workspaceUid || authUser.uid;
     try {
-      const profileSnap = await getDocRest(authUser.idToken, `users/${uid}/profile/business`);
+      const profileSnap = await getDocRest(authUser.idToken, `users/${dataUid}/profile/business`);
       if (!profileSnap.exists || !profileSnap.data) {
         res.json({ profileExists: false, data: null });
         return;
@@ -1731,7 +1951,7 @@ async function startServer(): Promise<void> {
         ordersRows,
       ] = await Promise.all(
         USER_DATA_COLLECTIONS.map((col) =>
-          runQueryRest(authUser.idToken, `users/${uid}`, col, uid)
+          runQueryRest(authUser.idToken, `users/${dataUid}`, col, dataUid)
         )
       );
 
@@ -1888,13 +2108,14 @@ async function startServer(): Promise<void> {
   // Bootstrap Initial Business Profile or Migrate Pre-Cloud Local Dataset
   app.post('/api/data/bootstrap', requireVerifiedAuth, async (req: AuthenticatedRequest, res) => {
     const authUser = req.authUser!;
+    const dataUid = authUser.workspaceUid || authUser.uid;
     const dataset =
       req.body?.dataset && typeof req.body.dataset === 'object'
         ? (req.body.dataset as Record<string, unknown>)
         : null;
 
     try {
-      const profilePath = `users/${authUser.uid}/profile/business`;
+      const profilePath = `users/${dataUid}/profile/business`;
       const profileSnap = await getDocRest(authUser.idToken, profilePath);
       if (profileSnap.exists) {
         res.json({ ok: true, alreadyExists: true });
@@ -1928,6 +2149,7 @@ async function startServer(): Promise<void> {
   // Atomic Business Data Commit Proxy
   app.post('/api/data/commit', requireVerifiedAuth, async (req: AuthenticatedRequest, res) => {
     const authUser = req.authUser!;
+    const dataUid = authUser.workspaceUid || authUser.uid;
     const rawOps = Array.isArray(req.body?.ops) ? req.body.ops : null;
     if (!rawOps || rawOps.length === 0 || rawOps.length > 1000) {
       res.status(400).json({ error: 'Daftar operasi tidak valid.' });
@@ -1958,7 +2180,7 @@ async function startServer(): Promise<void> {
         return;
       }
 
-      const docPath = `users/${authUser.uid}/${col}/${id}`;
+      const docPath = `users/${dataUid}/${col}/${id}`;
       if (op.type === 'delete') {
         writes.push({ type: 'delete', docPath });
         continue;
@@ -1977,7 +2199,7 @@ async function startServer(): Promise<void> {
       delete payload.updatedAt;
 
       if (op.type === 'set') {
-        payload.ownerId = authUser.uid;
+        payload.ownerId = dataUid;
         writes.push({
           type: 'set',
           docPath,
@@ -2008,6 +2230,7 @@ async function startServer(): Promise<void> {
   // Replace User Dataset on JSON Backup Import
   app.post('/api/data/import', requireVerifiedAuth, async (req: AuthenticatedRequest, res) => {
     const authUser = req.authUser!;
+    const dataUid = authUser.workspaceUid || authUser.uid;
     const dataset =
       req.body?.dataset && typeof req.body.dataset === 'object'
         ? (req.body.dataset as Record<string, unknown>)
@@ -2020,7 +2243,7 @@ async function startServer(): Promise<void> {
     try {
       const profileSnap = await getDocRest(
         authUser.idToken,
-        `users/${authUser.uid}/profile/business`
+        `users/${dataUid}/profile/business`
       );
       await deleteAllUserData(authUser);
       const { parentWrites, childWrites } = buildDatasetWrites(

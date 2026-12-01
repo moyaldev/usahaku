@@ -230,6 +230,8 @@ export interface RegistrationRecord {
   buyerLabel: string;
   claimedByUid: string;
   passwordSet: boolean;
+  workspaceUid?: string;
+  resetVersion?: number;
   createdAt: string;
   claimedAt: string;
   updatedAt: string;
@@ -241,6 +243,7 @@ export interface AccessGrantRecord {
   grantedBy: 'registration' | 'admin';
   plan: LicensePlan;
   status: 'active' | 'revoked';
+  workspaceUid?: string;
   createdAt: string;
   updatedAt: string;
 }

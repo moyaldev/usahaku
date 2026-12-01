@@ -13,7 +13,7 @@
         "telepon": { "type": "string", "maxLength": 40 },
         "namaPemilik": { "type": "string", "minLength": 1, "maxLength": 100 },
         "emailPemilik": { "type": "string", "maxLength": 120 },
-        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "avatarUrl": { "type": "string", "maxLength": 120000 },
         "mataUang": { "type": "string", "enum": ["IDR"], "maxLength": 3 },
         "batasStokMenipisDefault": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -201,6 +201,8 @@
         "buyerLabel": { "type": "string", "maxLength": 120 },
         "claimedByUid": { "type": "string", "maxLength": 128 },
         "passwordSet": { "type": "boolean" },
+        "workspaceUid": { "type": "string", "maxLength": 128, "pattern": "^([a-zA-Z0-9_\\-]+)?$" },
+        "resetVersion": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" },
         "claimedAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -242,6 +244,7 @@
         "grantedBy": { "type": "string", "enum": ["registration", "admin"] },
         "plan": { "type": "string", "enum": ["personal", "pro"] },
         "status": { "type": "string", "enum": ["active", "revoked"] },
+        "workspaceUid": { "type": "string", "maxLength": 128, "pattern": "^([a-zA-Z0-9_\\-]+)?$" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
