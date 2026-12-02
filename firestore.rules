@@ -398,6 +398,24 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidNote(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'judul', 'isi', 'kategori', 'warna', 'disematkan', 'tanggal', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'judul', 'isi', 'kategori', 'warna', 'disematkan', 'tanggal', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.judul is string && data.judul.size() >= 1 && data.judul.size() <= 500
+        && data.isi is string && data.isi.size() <= 250000
+        && data.kategori in ['umum', 'ide', 'operasional', 'belanja', 'penting']
+        && data.warna in ['default', 'emerald', 'amber', 'sky', 'rose']
+        && data.disematkan is bool
+        && data.tanggal is string && data.tanggal.size() >= 1 && data.tanggal.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // 5. Admin Bootstrap & Role Documents
     match /admins/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
@@ -747,6 +765,27 @@ service cloud.firestore {
             || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           );
         allow delete: if canAccessWorkspace(userId) && isValidId(orderId);
+      }
+
+      match /notes/{noteId} {
+        allow get: if canAccessWorkspace(userId) && isValidId(noteId);
+        allow list: if canAccessWorkspace(userId) && resource.data.ownerId == userId;
+        allow create: if canAccessWorkspace(userId) && isValidId(noteId)
+          && isValidNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if canAccessWorkspace(userId) && isValidId(noteId)
+          && isValidNote(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'judul', 'isi', 'kategori', 'warna', 'disematkan', 'tanggal', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['disematkan', 'updatedAt'])
+          );
+        allow delete: if canAccessWorkspace(userId) && isValidId(noteId);
       }
     }
   }

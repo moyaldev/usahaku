@@ -13,11 +13,14 @@ import {
   AuthPublicStatus,
   AuthSessionUser,
   BusinessInsight,
+  BusinessNote,
   BusinessProfile,
   Customer,
   DebtRecord,
   FinanceEntry,
   LicensePlan,
+  NoteCategory,
+  NoteColor,
   OrderAgenda,
   OrderStatus,
   PageKey,
@@ -27,6 +30,7 @@ import {
   PurchaseItem,
   RegistrationRecord,
   RegistrationStatus,
+  RememberedLoginEntry,
   Sale,
   SaleItem,
   StockHistory,
@@ -41,6 +45,7 @@ import {
   clampFiniteNumber,
   MAX_CURRENCY_AMOUNT,
   MAX_QUANTITY_AMOUNT,
+  safeJsonParse,
   sanitizeSafeUrl,
   validateBackupDataset,
 } from '../utils/security';
@@ -80,7 +85,8 @@ interface ServerBatchOp {
     | 'suppliers'
     | 'purchases'
     | 'finance'
-    | 'orders';
+    | 'orders'
+    | 'notes';
   id: string;
   data?: Record<string, unknown>;
 }
@@ -95,9 +101,17 @@ interface SessionPayload {
 interface AuthResponsePayload {
   ok: boolean;
   token?: string;
+  rememberMe?: boolean;
   user?: AuthSessionUser;
   error?: string;
   adminAlreadyClaimed?: boolean;
+}
+
+interface ResumeResponsePayload {
+  authenticated: boolean;
+  rememberMe?: boolean;
+  token?: string;
+  user?: AuthSessionUser;
 }
 
 interface DataPayload {
@@ -125,9 +139,23 @@ interface StoreContextValue {
   clearAuthError: () => void;
   syncLoading: boolean;
   isSyncingWrite: boolean;
-  loginWithRegistration: (registrationId: string, password: string) => Promise<ActionResult>;
-  registerWithRegistration: (registrationId: string, password: string) => Promise<ActionResult>;
-  setupFirstAdmin: (registrationId: string, password: string) => Promise<ActionResult>;
+  recentLogins: RememberedLoginEntry[];
+  removeRecentLogin: (registrationId: string) => void;
+  loginWithRegistration: (
+    registrationId: string,
+    password: string,
+    rememberMe?: boolean
+  ) => Promise<ActionResult>;
+  registerWithRegistration: (
+    registrationId: string,
+    password: string,
+    rememberMe?: boolean
+  ) => Promise<ActionResult>;
+  setupFirstAdmin: (
+    registrationId: string,
+    password: string,
+    rememberMe?: boolean
+  ) => Promise<ActionResult>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<ActionResult>;
   logout: () => Promise<void>;
 
@@ -216,6 +244,29 @@ interface StoreContextValue {
   updateOrderStatus: (id: string, status: OrderStatus) => ActionResult;
   deleteOrder: (id: string) => ActionResult;
 
+  // Catatan Usaha
+  addNote: (input: {
+    judul: string;
+    isi: string;
+    kategori: NoteCategory;
+    warna: NoteColor;
+    disematkan: boolean;
+    tanggal?: string;
+  }) => ActionResult;
+  updateNote: (
+    id: string,
+    input: Partial<{
+      judul: string;
+      isi: string;
+      kategori: NoteCategory;
+      warna: NoteColor;
+      disematkan: boolean;
+      tanggal: string;
+    }>
+  ) => ActionResult;
+  togglePinNote: (id: string) => ActionResult;
+  deleteNote: (id: string) => ActionResult;
+
   // Pengaturan & Backup
   updateProfile: (profile: BusinessProfile) => ActionResult;
   importBackupData: (rawOrData: string | UsahaKuData) => ActionResult;
@@ -233,6 +284,9 @@ const ALLOWED_PAYMENT_METHODS: PaymentMethod[] = [
 ];
 
 const ALLOWED_ORDER_STATUSES: OrderStatus[] = ['menunggu', 'diproses', 'selesai', 'dibatalkan'];
+
+const ALLOWED_NOTE_CATEGORIES: NoteCategory[] = ['umum', 'ide', 'operasional', 'belanja', 'penting'];
+const ALLOWED_NOTE_COLORS: NoteColor[] = ['default', 'emerald', 'amber', 'sky', 'rose'];
 
 function clip(val: unknown, maxLen: number, fallback = ''): string {
   const s = typeof val === 'string' ? val.trim() : String(val ?? '').trim();
@@ -253,12 +307,56 @@ function sanitizeAvatarUrl(url: unknown): string {
   return sanitizeSafeUrl(url, DEFAULT_AVATAR_URL);
 }
 
+const RECENT_LOGINS_STORAGE_KEY = 'usahaku_recent_logins_v1';
+const VALID_REMEMBERED_ID_RE = /^[A-Z0-9_-]{4,64}$/;
+const MAX_RECENT_LOGINS = 5;
+
+function readRecentLogins(): RememberedLoginEntry[] {
+  try {
+    const raw = localStorage.getItem(RECENT_LOGINS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = safeJsonParse<unknown>(raw, 16_384);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const result: RememberedLoginEntry[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const obj = item as Record<string, unknown>;
+      const registrationId = normalizeRegistrationId(
+        typeof obj.registrationId === 'string' ? obj.registrationId : ''
+      );
+      if (!VALID_REMEMBERED_ID_RE.test(registrationId) || seen.has(registrationId)) continue;
+      seen.add(registrationId);
+      const displayName = clip(obj.displayName, 80, registrationId);
+      const rawDate = typeof obj.lastLoginAt === 'string' ? obj.lastLoginAt : '';
+      const lastLoginAt =
+        rawDate && !Number.isNaN(Date.parse(rawDate))
+          ? rawDate.slice(0, 40)
+          : new Date().toISOString();
+      result.push({ registrationId, displayName, lastLoginAt });
+      if (result.length >= MAX_RECENT_LOGINS) break;
+    }
+    return result;
+  } catch {
+    return [];
+  }
+}
+
+function writeRecentLogins(entries: RememberedLoginEntry[]): void {
+  try {
+    localStorage.setItem(RECENT_LOGINS_STORAGE_KEY, JSON.stringify(entries.slice(0, MAX_RECENT_LOGINS)));
+  } catch {
+    // ignore storage quota or restricted browsing context
+  }
+}
+
 async function apiFetch<T>(
   sessionToken: string | null,
   url: string,
   options: RequestInit = {}
 ): Promise<T> {
   const headers = new Headers(options.headers || {});
+  headers.set('X-Requested-With', 'UsahaKu-SPA');
   if (sessionToken) {
     headers.set('Authorization', `Bearer ${sessionToken}`);
   }
@@ -269,6 +367,7 @@ async function apiFetch<T>(
   const res = await fetch(url, {
     ...options,
     headers,
+    credentials: 'same-origin',
     cache: 'no-store',
   });
 
@@ -318,6 +417,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [isAdmin, setIsAdmin] = useState(false);
   const [accessGrant, setAccessGrant] = useState<AccessGrantRecord | null>(null);
   const [adminRegistrations, setAdminRegistrations] = useState<RegistrationRecord[]>([]);
+  const [recentLogins, setRecentLogins] = useState<RememberedLoginEntry[]>(() => readRecentLogins());
 
   const [data, setData] = useState<UsahaKuData>(() => createEmptyData());
   const [activePage, setActivePage] = useState<PageKey>('dashboard');
@@ -391,20 +491,32 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
-  // Initialize auth status on mount (no Google/Firebase SDK on client)
-  useEffect(() => {
-    let cancelled = false;
-    const init = async () => {
-      await refreshAuthStatus();
-      if (!cancelled) {
-        setAuthLoading(false);
-      }
+  const recordRecentLogin = useCallback((authUser: AuthSessionUser) => {
+    const registrationId = normalizeRegistrationId(authUser.registrationId || '');
+    if (!VALID_REMEMBERED_ID_RE.test(registrationId)) return;
+    const entry: RememberedLoginEntry = {
+      registrationId,
+      displayName: clip(authUser.displayName, 80, registrationId),
+      lastLoginAt: new Date().toISOString(),
     };
-    void init();
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshAuthStatus]);
+    setRecentLogins((prev) => {
+      const next = [entry, ...prev.filter((item) => item.registrationId !== registrationId)].slice(
+        0,
+        MAX_RECENT_LOGINS
+      );
+      writeRecentLogins(next);
+      return next;
+    });
+  }, []);
+
+  const removeRecentLogin = useCallback((rawRegId: string) => {
+    const registrationId = normalizeRegistrationId(rawRegId || '');
+    setRecentLogins((prev) => {
+      const next = prev.filter((item) => item.registrationId !== registrationId);
+      writeRecentLogins(next);
+      return next;
+    });
+  }, []);
 
   const loadSession = useCallback(async (): Promise<SessionPayload | null> => {
     const token = sessionTokenRef.current;
@@ -421,12 +533,51 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return session;
   }, []);
 
+  // Initialize auth status and auto-resume active HttpOnly cookie session on mount
+  useEffect(() => {
+    let cancelled = false;
+    const init = async () => {
+      await Promise.all([
+        refreshAuthStatus(),
+        (async () => {
+          try {
+            const resume = await apiFetch<ResumeResponsePayload>(null, '/api/auth/resume');
+            if (!cancelled && resume.authenticated && resume.token && resume.user) {
+              sessionTokenRef.current = resume.token;
+              setUser(resume.user);
+              setIsAdmin(Boolean(resume.user.isAdmin));
+              setAuthError(null);
+              await loadSession();
+              if (resume.rememberMe !== false) {
+                recordRecentLogin(resume.user);
+              }
+            }
+          } catch {
+            if (!cancelled) {
+              resetClientSession();
+            }
+          }
+        })(),
+      ]);
+      if (!cancelled) {
+        setAuthLoading(false);
+      }
+    };
+    void init();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadSession, recordRecentLogin, refreshAuthStatus, resetClientSession]);
+
   const loadBusinessData = useCallback(async (): Promise<void> => {
     const token = sessionTokenRef.current;
     if (!token) return;
     const res = await apiFetch<DataPayload>(token, '/api/data');
     if (res.profileExists && res.data) {
-      setData(res.data);
+      setData({
+        ...res.data,
+        notes: Array.isArray(res.data.notes) ? res.data.notes : [],
+      });
       return;
     }
 
@@ -443,6 +594,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           (parsed?.suppliers?.length || 0) > 0 ||
           (parsed?.finance?.length || 0) > 0 ||
           (parsed?.orders?.length || 0) > 0 ||
+          (parsed?.notes?.length || 0) > 0 ||
           (parsed?.profile?.namaUsaha && parsed.profile.namaUsaha !== 'Usaha Saya');
         if (hasRecords) {
           localCandidate = parsed;
@@ -472,7 +624,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const fresh = await apiFetch<DataPayload>(token, '/api/data');
     if (fresh.data) {
-      setData(fresh.data);
+      setData({
+        ...fresh.data,
+        notes: Array.isArray(fresh.data.notes) ? fresh.data.notes : [],
+      });
     }
   }, [notify]);
 
@@ -521,7 +676,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [handleServerError, hasLicenseAccess, loadBusinessData, loadSession, user]);
 
   const establishSessionFromAuth = useCallback(
-    async (res: AuthResponsePayload) => {
+    async (res: AuthResponsePayload, shouldRemember = true) => {
       if (!res.ok || !res.token || !res.user) {
         throw new Error(res.error || 'Respons autentikasi tidak valid.');
       }
@@ -530,12 +685,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setIsAdmin(Boolean(res.user.isAdmin));
       setAuthError(null);
       await loadSession();
+      if (shouldRemember && res.rememberMe !== false) {
+        recordRecentLogin(res.user);
+      }
     },
-    [loadSession]
+    [loadSession, recordRecentLogin]
   );
 
   const loginWithRegistration = useCallback(
-    async (rawRegId: string, password: string): Promise<ActionResult> => {
+    async (rawRegId: string, password: string, rememberMe = true): Promise<ActionResult> => {
       const registrationId = normalizeRegistrationId(rawRegId);
       if (!registrationId || !password) {
         const msg = 'ID Registrasi dan Password wajib diisi.';
@@ -548,9 +706,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       try {
         const res = await apiFetch<AuthResponsePayload>(null, '/api/auth/login', {
           method: 'POST',
-          body: JSON.stringify({ registrationId, password }),
+          body: JSON.stringify({ registrationId, password, rememberMe }),
         });
-        await establishSessionFromAuth(res);
+        await establishSessionFromAuth(res, rememberMe);
         notify('success', 'Berhasil Masuk', `Selamat datang, ${res.user?.displayName || registrationId}.`);
         return { ok: true };
       } catch (err) {
@@ -565,7 +723,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const registerWithRegistration = useCallback(
-    async (rawRegId: string, password: string): Promise<ActionResult> => {
+    async (rawRegId: string, password: string, rememberMe = true): Promise<ActionResult> => {
       const registrationId = normalizeRegistrationId(rawRegId);
       if (registrationId.length < 4) {
         const msg = 'Masukkan ID Registrasi resmi yang diberikan oleh 081997525144.';
@@ -583,9 +741,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       try {
         const res = await apiFetch<AuthResponsePayload>(null, '/api/auth/register', {
           method: 'POST',
-          body: JSON.stringify({ registrationId, password }),
+          body: JSON.stringify({ registrationId, password, rememberMe }),
         });
-        await establishSessionFromAuth(res);
+        await establishSessionFromAuth(res, rememberMe);
         notify(
           'success',
           'Password Berhasil Dibuat & Akun Aktif!',
@@ -604,7 +762,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const setupFirstAdmin = useCallback(
-    async (rawRegId: string, password: string): Promise<ActionResult> => {
+    async (rawRegId: string, password: string, rememberMe = true): Promise<ActionResult> => {
       const registrationId = normalizeRegistrationId(rawRegId || authStatus.adminIdHint);
       if (password.length < 8 || password.length > 128) {
         const msg = 'Password Admin minimal 8 karakter dan maksimal 128 karakter.';
@@ -617,9 +775,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       try {
         const res = await apiFetch<AuthResponsePayload>(null, '/api/auth/admin-setup', {
           method: 'POST',
-          body: JSON.stringify({ registrationId, password }),
+          body: JSON.stringify({ registrationId, password, rememberMe }),
         });
-        await establishSessionFromAuth(res);
+        await establishSessionFromAuth(res, rememberMe);
         await refreshAuthStatus();
         notify('success', 'Akun Admin Aktif', 'Anda kini dapat membuat dan mengelola nomor registrasi pengguna.');
         return { ok: true };
@@ -679,9 +837,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const logout = useCallback(async () => {
     const token = sessionTokenRef.current;
     try {
-      if (token) {
-        await apiFetch(token, '/api/auth/logout', { method: 'POST' });
-      }
+      await apiFetch(token, '/api/auth/logout', { method: 'POST' });
     } catch {
       // ignore network failure on logout
     } finally {
@@ -3369,6 +3525,183 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [commitOps, notify, user]
   );
 
+  // --- CATATAN USAHA ---
+  const addNote = useCallback(
+    (input: {
+      judul: string;
+      isi: string;
+      kategori: NoteCategory;
+      warna: NoteColor;
+      disematkan: boolean;
+      tanggal?: string;
+    }): ActionResult => {
+      if (!user) return { ok: false };
+      if (!input.judul.trim() && !input.isi.trim()) {
+        notify('error', 'Judul atau isi catatan wajib diisi');
+        return { ok: false };
+      }
+
+      const uid = user.uid;
+      const noteId = generateId('note');
+      const nowIso = new Date().toISOString();
+      const judul = clip(input.judul.trim() || 'Catatan Tanpa Judul', 500, 'Catatan');
+      const isi = clip(input.isi, 250000, '');
+      const kategori: NoteCategory = ALLOWED_NOTE_CATEGORIES.includes(input.kategori)
+        ? input.kategori
+        : 'umum';
+      const warna: NoteColor = ALLOWED_NOTE_COLORS.includes(input.warna)
+        ? input.warna
+        : 'default';
+      const disematkan = Boolean(input.disematkan);
+      const tanggal = clip(input.tanggal, 40, toISODateLocal(new Date()));
+
+      const newNote: BusinessNote = {
+        id: noteId,
+        judul,
+        isi,
+        kategori,
+        warna,
+        disematkan,
+        tanggal,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: nowIso,
+        notes: [newNote, ...(prev.notes || [])].sort(
+          (a, b) =>
+            Number(b.disematkan) - Number(a.disematkan) ||
+            b.updatedAt.localeCompare(a.updatedAt)
+        ),
+      }));
+
+      commitOps([
+        {
+          type: 'set',
+          col: 'notes',
+          id: noteId,
+          data: {
+            ownerId: uid,
+            judul,
+            isi,
+            kategori,
+            warna,
+            disematkan,
+            tanggal,
+          },
+        },
+      ]);
+
+      notify('success', 'Catatan disimpan', `"${judul}" ditambahkan ke daftar catatan.`);
+      return { ok: true };
+    },
+    [commitOps, notify, user]
+  );
+
+  const updateNote = useCallback(
+    (
+      id: string,
+      input: Partial<{
+        judul: string;
+        isi: string;
+        kategori: NoteCategory;
+        warna: NoteColor;
+        disematkan: boolean;
+        tanggal: string;
+      }>
+    ): ActionResult => {
+      if (!user) return { ok: false };
+      const existing = (data.notes || []).find((n) => n.id === id);
+      if (!existing) return { ok: false };
+
+      const nextJudulRaw = input.judul !== undefined ? input.judul : existing.judul;
+      const nextIsiRaw = input.isi !== undefined ? input.isi : existing.isi;
+      if (!nextJudulRaw.trim() && !nextIsiRaw.trim()) {
+        notify('error', 'Judul atau isi catatan wajib diisi');
+        return { ok: false };
+      }
+
+      const nowIso = new Date().toISOString();
+      const fields = {
+        judul: clip(nextJudulRaw.trim() || 'Catatan Tanpa Judul', 500, existing.judul),
+        isi: clip(nextIsiRaw, 250000, ''),
+        kategori: ALLOWED_NOTE_CATEGORIES.includes(input.kategori ?? existing.kategori)
+          ? (input.kategori ?? existing.kategori)
+          : existing.kategori,
+        warna: ALLOWED_NOTE_COLORS.includes(input.warna ?? existing.warna)
+          ? (input.warna ?? existing.warna)
+          : existing.warna,
+        disematkan:
+          input.disematkan !== undefined ? Boolean(input.disematkan) : existing.disematkan,
+        tanggal: clip(input.tanggal ?? existing.tanggal, 40, existing.tanggal),
+      };
+
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: nowIso,
+        notes: (prev.notes || [])
+          .map((n) => (n.id === id ? { ...n, ...fields, updatedAt: nowIso } : n))
+          .sort(
+            (a, b) =>
+              Number(b.disematkan) - Number(a.disematkan) ||
+              b.updatedAt.localeCompare(a.updatedAt)
+          ),
+      }));
+
+      commitOps([{ type: 'update', col: 'notes', id, data: fields }]);
+      notify('success', 'Catatan diperbarui');
+      return { ok: true };
+    },
+    [commitOps, data.notes, notify, user]
+  );
+
+  const togglePinNote = useCallback(
+    (id: string): ActionResult => {
+      if (!user) return { ok: false };
+      const existing = (data.notes || []).find((n) => n.id === id);
+      if (!existing) return { ok: false };
+
+      const nextPin = !existing.disematkan;
+      const nowIso = new Date().toISOString();
+
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: nowIso,
+        notes: (prev.notes || [])
+          .map((n) => (n.id === id ? { ...n, disematkan: nextPin, updatedAt: nowIso } : n))
+          .sort(
+            (a, b) =>
+              Number(b.disematkan) - Number(a.disematkan) ||
+              b.updatedAt.localeCompare(a.updatedAt)
+          ),
+      }));
+
+      commitOps([{ type: 'update', col: 'notes', id, data: { disematkan: nextPin } }]);
+      notify('info', nextPin ? 'Catatan disematkan' : 'Semat catatan dilepas');
+      return { ok: true };
+    },
+    [commitOps, data.notes, notify, user]
+  );
+
+  const deleteNote = useCallback(
+    (id: string): ActionResult => {
+      if (!user) return { ok: false };
+
+      setData((prev) => ({
+        ...prev,
+        lastUpdated: new Date().toISOString(),
+        notes: (prev.notes || []).filter((n) => n.id !== id),
+      }));
+
+      commitOps([{ type: 'delete', col: 'notes', id }]);
+      notify('success', 'Catatan dihapus');
+      return { ok: true };
+    },
+    [commitOps, notify, user]
+  );
+
   // --- PENGATURAN & BACKUP ---
   const updateProfile = useCallback(
     (profile: BusinessProfile): ActionResult => {
@@ -3418,6 +3751,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         setData({
           ...parsed,
+          notes: Array.isArray(parsed.notes) ? parsed.notes : [],
           lastUpdated: new Date().toISOString(),
         });
 
@@ -3476,6 +3810,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         clearAuthError,
         syncLoading,
         isSyncingWrite: pendingWrites > 0,
+        recentLogins,
+        removeRecentLogin,
         loginWithRegistration,
         registerWithRegistration,
         setupFirstAdmin,
@@ -3528,6 +3864,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         updateOrder,
         updateOrderStatus,
         deleteOrder,
+        addNote,
+        updateNote,
+        togglePinNote,
+        deleteNote,
         updateProfile,
         importBackupData,
         clearAllData,

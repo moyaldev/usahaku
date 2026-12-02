@@ -199,6 +199,7 @@ export function validateBackupDataset(rawOrData: string | UsahaKuData): UsahaKuD
     | 'purchases'
     | 'finance'
     | 'orders'
+    | 'notes'
   >)[] = [
     'products',
     'stockHistory',
@@ -209,6 +210,7 @@ export function validateBackupDataset(rawOrData: string | UsahaKuData): UsahaKuD
     'purchases',
     'finance',
     'orders',
+    'notes',
   ];
 
   let totalDocs = 0;

@@ -11,6 +11,7 @@ import {
   Search,
   Settings,
   ShoppingBag,
+  StickyNote,
   Users,
   X,
   KeyRound,
@@ -37,6 +38,7 @@ const PAGE_META: Record<
   penjualan: { titleId: 'Manajemen Penjualan', titleEn: 'Sales Management', groupId: 'MANAJEMEN USAHA', groupEn: 'OPERATIONS' },
   produk: { titleId: 'Produk & Stok', titleEn: 'Products & Stock', groupId: 'MANAJEMEN USAHA', groupEn: 'OPERATIONS' },
   pesanan: { titleId: 'Pesanan & Agenda', titleEn: 'Orders & Schedule', groupId: 'MANAJEMEN USAHA', groupEn: 'OPERATIONS' },
+  catatan: { titleId: 'Catatan Usaha', titleEn: 'Business Notes', groupId: 'MANAJEMEN USAHA', groupEn: 'OPERATIONS' },
   pelanggan: { titleId: 'Pelanggan & Utang', titleEn: 'Customers & Credit', groupId: 'MANAJEMEN USAHA', groupEn: 'OPERATIONS' },
   pemasok: { titleId: 'Pemasok', titleEn: 'Suppliers', groupId: 'MANAJEMEN USAHA', groupEn: 'OPERATIONS' },
   pembelian: { titleId: 'Pembelian Stok', titleEn: 'Stock Purchases', groupId: 'MANAJEMEN USAHA', groupEn: 'OPERATIONS' },
@@ -158,8 +160,21 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       }
     }
 
+    for (const n of data.notes || []) {
+      if (results.length >= 16) break;
+      if (n.judul.toLowerCase().includes(q) || n.isi.toLowerCase().includes(q)) {
+        results.push({
+          id: `note_${n.id}`,
+          title: n.judul,
+          subtitle: n.isi.trim() ? n.isi.trim().slice(0, 60) : formatDateID(n.tanggal),
+          badge: t('Catatan', 'Note'),
+          page: 'catatan',
+        });
+      }
+    }
+
     return results.slice(0, 8);
-  }, [data.customers, data.orders, data.products, data.sales, searchQuery, t]);
+  }, [data.customers, data.notes, data.orders, data.products, data.sales, searchQuery, t]);
 
   const pendingOrders = useMemo(
     () =>
@@ -467,6 +482,17 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 >
                   <ShoppingBag className="w-4 h-4 text-[#5D677B]" />
                   <span>{t('Riwayat Penjualan', 'Sales History')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePage('catatan');
+                    setProfileOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#182230] hover:bg-[#F2F4FA] rounded-[8px] transition-colors"
+                >
+                  <StickyNote className="w-4 h-4 text-[#5D677B]" />
+                  <span>{t('Catatan Usaha', 'Business Notes')}</span>
                 </button>
                 {isAdmin && (
                   <button

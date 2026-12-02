@@ -42,6 +42,7 @@ export function createEmptyData(): UsahaKuData {
     purchases: [],
     finance: [],
     orders: [],
+    notes: [],
   };
 }
 
@@ -66,6 +67,7 @@ export const localStorageAdapter: StorageAdapter = {
         return empty;
       }
       parsed.profile.avatarUrl = sanitizeSafeUrl(parsed.profile.avatarUrl, DEFAULT_AVATAR_URL);
+      parsed.notes = Array.isArray(parsed.notes) ? parsed.notes : [];
       return parsed;
     } catch {
       return createEmptyData();

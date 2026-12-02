@@ -190,6 +190,23 @@
       },
       "required": ["ownerId", "judul", "customerName", "kontak", "produkRingkasan", "estimasiNilai", "status", "tanggalPesan", "tenggatWaktu", "catatan", "tipe", "createdAt", "updatedAt"]
     },
+    "Note": {
+      "title": "Note",
+      "description": "Catatan usaha, ide, daftar belanja, dan pengingat operasional",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "judul": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "isi": { "type": "string", "maxLength": 250000 },
+        "kategori": { "type": "string", "enum": ["umum", "ide", "operasional", "belanja", "penting"] },
+        "warna": { "type": "string", "enum": ["default", "emerald", "amber", "sky", "rose"] },
+        "disematkan": { "type": "boolean" },
+        "tanggal": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "judul", "isi", "kategori", "warna", "disematkan", "tanggal", "createdAt", "updatedAt"]
+    },
     "RegistrationRecord": {
       "title": "RegistrationRecord",
       "description": "Nomor registrasi yang diterbitkan admin untuk pelanggan membuat password dan masuk ke UsahaKu",
@@ -307,6 +324,10 @@
     "/users/{userId}/orders/{orderId}": {
       "schema": { "$ref": "#/entities/OrderAgenda" },
       "description": "Pesanan pelanggan dan agenda usaha per pengguna"
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/Note" },
+      "description": "Catatan bisnis, daftar belanja, dan pengingat per pengguna"
     }
   }
 }

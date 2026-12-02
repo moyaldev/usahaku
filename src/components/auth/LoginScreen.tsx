@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  Clock,
   Cloud,
   Eye,
   EyeOff,
@@ -12,9 +13,10 @@ import {
   Smartphone,
   Store,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { usePreferences } from '../../context/PreferencesContext';
-import { AuthPublicStatus } from '../../types/business';
+import { AuthPublicStatus, RememberedLoginEntry } from '../../types/business';
 import { normalizeRegistrationId } from '../../utils/licenseUtils';
 import { PWAInstallButton } from '../ui/PWAInstallButton';
 import { ThemeLanguageControls } from '../ui/ThemeLanguageControls';
@@ -23,9 +25,23 @@ type LoginMode = 'login' | 'register' | 'admin_setup';
 
 interface LoginScreenProps {
   authStatus: AuthPublicStatus;
-  onLogin: (registrationId: string, password: string) => Promise<{ ok: boolean; message?: string }>;
-  onRegister: (registrationId: string, password: string) => Promise<{ ok: boolean; message?: string }>;
-  onAdminSetup: (registrationId: string, password: string) => Promise<{ ok: boolean; message?: string }>;
+  recentLogins: RememberedLoginEntry[];
+  onRemoveRecentLogin: (registrationId: string) => void;
+  onLogin: (
+    registrationId: string,
+    password: string,
+    rememberMe?: boolean
+  ) => Promise<{ ok: boolean; message?: string }>;
+  onRegister: (
+    registrationId: string,
+    password: string,
+    rememberMe?: boolean
+  ) => Promise<{ ok: boolean; message?: string }>;
+  onAdminSetup: (
+    registrationId: string,
+    password: string,
+    rememberMe?: boolean
+  ) => Promise<{ ok: boolean; message?: string }>;
   onClearError: () => void;
   isLoading: boolean;
   errorMessage: string | null;
@@ -33,6 +49,8 @@ interface LoginScreenProps {
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   authStatus,
+  recentLogins,
+  onRemoveRecentLogin,
   onLogin,
   onRegister,
   onAdminSetup,
@@ -40,19 +58,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   isLoading,
   errorMessage,
 }) => {
-  const { t } = usePreferences();
+  const { t, language } = usePreferences();
   const [mode, setMode] = useState<LoginMode>('login');
-  const [registrationId, setRegistrationId] = useState('');
+  const [registrationId, setRegistrationId] = useState(() => recentLogins[0]?.registrationId || '');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [showForgotHelp, setShowForgotHelp] = useState(false);
+  const passwordInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (mode === 'admin_setup' && authStatus.adminConfigured) {
       setMode('login');
-      setRegistrationId('');
+      setRegistrationId(recentLogins[0]?.registrationId || '');
     }
-  }, [authStatus.adminConfigured, mode]);
+  }, [authStatus.adminConfigured, mode, recentLogins]);
 
   const switchMode = (nextMode: LoginMode) => {
     setMode(nextMode);
@@ -68,12 +88,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (mode === 'login') {
-      await onLogin(registrationId, password);
+      await onLogin(registrationId, password, rememberMe);
     } else if (mode === 'register') {
-      await onRegister(registrationId, password);
+      await onRegister(registrationId, password, rememberMe);
     } else {
-      await onAdminSetup(registrationId || authStatus.adminIdHint || 'ADMIN', password);
+      await onAdminSetup(registrationId || authStatus.adminIdHint || 'ADMIN', password, rememberMe);
     }
+  };
+
+  const handleSelectRecentLogin = (id: string) => {
+    setRegistrationId(id);
+    onClearError();
+    window.setTimeout(() => {
+      passwordInputRef.current?.focus();
+    }, 30);
+  };
+
+  const formatLastLogin = (iso: string) => {
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return '';
+    return dt.toLocaleDateString(language === 'en' ? 'en-US' : 'id-ID', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   };
 
   const isSetupMode = mode === 'admin_setup' && !authStatus.adminConfigured;
@@ -258,6 +297,67 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </div>
           )}
 
+          {mode === 'login' && recentLogins.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#5D677B]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-[#15803D]" />
+                  <span>{t('Riwayat Login Terdeteksi', 'Detected Login History')}</span>
+                </span>
+                <span className="text-[11px] font-normal">
+                  {t('Ketuk untuk mengisi ID', 'Tap to fill ID')}
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                {recentLogins.map((entry) => {
+                  const isSelected =
+                    normalizeRegistrationId(registrationId) === entry.registrationId;
+                  return (
+                    <div
+                      key={entry.registrationId}
+                      className={`flex items-center justify-between gap-2 rounded-[12px] border px-3 py-2 transition-colors ${
+                        isSelected
+                          ? 'bg-[#E8F8F0] border-[#15803D]/50'
+                          : 'bg-[#F8FBF9] border-[#DCE5DF] hover:border-[#15803D]/40'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSelectRecentLogin(entry.registrationId)}
+                        className="flex-1 min-w-0 text-left flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[#182230] truncate">
+                            {entry.displayName}
+                          </p>
+                          <p className="text-[11px] font-mono text-[#15803D] truncate">
+                            {entry.registrationId}
+                          </p>
+                        </div>
+                        {entry.lastLoginAt && (
+                          <span className="text-[11px] text-[#5D677B] shrink-0">
+                            {formatLastLogin(entry.lastLoginAt)}
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onRemoveRecentLogin(entry.registrationId)}
+                        aria-label={t(
+                          `Hapus riwayat ${entry.registrationId}`,
+                          `Remove ${entry.registrationId} from history`
+                        )}
+                        className="p-1 text-[#5D677B] hover:text-[#DC2626] rounded-md shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* 2-Box Registration ID + Password Form */}
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
             <div>
@@ -307,6 +407,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <div className="relative">
                 <Lock className="w-4 h-4 text-[#5D677B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
+                  ref={passwordInputRef}
                   id="reg-password-input"
                   type={showPassword ? 'text' : 'password'}
                   required
@@ -363,6 +464,26 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 </p>
               </div>
             )}
+
+            <label className="flex items-start gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded border-[#DCE5DF] text-[#15803D] accent-[#15803D] focus:ring-[#15803D]"
+              />
+              <span className="text-xs text-[#182230] leading-snug">
+                <span className="font-semibold block">
+                  {t('Ingat login di perangkat ini', 'Remember login on this device')}
+                </span>
+                <span className="text-[11px] text-[#5D677B] block mt-0.5">
+                  {t(
+                    'Otomatis masuk kembali saat aplikasi dibuka tanpa mengetik ulang ID & password.',
+                    'Automatically sign back in when opening the app without retyping your credentials.'
+                  )}
+                </span>
+              </span>
+            </label>
 
             <button
               type="submit"

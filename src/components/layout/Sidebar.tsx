@@ -16,6 +16,7 @@ import {
   LogOut,
   ChevronRight,
   KeyRound,
+  StickyNote,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { usePreferences } from '../../context/PreferencesContext';
@@ -46,6 +47,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: 'penjualan', titleId: 'Penjualan', titleEn: 'Sales', icon: ShoppingBag },
       { key: 'produk', titleId: 'Produk & Stok', titleEn: 'Products & Stock', icon: Package },
       { key: 'pesanan', titleId: 'Pesanan & Agenda', titleEn: 'Orders & Schedule', icon: CalendarClock },
+      { key: 'catatan', titleId: 'Catatan', titleEn: 'Notes', icon: StickyNote },
       { key: 'pelanggan', titleId: 'Pelanggan & Utang', titleEn: 'Customers & Credit', icon: Users },
       { key: 'pemasok', titleId: 'Pemasok', titleEn: 'Suppliers', icon: Truck },
       { key: 'pembelian', titleId: 'Pembelian Stok', titleEn: 'Stock Purchases', icon: ClipboardList },

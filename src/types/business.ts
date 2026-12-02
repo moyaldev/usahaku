@@ -8,6 +8,7 @@ export type PageKey =
   | 'pembelian'
   | 'keuangan'
   | 'pesanan'
+  | 'catatan'
   | 'laporan'
   | 'pengaturan'
   | 'lisensi';
@@ -26,6 +27,10 @@ export type OrderStatus = 'menunggu' | 'diproses' | 'selesai' | 'dibatalkan';
 export type StockMovementType = 'masuk' | 'keluar' | 'penyesuaian' | 'retur_batal';
 
 export type FinanceType = 'pemasukan' | 'pengeluaran';
+
+export type NoteCategory = 'umum' | 'ide' | 'operasional' | 'belanja' | 'penting';
+
+export type NoteColor = 'default' | 'emerald' | 'amber' | 'sky' | 'rose';
 
 export interface BusinessProfile {
   namaUsaha: string;
@@ -174,6 +179,18 @@ export interface OrderAgenda {
   tipe: 'pesanan' | 'pengingat';
 }
 
+export interface BusinessNote {
+  id: string;
+  judul: string;
+  isi: string;
+  kategori: NoteCategory;
+  warna: NoteColor;
+  disematkan: boolean;
+  tanggal: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface UsahaKuData {
   version: string;
   lastUpdated: string;
@@ -187,6 +204,7 @@ export interface UsahaKuData {
   purchases: Purchase[];
   finance: FinanceEntry[];
   orders: OrderAgenda[];
+  notes: BusinessNote[];
 }
 
 export interface ToastMessage {
@@ -221,6 +239,12 @@ export interface AuthPublicStatus {
   adminConfigured: boolean;
   envAdminPasscodeSet: boolean;
   adminIdHint: string;
+}
+
+export interface RememberedLoginEntry {
+  registrationId: string;
+  displayName: string;
+  lastLoginAt: string;
 }
 
 export interface RegistrationRecord {

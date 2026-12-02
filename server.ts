@@ -28,6 +28,8 @@ interface AuthUser {
   displayName: string;
   isAdmin: boolean;
   idToken: string;
+  sessionId: string;
+  rememberMe: boolean;
 }
 
 interface AuthenticatedRequest extends Request {
@@ -42,6 +44,7 @@ interface ServerSession {
   resetVersion: number;
   displayName: string;
   isAdmin: boolean;
+  rememberMe: boolean;
   fbIdToken: string;
   fbRefreshToken: string;
   fbExpiresAt: number;
@@ -65,7 +68,10 @@ const SESSION_HMAC_KEY = crypto
   .createHash('sha256')
   .update(process.env.SESSION_SECRET || crypto.randomBytes(32))
   .digest();
+const SESSION_COOKIE_NAME = 'usahaku_session';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const REMEMBER_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const REMEMBER_COOKIE_MAX_AGE_SEC = 30 * 24 * 60 * 60;
 const ACCESS_VERIFY_INTERVAL_MS = 2 * 60 * 1000;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_ATTEMPTS = 12;
@@ -115,6 +121,7 @@ const ALLOWED_COLLECTIONS = new Set([
   'purchases',
   'finance',
   'orders',
+  'notes',
 ]);
 const COLLECTIONS_WITH_UPDATED_AT = new Set([
   'profile',
@@ -123,6 +130,7 @@ const COLLECTIONS_WITH_UPDATED_AT = new Set([
   'customers',
   'suppliers',
   'orders',
+  'notes',
 ]);
 const USER_DATA_COLLECTIONS = [
   'products',
@@ -134,6 +142,7 @@ const USER_DATA_COLLECTIONS = [
   'purchases',
   'finance',
   'orders',
+  'notes',
 ] as const;
 
 const ALLOWED_PAYMENT_METHODS = new Set([
@@ -144,6 +153,8 @@ const ALLOWED_PAYMENT_METHODS = new Set([
   'Utang / Kasbon',
 ]);
 const ALLOWED_ORDER_STATUSES = new Set(['menunggu', 'diproses', 'selesai', 'dibatalkan']);
+const ALLOWED_NOTE_CATEGORIES = new Set(['umum', 'ide', 'operasional', 'belanja', 'penting']);
+const ALLOWED_NOTE_COLORS = new Set(['default', 'emerald', 'amber', 'sky', 'rose']);
 const MAX_CURRENCY_AMOUNT = 10_000_000_000_000;
 const MAX_QUANTITY_AMOUNT = 1_000_000_000;
 const LEGACY_EXAMPLE_AVATAR_URL = './src/assets/images/avatar_pemilik_umkm_1795869972308.jpg';
@@ -274,6 +285,68 @@ function verifySignedSessionId(token: string): string | null {
   return sessionId;
 }
 
+function parseCookieValue(req: Request, cookieName: string): string {
+  const rawHeader = req.headers.cookie;
+  if (typeof rawHeader !== 'string' || !rawHeader) return '';
+  const pairs = rawHeader.split(';');
+  for (const part of pairs) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const key = part.slice(0, eqIdx).trim();
+    if (key !== cookieName) continue;
+    const rawVal = part.slice(eqIdx + 1).trim();
+    if (!rawVal || rawVal.length > 512) return '';
+    try {
+      return decodeURIComponent(rawVal);
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+function isHttpsRequest(req: Request): boolean {
+  if (req.secure) return true;
+  const fwdProto = String(req.get('x-forwarded-proto') || '').toLowerCase();
+  return fwdProto.split(',').some((p) => p.trim() === 'https');
+}
+
+function getSessionCookieAttrs(req: Request): string {
+  return isHttpsRequest(req)
+    ? 'Path=/; HttpOnly; SameSite=None; Secure; Partitioned'
+    : 'Path=/; HttpOnly; SameSite=Lax';
+}
+
+function setSessionCookie(res: Response, req: Request, token: string, persistent: boolean): void {
+  const attrs = getSessionCookieAttrs(req);
+  const maxAge = persistent ? `; Max-Age=${REMEMBER_COOKIE_MAX_AGE_SEC}` : '';
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; ${attrs}${maxAge}`
+  );
+}
+
+function clearSessionCookie(res: Response, req: Request): void {
+  const attrs = getSessionCookieAttrs(req);
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE_NAME}=; ${attrs}; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`
+  );
+}
+
+function extractSessionToken(req: Request): { rawToken: string; fromCookie: boolean } {
+  const header = req.headers.authorization || '';
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  if (match && match[1]?.trim()) {
+    return { rawToken: match[1].trim(), fromCookie: false };
+  }
+  const cookieToken = parseCookieValue(req, SESSION_COOKIE_NAME);
+  if (cookieToken) {
+    return { rawToken: cookieToken, fromCookie: true };
+  }
+  return { rawToken: '', fromCookie: false };
+}
+
 function createServerSession(params: {
   uid: string;
   workspaceUid?: string;
@@ -281,12 +354,14 @@ function createServerSession(params: {
   resetVersion?: number;
   displayName: string;
   isAdmin: boolean;
+  rememberMe?: boolean;
   fbIdToken: string;
   fbRefreshToken: string;
   expiresInSec: number;
 }): { token: string; session: ServerSession } {
   const sessionId = crypto.randomBytes(24).toString('base64url');
   const now = Date.now();
+  const rememberMe = params.rememberMe !== false;
   if (sessions.size >= MAX_SESSIONS) {
     const oldestKey = sessions.keys().next().value;
     if (oldestKey !== undefined) sessions.delete(oldestKey);
@@ -299,10 +374,11 @@ function createServerSession(params: {
     resetVersion: normalizeResetVersion(params.resetVersion),
     displayName: params.displayName,
     isAdmin: params.isAdmin,
+    rememberMe,
     fbIdToken: params.fbIdToken,
     fbRefreshToken: params.fbRefreshToken,
     fbExpiresAt: now + params.expiresInSec * 1000,
-    expiresAt: now + SESSION_TTL_MS,
+    expiresAt: now + (rememberMe ? REMEMBER_SESSION_TTL_MS : SESSION_TTL_MS),
     lastAccessVerifiedAt: now,
   };
   sessions.set(sessionId, session);
@@ -836,6 +912,33 @@ function buildDatasetWrites(
     });
   }
 
+  const notes = Array.isArray(source.notes) ? source.notes : [];
+  for (const rawNt of notes) {
+    if (!rawNt || typeof rawNt !== 'object') continue;
+    const nt = rawNt as Record<string, unknown>;
+    const cleanId = sanitizeDocId(nt.id, 'note');
+    const kategori = ALLOWED_NOTE_CATEGORIES.has(String(nt.kategori))
+      ? String(nt.kategori)
+      : 'umum';
+    const warna = ALLOWED_NOTE_COLORS.has(String(nt.warna))
+      ? String(nt.warna)
+      : 'default';
+    childWrites.push({
+      type: 'set',
+      docPath: `users/${uid}/notes/${cleanId}`,
+      data: {
+        ownerId: uid,
+        judul: clip(nt.judul, 500, 'Catatan'),
+        isi: clip(nt.isi, 250000, ''),
+        kategori,
+        warna,
+        disematkan: Boolean(nt.disematkan),
+        tanggal: clip(nt.tanggal, 40, new Date().toISOString().slice(0, 10)),
+      },
+      serverTimestampFields: ['createdAt', 'updatedAt'],
+    });
+  }
+
   return { parentWrites, childWrites };
 }
 
@@ -879,16 +982,16 @@ async function requireVerifiedAuth(
   res: Response,
   next: NextFunction
 ): Promise<void> {
-  const header = req.headers.authorization || '';
-  const match = /^Bearer\s+(.+)$/i.exec(header);
-  if (!match) {
+  const { rawToken, fromCookie } = extractSessionToken(req);
+  const hasCookie = Boolean(parseCookieValue(req, SESSION_COOKIE_NAME));
+  if (!rawToken) {
     res.status(401).json({ error: 'Sesi otentikasi tidak ditemukan.' });
     return;
   }
 
-  const rawToken = match[1].trim();
   const sessionId = verifySignedSessionId(rawToken);
   if (!sessionId) {
+    if (fromCookie || hasCookie) clearSessionCookie(res, req);
     res.status(401).json({ error: 'Token sesi tidak valid.' });
     return;
   }
@@ -896,6 +999,7 @@ async function requireVerifiedAuth(
   const session = sessions.get(sessionId);
   if (!session || session.expiresAt <= Date.now()) {
     if (session) sessions.delete(sessionId);
+    if (fromCookie || hasCookie) clearSessionCookie(res, req);
     res.status(401).json({ error: 'Sesi login telah berakhir. Silakan masuk kembali.' });
     return;
   }
@@ -908,6 +1012,7 @@ async function requireVerifiedAuth(
         const adminDoc = await getDocRest(idToken, `admins/${session.uid}`);
         if (!adminDoc.exists || adminDoc.data?.role !== 'admin') {
           sessions.delete(sessionId);
+          if (fromCookie || hasCookie) clearSessionCookie(res, req);
           res.status(401).json({ error: 'Hak akses Admin tidak lagi valid.' });
           return;
         }
@@ -915,11 +1020,16 @@ async function requireVerifiedAuth(
         const grantDoc = await getDocRest(idToken, `accessGrants/${session.uid}`);
         if (!grantDoc.exists || !grantDoc.data || grantDoc.data.status !== 'active') {
           sessions.delete(sessionId);
+          if (fromCookie || hasCookie) clearSessionCookie(res, req);
           res.status(401).json({ error: 'Akses akun Anda sedang dinonaktifkan atau direset.' });
           return;
         }
       }
       session.lastAccessVerifiedAt = now;
+    }
+
+    if (session.rememberMe) {
+      session.expiresAt = now + REMEMBER_SESSION_TTL_MS;
     }
 
     req.authUser = {
@@ -930,10 +1040,13 @@ async function requireVerifiedAuth(
       displayName: session.displayName,
       isAdmin: session.isAdmin,
       idToken,
+      sessionId: session.sessionId,
+      rememberMe: session.rememberMe,
     };
     next();
   } catch {
     sessions.delete(sessionId);
+    if (fromCookie || hasCookie) clearSessionCookie(res, req);
     res.status(401).json({ error: 'Sesi login telah kedaluwarsa. Silakan masuk kembali.' });
   }
 }
@@ -1025,6 +1138,7 @@ async function startServer(): Promise<void> {
         res.status(403).json({ ok: false, error: 'Permintaan lintas situs ditolak.' });
         return;
       }
+      let verifiedOrigin = false;
       const origin = req.headers.origin;
       if (typeof origin === 'string' && origin.trim()) {
         try {
@@ -1034,10 +1148,17 @@ async function startServer(): Promise<void> {
             res.status(403).json({ ok: false, error: 'Permintaan lintas asal ditolak.' });
             return;
           }
+          verifiedOrigin = true;
         } catch {
           res.status(403).json({ ok: false, error: 'Header Origin tidak valid.' });
           return;
         }
+      }
+      const hasSessionCookie = Boolean(parseCookieValue(req, SESSION_COOKIE_NAME));
+      const hasSpaHeader = String(req.get('x-requested-with') || '') === 'UsahaKu-SPA';
+      if (hasSessionCookie && !verifiedOrigin && !hasSpaHeader) {
+        res.status(403).json({ ok: false, error: 'Header keamanan mutasi tidak terpenuhi.' });
+        return;
       }
     }
     next();
@@ -1151,19 +1272,24 @@ async function startServer(): Promise<void> {
       adminClaimedInMemory = true;
       clearAuthFailure(rateKey);
 
+      const rememberMe = req.body?.rememberMe !== false;
       const { token } = createServerSession({
         uid: authRes.uid,
         registrationId: ADMIN_REG_ID,
         displayName: 'Admin UsahaKu',
         isAdmin: true,
+        rememberMe,
         fbIdToken: authRes.idToken,
         fbRefreshToken: authRes.refreshToken,
         expiresInSec: authRes.expiresInSec,
       });
 
+      setSessionCookie(res, req, token, rememberMe);
+
       res.json({
         ok: true,
         token,
+        rememberMe,
         user: {
           uid: authRes.uid,
           registrationId: ADMIN_REG_ID,
@@ -1354,6 +1480,7 @@ async function startServer(): Promise<void> {
       clearAuthFailure(`ip:${ip}`);
       clearAuthFailure(rateKey);
 
+      const rememberMe = req.body?.rememberMe !== false;
       const { token } = createServerSession({
         uid: authRes.uid,
         workspaceUid: targetWorkspaceUid,
@@ -1361,14 +1488,18 @@ async function startServer(): Promise<void> {
         resetVersion: expectedVersion,
         displayName: buyerLabel,
         isAdmin: false,
+        rememberMe,
         fbIdToken: authRes.idToken,
         fbRefreshToken: authRes.refreshToken,
         expiresInSec: authRes.expiresInSec,
       });
 
+      setSessionCookie(res, req, token, rememberMe);
+
       res.json({
         ok: true,
         token,
+        rememberMe,
         user: {
           uid: authRes.uid,
           registrationId: regId,
@@ -1480,19 +1611,24 @@ async function startServer(): Promise<void> {
         clearAuthFailure(`ip:${ip}`);
         clearAuthFailure(rateKey);
 
+        const rememberMe = req.body?.rememberMe !== false;
         const { token } = createServerSession({
           uid: authRes.uid,
           registrationId: ADMIN_REG_ID,
           displayName: 'Admin UsahaKu',
           isAdmin: true,
+          rememberMe,
           fbIdToken: authRes.idToken,
           fbRefreshToken: authRes.refreshToken,
           expiresInSec: authRes.expiresInSec,
         });
 
+        setSessionCookie(res, req, token, rememberMe);
+
         res.json({
           ok: true,
           token,
+          rememberMe,
           user: {
             uid: authRes.uid,
             registrationId: ADMIN_REG_ID,
@@ -1649,6 +1785,7 @@ async function startServer(): Promise<void> {
         typeof grantData.workspaceUid === 'string' ? grantData.workspaceUid.trim() : '';
       const targetWorkspaceUid =
         rawWorkspace && VALID_ID_RE.test(rawWorkspace) ? rawWorkspace : authRes.uid;
+      const rememberMe = req.body?.rememberMe !== false;
       const { token } = createServerSession({
         uid: authRes.uid,
         workspaceUid: targetWorkspaceUid,
@@ -1656,14 +1793,18 @@ async function startServer(): Promise<void> {
         resetVersion: version,
         displayName: buyerLabel,
         isAdmin: false,
+        rememberMe,
         fbIdToken: authRes.idToken,
         fbRefreshToken: authRes.refreshToken,
         expiresInSec: authRes.expiresInSec,
       });
 
+      setSessionCookie(res, req, token, rememberMe);
+
       res.json({
         ok: true,
         token,
+        rememberMe,
         user: {
           uid: authRes.uid,
           registrationId: regId,
@@ -1747,11 +1888,13 @@ async function startServer(): Promise<void> {
         resetVersion: authUser.resetVersion,
         displayName: authUser.displayName,
         isAdmin: authUser.isAdmin,
+        rememberMe: authUser.rememberMe,
         fbIdToken: updated.idToken,
         fbRefreshToken: updated.refreshToken,
         expiresInSec: updated.expiresInSec,
       });
 
+      setSessionCookie(res, req, rotatedToken, authUser.rememberMe);
       clearAuthFailure(rateKey);
       res.json({ ok: true, token: rotatedToken });
     } catch (err) {
@@ -1764,14 +1907,88 @@ async function startServer(): Promise<void> {
     }
   });
 
-  // Logout (invalidates server session immediately)
+  // Auto-resume active HttpOnly cookie session on app open / refresh
+  app.get('/api/auth/resume', async (req, res) => {
+    const { rawToken } = extractSessionToken(req);
+    const hasCookie = Boolean(parseCookieValue(req, SESSION_COOKIE_NAME));
+    if (!rawToken) {
+      res.json({ authenticated: false });
+      return;
+    }
+
+    const sessionId = verifySignedSessionId(rawToken);
+    if (!sessionId) {
+      if (hasCookie) clearSessionCookie(res, req);
+      res.json({ authenticated: false });
+      return;
+    }
+
+    const session = sessions.get(sessionId);
+    if (!session || session.expiresAt <= Date.now()) {
+      if (session) sessions.delete(sessionId);
+      if (hasCookie) clearSessionCookie(res, req);
+      res.json({ authenticated: false });
+      return;
+    }
+
+    try {
+      const idToken = await ensureFreshSessionToken(session);
+      if (session.isAdmin) {
+        const adminDoc = await getDocRest(idToken, `admins/${session.uid}`);
+        if (!adminDoc.exists || adminDoc.data?.role !== 'admin') {
+          sessions.delete(sessionId);
+          if (hasCookie) clearSessionCookie(res, req);
+          res.json({ authenticated: false });
+          return;
+        }
+      } else {
+        const grantDoc = await getDocRest(idToken, `accessGrants/${session.uid}`);
+        if (!grantDoc.exists || !grantDoc.data || grantDoc.data.status !== 'active') {
+          sessions.delete(sessionId);
+          if (hasCookie) clearSessionCookie(res, req);
+          res.json({ authenticated: false });
+          return;
+        }
+      }
+
+      session.lastAccessVerifiedAt = Date.now();
+      const resumedToken = signSessionToken(session.sessionId);
+      if (session.rememberMe) {
+        session.expiresAt = Date.now() + REMEMBER_SESSION_TTL_MS;
+        setSessionCookie(res, req, resumedToken, true);
+      }
+
+      res.json({
+        authenticated: true,
+        rememberMe: session.rememberMe,
+        token: resumedToken,
+        user: {
+          uid: session.uid,
+          registrationId: session.registrationId,
+          displayName: session.displayName,
+          isAdmin: session.isAdmin,
+        },
+      });
+    } catch {
+      sessions.delete(sessionId);
+      if (hasCookie) clearSessionCookie(res, req);
+      res.json({ authenticated: false });
+    }
+  });
+
+  // Logout (invalidates server session immediately & clears HttpOnly cookie)
   app.post('/api/auth/logout', (req, res) => {
     const header = req.headers.authorization || '';
-    const rawToken = /^Bearer\s+(.+)$/i.exec(header)?.[1]?.trim() || '';
-    const sessionId = rawToken ? verifySignedSessionId(rawToken) : null;
-    if (sessionId) {
-      sessions.delete(sessionId);
+    const bearerToken = /^Bearer\s+(.+)$/i.exec(header)?.[1]?.trim() || '';
+    const cookieToken = parseCookieValue(req, SESSION_COOKIE_NAME);
+    for (const candidate of [bearerToken, cookieToken]) {
+      if (!candidate) continue;
+      const sessionId = verifySignedSessionId(candidate);
+      if (sessionId) {
+        sessions.delete(sessionId);
+      }
     }
+    clearSessionCookie(res, req);
     res.json({ ok: true });
   });
 
@@ -2198,6 +2415,7 @@ async function startServer(): Promise<void> {
         purchasesRows,
         financeRows,
         ordersRows,
+        notesRows,
       ] = await Promise.all(
         USER_DATA_COLLECTIONS.map((col) =>
           runQueryRest(authUser.idToken, `users/${dataUid}`, col, dataUid)
@@ -2346,6 +2564,25 @@ async function startServer(): Promise<void> {
             tipe: String(d.tipe || 'pesanan'),
           }))
           .sort((a, b) => a.tenggatWaktu.localeCompare(b.tenggatWaktu)),
+        notes: notesRows
+          .map(({ id, data: d }) => ({
+            id,
+            judul: String(d.judul || ''),
+            isi: String(d.isi || ''),
+            kategori: ALLOWED_NOTE_CATEGORIES.has(String(d.kategori))
+              ? String(d.kategori)
+              : 'umum',
+            warna: ALLOWED_NOTE_COLORS.has(String(d.warna)) ? String(d.warna) : 'default',
+            disematkan: Boolean(d.disematkan),
+            tanggal: String(d.tanggal || tsIso(d.createdAt).slice(0, 10)),
+            createdAt: tsIso(d.createdAt),
+            updatedAt: tsIso(d.updatedAt),
+          }))
+          .sort(
+            (a, b) =>
+              Number(b.disematkan) - Number(a.disematkan) ||
+              b.updatedAt.localeCompare(a.updatedAt)
+          ),
       };
 
       res.json({ profileExists: true, data });

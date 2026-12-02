@@ -18,6 +18,7 @@ import { SuppliersPage } from './pages/SuppliersPage';
 import { PurchasesPage } from './pages/PurchasesPage';
 import { FinancePage } from './pages/FinancePage';
 import { OrdersCalendarPage } from './pages/OrdersCalendarPage';
+import { NotesPage } from './pages/NotesPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsBackupPage } from './pages/SettingsBackupPage';
 import { LicenseAdminPage } from './pages/LicenseAdminPage';
@@ -34,6 +35,8 @@ const UsahaKuShell: React.FC = () => {
     hasLicenseAccess,
     isAdmin,
     isSyncingWrite,
+    recentLogins,
+    removeRecentLogin,
     loginWithRegistration,
     registerWithRegistration,
     setupFirstAdmin,
@@ -73,6 +76,8 @@ const UsahaKuShell: React.FC = () => {
         <OfflineIndicator />
         <LoginScreen
           authStatus={authStatus}
+          recentLogins={recentLogins}
+          onRemoveRecentLogin={removeRecentLogin}
           onLogin={loginWithRegistration}
           onRegister={registerWithRegistration}
           onAdminSetup={setupFirstAdmin}
@@ -148,6 +153,8 @@ const UsahaKuShell: React.FC = () => {
         return <FinancePage />;
       case 'pesanan':
         return <OrdersCalendarPage />;
+      case 'catatan':
+        return <NotesPage />;
       case 'laporan':
         return <ReportsPage />;
       case 'pengaturan':

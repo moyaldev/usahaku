@@ -2,7 +2,7 @@
 
 ## 1. Data Invariants
 1. **Strict Tenant Isolation**: Every user document lives under `/users/{userId}/...` where either `userId == request.auth.uid` (for admin or standard registration) or an active `/accessGrants/{request.auth.uid}` issued from an Admin-reset replacement ID explicitly sets `workspaceUid == userId`, and `data.ownerId == userId`. No cross-user reads or writes are permitted.
-2. **Path ID Hardening**: All document IDs (`userId`, `productId`, `saleId`, `customerId`, `supplierId`, `purchaseId`, `historyId`, `recordId`, `entryId`, `orderId`) must match `^[a-zA-Z0-9_\-]+$` with length `1..128`, and registration IDs (`regId`) must match `^[A-Z0-9_\-]+$` with length `4..64`.
+2. **Path ID Hardening**: All document IDs (`userId`, `productId`, `saleId`, `customerId`, `supplierId`, `purchaseId`, `historyId`, `recordId`, `entryId`, `orderId`, `noteId`) must match `^[a-zA-Z0-9_\-]+$` with length `1..128`, and registration IDs (`regId`) must match `^[A-Z0-9_\-]+$` with length `4..64`.
 3. **Immutable Ownership & Timestamps**: `ownerId` and `createdAt` cannot be modified after creation. `createdAt == request.time` on creation and `updatedAt == request.time` on creation/update.
 4. **No Ghost Fields**: Every `create` validates exact required and allowed key sets (`hasAll` + `hasOnly`). Every `update` validates `isValid[Entity](incoming())` and restricts `affectedKeys().hasOnly(...)` per action.
 5. **Terminal State Locking**: Cancelled sales (`status == 'dibatalkan'`) and cancelled orders (`status == 'dibatalkan'`) cannot be mutated after cancellation.
@@ -19,7 +19,7 @@
 5. **Client Timestamp Forgery**: Creating a `Sale` with `createdAt: "2020-01-01T00:00:00Z"` instead of `request.time` -> DENIED.
 6. **Immutable Field Tampering**: Updating `Product.createdAt` or `Product.ownerId` -> DENIED.
 7. **ID Poisoning**: Creating a document with ID `../../../etc/passwd` or 500-char string -> DENIED (`isValidId`).
-8. **String Resource Exhaustion**: Creating a `Product` with `nama` > 150 chars or `catatan` > 300 chars -> DENIED.
+8. **String Resource Exhaustion**: Creating a `Product` with `nama` > 150 chars, `catatan` > 300 chars, or a `Note` with `isi` > 250000 chars -> DENIED.
 9. **Terminal State Bypass**: Updating a `Sale` whose `existing().status == 'dibatalkan'` -> DENIED.
 10. **Orphaned StockHistory**: Creating a `StockHistory` referencing a non-existent `productId` -> DENIED (`existsAfter`).
 11. **Blanket List Scraping**: Listing `/users/u1/customers`, `/registrations`, `/admins`, `/adminConfig`, or `/accessGrants` as a non-admin user -> DENIED.

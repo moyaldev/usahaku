@@ -357,6 +357,31 @@ export function exportBackupSpreadsheet(filename: string, data: UsahaKuData): vo
         o.catatan,
       ]),
     },
+    {
+      name: 'Catatan',
+      headers: [
+        'ID',
+        'Judul',
+        'Isi Catatan',
+        'Kategori',
+        'Warna Label',
+        'Disematkan',
+        'Tanggal',
+        'Dibuat',
+        'Diperbarui',
+      ],
+      rows: (data.notes || []).map((n) => [
+        n.id,
+        n.judul,
+        n.isi,
+        n.kategori,
+        n.warna,
+        n.disematkan ? 'Ya' : 'Tidak',
+        n.tanggal,
+        n.createdAt,
+        n.updatedAt,
+      ]),
+    },
   ]);
 }
 
