@@ -91,8 +91,10 @@ export const ProductsPage: React.FC = () => {
     setKategori('');
     setHargaModal('');
     setHargaJual('');
-    setStok('0');
-    setStokMinimum(String(data.profile.batasStokMenipisDefault));
+    setStok('');
+    setStokMinimum(
+      data.profile.batasStokMenipisDefault > 0 ? String(data.profile.batasStokMenipisDefault) : ''
+    );
     setSatuan('pcs');
     setIsFormOpen(true);
   };
@@ -102,10 +104,10 @@ export const ProductsPage: React.FC = () => {
     setSku(prod.sku);
     setNama(prod.nama);
     setKategori(prod.kategori);
-    setHargaModal(String(prod.hargaModal));
-    setHargaJual(String(prod.hargaJual));
-    setStok(String(prod.stok));
-    setStokMinimum(String(prod.stokMinimum));
+    setHargaModal(prod.hargaModal > 0 ? String(prod.hargaModal) : '');
+    setHargaJual(prod.hargaJual > 0 ? String(prod.hargaJual) : '');
+    setStok(prod.stok > 0 ? String(prod.stok) : '');
+    setStokMinimum(prod.stokMinimum > 0 ? String(prod.stokMinimum) : '');
     setSatuan(prod.satuan);
     setIsFormOpen(true);
   };
@@ -134,7 +136,7 @@ export const ProductsPage: React.FC = () => {
 
   const openAdjustModal = (prod: Product) => {
     setAdjustTarget(prod);
-    setAdjustNewStock(String(prod.stok));
+    setAdjustNewStock(prod.stok > 0 ? String(prod.stok) : '');
     setAdjustNotes('');
   };
 
@@ -592,10 +594,9 @@ export const ProductsPage: React.FC = () => {
               <input
                 type="number"
                 min={0}
-                required
                 value={hargaModal}
                 onChange={(e) => setHargaModal(e.target.value)}
-                placeholder="10000"
+                placeholder="0"
                 className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
@@ -610,21 +611,21 @@ export const ProductsPage: React.FC = () => {
                 required
                 value={hargaJual}
                 onChange={(e) => setHargaJual(e.target.value)}
-                placeholder="18000"
+                placeholder="0"
                 className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[#182230] mb-1.5">
-                {t('Stok Saat Ini *', 'Current Stock *')}
+                {t('Stok Saat Ini', 'Current Stock')}
               </label>
               <input
                 type="number"
                 min={0}
-                required
                 value={stok}
                 onChange={(e) => setStok(e.target.value)}
+                placeholder="0"
                 className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
@@ -638,6 +639,7 @@ export const ProductsPage: React.FC = () => {
                 min={0}
                 value={stokMinimum}
                 onChange={(e) => setStokMinimum(e.target.value)}
+                placeholder="0"
                 className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
@@ -700,9 +702,9 @@ export const ProductsPage: React.FC = () => {
               <input
                 type="number"
                 min={0}
-                required
                 value={adjustNewStock}
                 onChange={(e) => setAdjustNewStock(e.target.value)}
+                placeholder="0"
                 className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>

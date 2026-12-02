@@ -52,9 +52,9 @@ export const SalesPage: React.FC<SalesPageProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Tunai');
   const [saleDate, setSaleDate] = useState(() => toISODateLocal(new Date()));
   const [notes, setNotes] = useState('');
-  const [cartItems, setCartItems] = useState<{ productId: string; qty: number }[]>([]);
+  const [cartItems, setCartItems] = useState<{ productId: string; qty: string }[]>([]);
   const [pickProductId, setPickProductId] = useState('');
-  const [pickQty, setPickQty] = useState(1);
+  const [pickQty, setPickQty] = useState('1');
 
   const modalOpen = isNewModalOpen || externalOpenNew;
 
@@ -67,7 +67,7 @@ export const SalesPage: React.FC<SalesPageProps> = ({
     setNotes('');
     setCartItems([]);
     setPickProductId('');
-    setPickQty(1);
+    setPickQty('1');
   };
 
   const closeNewModal = () => {
@@ -88,11 +88,15 @@ export const SalesPage: React.FC<SalesPageProps> = ({
     setPaymentMethod(sale.metodePembayaran);
     setSaleDate(sale.tanggal ? sale.tanggal.slice(0, 10) : toISODateLocal(new Date()));
     setNotes(sale.catatan || '');
-    setCartItems(sale.items.map((i) => ({ productId: i.productId, qty: i.qty })));
+    setCartItems(sale.items.map((i) => ({ productId: i.productId, qty: String(i.qty) })));
     setPickProductId('');
-    setPickQty(1);
-    setIsNewModalOpen(true);
+    setPickQty('1');
+    setIsNewOpenModalSafely();
   };
+
+  function setIsNewOpenModalSafely() {
+    setIsNewModalOpen(true);
+  }
 
   const oldQtyByProdForEdit = useMemo(() => {
     const map = new Map<string, number>();
@@ -112,40 +116,55 @@ export const SalesPage: React.FC<SalesPageProps> = ({
   );
 
   const handleAddToCart = () => {
-    if (!pickProductId || pickQty <= 0) return;
+    const qtyNum = Math.floor(Number(pickQty) || 0);
+    if (!pickProductId || qtyNum <= 0) return;
     const prod = data.products.find((p) => p.id === pickProductId);
     if (!prod) return;
     const maxAllowed = prod.stok + (oldQtyByProdForEdit.get(prod.id) || 0);
 
     setCartItems((prev) => {
       const existing = prev.find((i) => i.productId === pickProductId);
-      const nextQty = (existing?.qty || 0) + pickQty;
+      const currentQty = Math.floor(Number(existing?.qty) || 0);
+      const nextQty = currentQty + qtyNum;
       const clampedQty = Math.min(nextQty, maxAllowed);
       if (existing) {
         return prev.map((i) =>
-          i.productId === pickProductId ? { ...i, qty: clampedQty } : i
+          i.productId === pickProductId ? { ...i, qty: String(clampedQty) } : i
         );
       }
-      return [...prev, { productId: pickProductId, qty: clampedQty }];
+      return [...prev, { productId: pickProductId, qty: String(clampedQty) }];
     });
     setPickProductId('');
-    setPickQty(1);
+    setPickQty('1');
   };
 
-  const updateCartQty = (productId: string, qty: number) => {
-    if (qty <= 0) {
-      setCartItems((prev) => prev.filter((i) => i.productId !== productId));
+  const updateCartQty = (productId: string, rawQty: string) => {
+    if (rawQty === '') {
+      setCartItems((prev) =>
+        prev.map((i) => (i.productId === productId ? { ...i, qty: '' } : i))
+      );
+      return;
+    }
+    const parsed = Math.floor(Number(rawQty) || 0);
+    if (parsed <= 0) {
+      setCartItems((prev) =>
+        prev.map((i) => (i.productId === productId ? { ...i, qty: '' } : i))
+      );
       return;
     }
     const prod = data.products.find((p) => p.id === productId);
     const maxAllowed = prod
       ? prod.stok + (oldQtyByProdForEdit.get(productId) || 0)
-      : qty;
+      : parsed;
     setCartItems((prev) =>
       prev.map((i) =>
-        i.productId === productId ? { ...i, qty: Math.min(qty, maxAllowed) } : i
+        i.productId === productId ? { ...i, qty: String(Math.min(parsed, maxAllowed)) } : i
       )
     );
+  };
+
+  const removeCartItem = (productId: string) => {
+    setCartItems((prev) => prev.filter((i) => i.productId !== productId));
   };
 
   const cartSummary = useMemo(() => {
@@ -157,16 +176,17 @@ export const SalesPage: React.FC<SalesPageProps> = ({
         const oldItem = editingSale?.items.find((i) => i.productId === item.productId);
         if (!prod && !oldItem) return null;
 
+        const qtyNum = Math.max(0, Math.floor(Number(item.qty) || 0));
         const hargaJual = oldItem ? oldItem.hargaJual : prod!.hargaJual;
         const hargaModal = oldItem ? oldItem.hargaModal : prod!.hargaModal;
         const nama = prod ? prod.nama : oldItem!.productName;
         const satuan = prod ? prod.satuan : oldItem!.satuan;
         const maxStok = prod
           ? prod.stok + (oldQtyByProdForEdit.get(prod.id) || 0)
-          : item.qty;
+          : qtyNum;
 
-        const subtotal = hargaJual * item.qty;
-        const modal = hargaModal * item.qty;
+        const subtotal = hargaJual * qtyNum;
+        const modal = hargaModal * qtyNum;
         totalHarga += subtotal;
         totalModal += modal;
         return {
@@ -190,13 +210,16 @@ export const SalesPage: React.FC<SalesPageProps> = ({
   const handleSubmitSale = (e: React.FormEvent) => {
     e.preventDefault();
     const timeSuffix = editingSale?.tanggal?.slice(10) || `T${new Date().toTimeString().slice(0, 8)}`;
+    const normalizedItems = cartItems
+      .map((i) => ({ productId: i.productId, qty: Math.floor(Number(i.qty) || 0) }))
+      .filter((i) => i.qty > 0);
     const payload = {
       customerId: selectedCustomerId || undefined,
       customerName: selectedCustomerId ? undefined : manualCustomerName,
       metodePembayaran: paymentMethod,
       catatan: notes,
       tanggal: `${saleDate}${timeSuffix.startsWith('T') ? timeSuffix : `T${new Date().toTimeString().slice(0, 8)}`}`,
-      items: cartItems,
+      items: normalizedItems,
     };
     const res = editingSale
       ? updateSale(editingSale.id, payload)
@@ -545,14 +568,15 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                   type="number"
                   min={1}
                   value={pickQty}
-                  onChange={(e) => setPickQty(Math.max(1, Number(e.target.value)))}
+                  onChange={(e) => setPickQty(e.target.value)}
+                  placeholder="0"
                   className="w-full sm:w-24 px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
                   aria-label={t('Jumlah produk', 'Product quantity')}
                 />
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  disabled={!pickProductId}
+                  disabled={!pickProductId || Math.floor(Number(pickQty) || 0) <= 0}
                   className="px-4 py-2.5 text-sm font-semibold text-[#15803D] bg-[#E8F8F0] border border-[#15803D]/20 hover:bg-[#D1FAE5] disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap shrink-0"
                 >
                   {t('+ Tambah', '+ Add')}
@@ -588,9 +612,8 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                           min={1}
                           max={item.maxStok}
                           value={item.qty}
-                          onChange={(e) =>
-                            updateCartQty(item.productId, Number(e.target.value))
-                          }
+                          onChange={(e) => updateCartQty(item.productId, e.target.value)}
+                          placeholder="0"
                           className="w-16 px-2 py-1 text-sm text-center font-mono border border-[#E8EBF2] rounded-md"
                         />
                         <span className="w-28 text-right font-mono tabular-nums font-semibold text-[#182230]">
@@ -598,7 +621,7 @@ export const SalesPage: React.FC<SalesPageProps> = ({
                         </span>
                         <button
                           type="button"
-                          onClick={() => updateCartQty(item.productId, 0)}
+                          onClick={() => removeCartItem(item.productId)}
                           aria-label={`${t('Hapus', 'Remove')} ${item.nama}`}
                           className="p-1.5 text-[#5D677B]/75 hover:text-[#EF5350] rounded"
                         >

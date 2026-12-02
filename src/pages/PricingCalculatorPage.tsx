@@ -16,13 +16,13 @@ import { SearchableSelect } from '../components/ui/SearchableSelect';
 interface CostComponent {
   id: string;
   nama: string;
-  nominal: number;
+  nominal: string;
 }
 
 interface FixedCostComponent {
   id: string;
   nama: string;
-  nominal: number;
+  nominal: string;
 }
 
 type CalcTab = 'profit' | 'bep' | 'grosir';
@@ -35,25 +35,25 @@ export const PricingCalculatorPage: React.FC = () => {
 
   // --- TAB 1: HITUNG LABA & MARGIN DARI HARGA JUAL SENDIRI ---
   const [costComponents, setCostComponents] = useState<CostComponent[]>(() => [
-    { id: 'c_1', nama: t('Modal Bahan / Harga Beli Barang', 'Material / Purchase Cost'), nominal: 0 },
-    { id: 'c_2', nama: t('Kemasan, Label & Stiker', 'Packaging, Label & Sticker'), nominal: 0 },
+    { id: 'c_1', nama: t('Modal Bahan / Harga Beli Barang', 'Material / Purchase Cost'), nominal: '' },
+    { id: 'c_2', nama: t('Kemasan, Label & Stiker', 'Packaging, Label & Sticker'), nominal: '' },
   ]);
-  const [channelFeePct, setChannelFeePct] = useState(0);
-  const [discountPerUnit, setDiscountPerUnit] = useState(0);
-  const [sellingPriceInput, setSellingPriceInput] = useState(0);
+  const [channelFeePct, setChannelFeePct] = useState('');
+  const [discountPerUnit, setDiscountPerUnit] = useState('');
+  const [sellingPriceInput, setSellingPriceInput] = useState('');
 
   // --- TAB 2: ANALISIS IMPAS (BEP) & TARGET BULANAN ---
   const [fixedCosts, setFixedCosts] = useState<FixedCostComponent[]>(() => [
-    { id: 'fc_1', nama: t('Sewa Tempat / Operasional', 'Rent / Operations'), nominal: 0 },
-    { id: 'fc_2', nama: t('Listrik, Air & Internet', 'Electricity, Water & Internet'), nominal: 0 },
+    { id: 'fc_1', nama: t('Sewa Tempat / Operasional', 'Rent / Operations'), nominal: '' },
+    { id: 'fc_2', nama: t('Listrik, Air & Internet', 'Electricity, Water & Internet'), nominal: '' },
   ]);
-  const [targetMonthlyUnits, setTargetMonthlyUnits] = useState(100);
+  const [targetMonthlyUnits, setTargetMonthlyUnits] = useState('100');
 
   // --- TAB 3: KALKULATOR GROSIR & PAKET BUNDLING ---
-  const [bundleQty, setBundleQty] = useState(5);
+  const [bundleQty, setBundleQty] = useState('5');
   const [bundleInputMode, setBundleInputMode] = useState<'diskon' | 'manual'>('diskon');
-  const [bundleDiscountPct, setBundleDiscountPct] = useState(10);
-  const [bundleManualPrice, setBundleManualPrice] = useState(0);
+  const [bundleDiscountPct, setBundleDiscountPct] = useState('10');
+  const [bundleManualPrice, setBundleManualPrice] = useState('');
 
   const handleLoadProduct = (productId: string) => {
     setSelectedProductId(productId);
@@ -61,11 +61,21 @@ export const PricingCalculatorPage: React.FC = () => {
     if (!prod) return;
 
     setCostComponents([
-      { id: generateId('c'), nama: `${t('Modal', 'Cost')} ${prod.nama}`, nominal: prod.hargaModal },
-      { id: generateId('c'), nama: t('Kemasan & Operasional Tambahan', 'Packaging & Extra Ops'), nominal: 0 },
+      {
+        id: generateId('c'),
+        nama: `${t('Modal', 'Cost')} ${prod.nama}`,
+        nominal: prod.hargaModal > 0 ? String(prod.hargaModal) : '',
+      },
+      {
+        id: generateId('c'),
+        nama: t('Kemasan & Operasional Tambahan', 'Packaging & Extra Ops'),
+        nominal: '',
+      },
     ]);
-    setSellingPriceInput(prod.hargaJual);
-    setBundleManualPrice(prod.hargaJual * bundleQty);
+    setSellingPriceInput(prod.hargaJual > 0 ? String(prod.hargaJual) : '');
+    const qtyNum = Math.max(2, Math.floor(Number(bundleQty) || 2));
+    const totalBundle = prod.hargaJual * qtyNum;
+    setBundleManualPrice(totalBundle > 0 ? String(totalBundle) : '');
   };
 
   // Hitung Tab 1: Profit & Margin
@@ -173,17 +183,17 @@ export const PricingCalculatorPage: React.FC = () => {
     const unitNormalPrice = profitAnalysis.grossPrice;
     const normalBundleTotal = unitNormalPrice * qty;
     const totalBundleModal = profitAnalysis.totalModalUnit * qty;
+    const discountPctNum = Math.min(90, Math.max(0, Number(bundleDiscountPct) || 0));
+    const channelFeeNum = Math.min(50, Math.max(0, Number(channelFeePct) || 0));
 
     const totalBundlePrice =
       bundleInputMode === 'diskon'
-        ? Math.round(normalBundleTotal * (1 - Math.min(90, Math.max(0, bundleDiscountPct)) / 100))
+        ? Math.round(normalBundleTotal * (1 - discountPctNum / 100))
         : Math.max(0, Number(bundleManualPrice) || 0);
 
     const effectiveUnitPrice = Math.round(totalBundlePrice / qty);
     const buyerSavings = Math.max(0, normalBundleTotal - totalBundlePrice);
-    const channelFeeBundle = Math.round(
-      totalBundlePrice * (Math.min(50, Math.max(0, channelFeePct)) / 100)
-    );
+    const channelFeeBundle = Math.round(totalBundlePrice * (channelFeeNum / 100));
     const netBundleProfit = totalBundlePrice - channelFeeBundle - totalBundleModal;
     const bundleMarginPct =
       totalBundlePrice > 0 ? Number(((netBundleProfit / totalBundlePrice) * 100).toFixed(1)) : 0;
@@ -212,14 +222,14 @@ export const PricingCalculatorPage: React.FC = () => {
   const addCostRow = () => {
     setCostComponents((prev) => [
       ...prev,
-      { id: generateId('c'), nama: t('Biaya Tambahan', 'Additional Cost'), nominal: 0 },
+      { id: generateId('c'), nama: t('Biaya Tambahan', 'Additional Cost'), nominal: '' },
     ]);
   };
 
   const addFixedCostRow = () => {
     setFixedCosts((prev) => [
       ...prev,
-      { id: generateId('fc'), nama: t('Biaya Tetap Lainnya', 'Other Fixed Cost'), nominal: 0 },
+      { id: generateId('fc'), nama: t('Biaya Tetap Lainnya', 'Other Fixed Cost'), nominal: '' },
     ]);
   };
 
@@ -381,9 +391,7 @@ export const PricingCalculatorPage: React.FC = () => {
                     onChange={(e) =>
                       setCostComponents((prev) =>
                         prev.map((c) =>
-                          c.id === comp.id
-                            ? { ...c, nominal: Math.max(0, Number(e.target.value)) }
-                            : c
+                          c.id === comp.id ? { ...c, nominal: e.target.value } : c
                         )
                       )
                     }
@@ -425,8 +433,8 @@ export const PricingCalculatorPage: React.FC = () => {
                   type="number"
                   min={0}
                   value={sellingPriceInput}
-                  onChange={(e) => setSellingPriceInput(Math.max(0, Number(e.target.value)))}
-                  placeholder={t('Masukkan harga jual Anda, misal 25000', 'Enter selling price, e.g. 25000')}
+                  onChange={(e) => setSellingPriceInput(e.target.value)}
+                  placeholder="0"
                   className="w-full px-3.5 py-2.5 text-base font-mono font-bold text-[#182230] border border-[#CBD5E1] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
                 />
               </div>
@@ -442,7 +450,8 @@ export const PricingCalculatorPage: React.FC = () => {
                     max={50}
                     step={0.1}
                     value={channelFeePct}
-                    onChange={(e) => setChannelFeePct(Math.max(0, Number(e.target.value)))}
+                    onChange={(e) => setChannelFeePct(e.target.value)}
+                    placeholder="0"
                     className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
                   />
                   <div className="flex flex-wrap gap-1.5 mt-1.5">
@@ -455,9 +464,9 @@ export const PricingCalculatorPage: React.FC = () => {
                       <button
                         key={preset.label}
                         type="button"
-                        onClick={() => setChannelFeePct(preset.val)}
+                        onClick={() => setChannelFeePct(preset.val === 0 ? '' : String(preset.val))}
                         className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors ${
-                          channelFeePct === preset.val
+                          (Number(channelFeePct) || 0) === preset.val
                             ? 'bg-[#15803D] text-white border-[#15803D]'
                             : 'bg-slate-50 text-[#5D677B] border-[#E8EBF2] hover:bg-slate-100'
                         }`}
@@ -476,7 +485,8 @@ export const PricingCalculatorPage: React.FC = () => {
                     type="number"
                     min={0}
                     value={discountPerUnit}
-                    onChange={(e) => setDiscountPerUnit(Math.max(0, Number(e.target.value)))}
+                    onChange={(e) => setDiscountPerUnit(e.target.value)}
+                    placeholder="0"
                     className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
                   />
                   <p className="text-[11px] text-[#5D677B] mt-1.5">
@@ -684,12 +694,11 @@ export const PricingCalculatorPage: React.FC = () => {
                     onChange={(e) =>
                       setFixedCosts((prev) =>
                         prev.map((x) =>
-                          x.id === fc.id
-                            ? { ...x, nominal: Math.max(0, Number(e.target.value)) }
-                            : x
+                          x.id === fc.id ? { ...x, nominal: e.target.value } : x
                         )
                       )
                     }
+                    placeholder="0"
                     className="w-32 px-3 py-2 text-xs sm:text-sm font-mono text-right border border-[#E8EBF2] rounded-lg"
                   />
                   {fixedCosts.length > 1 && (
@@ -729,11 +738,10 @@ export const PricingCalculatorPage: React.FC = () => {
               </label>
               <input
                 type="number"
-                min={1}
+                min={0}
                 value={targetMonthlyUnits}
-                onChange={(e) =>
-                  setTargetMonthlyUnits(Math.max(1, Math.floor(Number(e.target.value) || 1)))
-                }
+                onChange={(e) => setTargetMonthlyUnits(e.target.value)}
+                placeholder="0"
                 className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
               />
             </div>
@@ -759,7 +767,7 @@ export const PricingCalculatorPage: React.FC = () => {
               </div>
               <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
                 <p className="text-xs font-semibold text-[#5D677B]">
-                  {t('Proyeksi Laba', 'Projected Profit')} ({formatNumberID(targetMonthlyUnits)} {t('unit', 'units')})
+                  {t('Proyeksi Laba', 'Projected Profit')} ({formatNumberID(Math.max(0, Math.floor(Number(targetMonthlyUnits) || 0)))} {t('unit', 'units')})
                 </p>
                 <p
                   className={`text-2xl font-bold font-mono tabular-nums mt-2 ${
@@ -802,10 +810,12 @@ export const PricingCalculatorPage: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E6EBE8]">
-                      {bepAnalysis.volumeScenarios.map((row) => (
+                      {bepAnalysis.volumeScenarios.map((row) => {
+                        const targetNum = Math.max(0, Math.floor(Number(targetMonthlyUnits) || 0));
+                        return (
                         <tr
                           key={row.units}
-                          className={row.units === targetMonthlyUnits ? 'bg-[#E8F8F0]/70' : ''}
+                          className={row.units === targetNum ? 'bg-[#E8F8F0]/70' : ''}
                         >
                           <td className="py-3 px-4 font-mono font-semibold text-[#182230]">
                             {formatNumberID(row.units)} {t('unit', 'units')}
@@ -814,7 +824,7 @@ export const PricingCalculatorPage: React.FC = () => {
                                 · {t('Titik Impas', 'Break-Even')}
                               </span>
                             )}
-                            {row.units === targetMonthlyUnits && (
+                            {row.units === targetNum && (
                               <span className="ml-2 text-[11px] font-sans text-[#15803D]">
                                 · {t('Target Anda', 'Your Target')}
                               </span>
@@ -831,7 +841,8 @@ export const PricingCalculatorPage: React.FC = () => {
                             {formatIDR(row.labaBersih)}
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -880,7 +891,8 @@ export const PricingCalculatorPage: React.FC = () => {
                 type="number"
                 min={2}
                 value={bundleQty}
-                onChange={(e) => setBundleQty(Math.max(2, Math.floor(Number(e.target.value) || 2)))}
+                onChange={(e) => setBundleQty(e.target.value)}
+                placeholder="0"
                 className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
               />
             </div>
@@ -901,8 +913,8 @@ export const PricingCalculatorPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setBundleInputMode('manual');
-                  if (bundleManualPrice === 0) {
-                    setBundleManualPrice(wholesaleAnalysis.totalBundlePrice);
+                  if (!bundleManualPrice && wholesaleAnalysis.totalBundlePrice > 0) {
+                    setBundleManualPrice(String(wholesaleAnalysis.totalBundlePrice));
                   }
                 }}
                 className={`flex-1 py-1.5 text-xs font-semibold rounded-md ${
@@ -925,9 +937,8 @@ export const PricingCalculatorPage: React.FC = () => {
                   min={0}
                   max={90}
                   value={bundleDiscountPct}
-                  onChange={(e) =>
-                    setBundleDiscountPct(Math.min(90, Math.max(0, Number(e.target.value))))
-                  }
+                  onChange={(e) => setBundleDiscountPct(e.target.value)}
+                  placeholder="0"
                   className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
                 />
               </div>
@@ -940,7 +951,8 @@ export const PricingCalculatorPage: React.FC = () => {
                   type="number"
                   min={0}
                   value={bundleManualPrice}
-                  onChange={(e) => setBundleManualPrice(Math.max(0, Number(e.target.value)))}
+                  onChange={(e) => setBundleManualPrice(e.target.value)}
+                  placeholder="0"
                   className="w-full px-3 py-2 text-sm font-mono border border-[#E8EBF2] rounded-lg"
                 />
               </div>
@@ -979,7 +991,7 @@ export const PricingCalculatorPage: React.FC = () => {
               </div>
               <div>
                 <p className="text-xs text-[#5D677B]">
-                  {t('Potongan Admin', 'Channel Fee')} ({channelFeePct}%)
+                  {t('Potongan Admin', 'Channel Fee')} ({Number(channelFeePct) || 0}%)
                 </p>
                 <p className="text-lg font-bold font-mono tabular-nums text-[#182230] mt-1">
                   {formatIDR(wholesaleAnalysis.channelFeeBundle)}

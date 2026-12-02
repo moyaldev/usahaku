@@ -108,7 +108,7 @@ export const CustomersPage: React.FC = () => {
   const openDebtModal = (c: Customer, defaultType: 'bayar_utang' | 'tambah_utang') => {
     setDebtTarget(c);
     setDebtType(defaultType);
-    setDebtAmount(defaultType === 'bayar_utang' ? String(c.totalUtang) : '');
+    setDebtAmount(defaultType === 'bayar_utang' && c.totalUtang > 0 ? String(c.totalUtang) : '');
     setDebtMethod('Tunai');
     setDebtNote('');
   };
@@ -518,6 +518,7 @@ export const CustomersPage: React.FC = () => {
                 required
                 value={debtAmount}
                 onChange={(e) => setDebtAmount(e.target.value)}
+                placeholder="0"
                 className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>
@@ -723,6 +724,7 @@ export const CustomersPage: React.FC = () => {
                 required
                 value={editDebtAmount}
                 onChange={(e) => setEditDebtAmount(e.target.value)}
+                placeholder="0"
                 className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
               />
             </div>

@@ -26,11 +26,11 @@ export const PurchasesPage: React.FC = () => {
   const [updateHargaModal, setUpdateHargaModal] = useState(true);
   const [catatan, setCatatan] = useState('');
   const [items, setItems] = useState<
-    { productId: string; qty: number; hargaBeliSatuan: number }[]
+    { productId: string; qty: string; hargaBeliSatuan: number }[]
   >([]);
   const [pickProductId, setPickProductId] = useState('');
-  const [pickQty, setPickQty] = useState(10);
-  const [pickCost, setPickCost] = useState(0);
+  const [pickQty, setPickQty] = useState('');
+  const [pickCost, setPickCost] = useState('');
 
   const openAdd = () => {
     setEditingPurchase(null);
@@ -41,8 +41,8 @@ export const PurchasesPage: React.FC = () => {
     setCatatan('');
     setItems([]);
     setPickProductId('');
-    setPickQty(10);
-    setPickCost(0);
+    setPickQty('');
+    setPickCost('');
     setIsNewOpen(true);
   };
 
@@ -56,55 +56,69 @@ export const PurchasesPage: React.FC = () => {
     setItems(
       po.items.map((i) => ({
         productId: i.productId,
-        qty: i.qty,
+        qty: String(i.qty),
         hargaBeliSatuan: i.hargaBeliSatuan,
       }))
     );
     setPickProductId('');
-    setPickQty(10);
-    setPickCost(0);
+    setPickQty('');
+    setPickCost('');
     setIsNewOpen(true);
   };
 
   const handleSelectPickProduct = (productId: string) => {
     setPickProductId(productId);
     const prod = data.products.find((p) => p.id === productId);
-    if (prod) setPickCost(prod.hargaModal);
+    if (prod) setPickCost(prod.hargaModal > 0 ? String(prod.hargaModal) : '');
   };
 
   const handleAddItem = () => {
-    if (!pickProductId || pickQty <= 0) return;
+    const qtyNum = Math.floor(Number(pickQty) || 0);
+    const costNum = Math.max(0, Number(pickCost) || 0);
+    if (!pickProductId || qtyNum <= 0) return;
     setItems((prev) => {
       const existing = prev.find((i) => i.productId === pickProductId);
       if (existing) {
+        const currentQty = Math.floor(Number(existing.qty) || 0);
         return prev.map((i) =>
           i.productId === pickProductId
-            ? { ...i, qty: i.qty + pickQty, hargaBeliSatuan: pickCost }
+            ? { ...i, qty: String(currentQty + qtyNum), hargaBeliSatuan: costNum }
             : i
         );
       }
-      return [...prev, { productId: pickProductId, qty: pickQty, hargaBeliSatuan: pickCost }];
+      return [...prev, { productId: pickProductId, qty: String(qtyNum), hargaBeliSatuan: costNum }];
     });
     setPickProductId('');
-    setPickQty(10);
-    setPickCost(0);
+    setPickQty('');
+    setPickCost('');
   };
 
   const totalBiayaForm = useMemo(
-    () => items.reduce((sum, i) => sum + i.qty * i.hargaBeliSatuan, 0),
+    () =>
+      items.reduce(
+        (sum, i) => sum + Math.max(0, Math.floor(Number(i.qty) || 0)) * i.hargaBeliSatuan,
+        0
+      ),
     [items]
   );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const suffix = editingPurchase?.tanggal?.slice(10) || `T${new Date().toTimeString().slice(0, 8)}`;
+    const normalizedItems = items
+      .map((i) => ({
+        productId: i.productId,
+        qty: Math.floor(Number(i.qty) || 0),
+        hargaBeliSatuan: i.hargaBeliSatuan,
+      }))
+      .filter((i) => i.qty > 0);
     const payload = {
       supplierId,
       metodePembayaran: paymentMethod,
       catatan,
       tanggal: `${purchaseDate}${suffix.startsWith('T') ? suffix : `T${new Date().toTimeString().slice(0, 8)}`}`,
       updateHargaModal,
-      items,
+      items: normalizedItems,
     };
     const res = editingPurchase
       ? updatePurchase(editingPurchase.id, payload)
@@ -413,22 +427,24 @@ export const PurchasesPage: React.FC = () => {
                   type="number"
                   min={1}
                   value={pickQty}
-                  onChange={(e) => setPickQty(Math.max(1, Number(e.target.value)))}
-                  placeholder="Qty"
+                  onChange={(e) => setPickQty(e.target.value)}
+                  placeholder="0"
+                  aria-label={t('Jumlah beli', 'Purchase quantity')}
                   className="sm:col-span-2 px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
                 />
                 <input
                   type="number"
                   min={0}
                   value={pickCost}
-                  onChange={(e) => setPickCost(Math.max(0, Number(e.target.value)))}
-                  placeholder={t('Harga Beli', 'Unit Cost')}
+                  onChange={(e) => setPickCost(e.target.value)}
+                  placeholder="0"
+                  aria-label={t('Harga beli satuan', 'Unit purchase cost')}
                   className="sm:col-span-3 px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
                 />
                 <button
                   type="button"
                   onClick={handleAddItem}
-                  disabled={!pickProductId}
+                  disabled={!pickProductId || Math.floor(Number(pickQty) || 0) <= 0}
                   className="sm:col-span-2 px-3 py-2.5 text-sm font-semibold text-[#15803D] bg-[#E8F8F0] border border-[#15803D]/20 hover:bg-[#D1FAE5] disabled:opacity-50 rounded-xl transition-colors"
                 >
                   {t('+ Item', '+ Add')}
@@ -452,6 +468,7 @@ export const PurchasesPage: React.FC = () => {
                     const oldIt = editingPurchase?.items.find((i) => i.productId === item.productId);
                     const nama = prod?.nama || oldIt?.productName || t('Produk', 'Product');
                     const satuan = prod?.satuan || oldIt?.satuan || 'pcs';
+                    const qtyNum = Math.max(0, Math.floor(Number(item.qty) || 0));
                     return (
                       <div
                         key={item.productId}
@@ -460,7 +477,7 @@ export const PurchasesPage: React.FC = () => {
                         <div className="min-w-0 flex-1">
                           <p className="font-medium text-[#182230] truncate">{nama}</p>
                           <p className="text-xs text-[#5D677B] font-mono">
-                            {item.qty} {satuan} × {formatIDR(item.hargaBeliSatuan)}
+                            {qtyNum} {satuan} × {formatIDR(item.hargaBeliSatuan)}
                           </p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -469,18 +486,18 @@ export const PurchasesPage: React.FC = () => {
                             min={1}
                             value={item.qty}
                             onChange={(e) => {
-                              const nextQty = Math.max(1, Number(e.target.value) || 1);
                               setItems((prev) =>
                                 prev.map((i) =>
-                                  i.productId === item.productId ? { ...i, qty: nextQty } : i
+                                  i.productId === item.productId ? { ...i, qty: e.target.value } : i
                                 )
                               );
                             }}
+                            placeholder="0"
                             className="w-16 px-2 py-1 text-xs text-center font-mono border border-[#DCE5DF] rounded-lg bg-white"
                             aria-label={`Qty ${nama}`}
                           />
                           <span className="font-mono font-semibold text-[#182230] w-24 text-right">
-                            {formatIDR(item.qty * item.hargaBeliSatuan)}
+                            {formatIDR(qtyNum * item.hargaBeliSatuan)}
                           </span>
                           <button
                             type="button"

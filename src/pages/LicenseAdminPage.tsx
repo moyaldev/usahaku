@@ -249,6 +249,7 @@ export const LicenseAdminPage: React.FC = () => {
                 max={50}
                 value={genCount}
                 onChange={(e) => setGenCount(e.target.value)}
+                placeholder="0"
                 className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
               />
             </div>
