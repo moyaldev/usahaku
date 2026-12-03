@@ -642,7 +642,7 @@ service cloud.firestore {
             )
             || (
               incoming().status == 'selesai'
-              && (incoming().customerId == '' || existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId)))
+              && (incoming().customerId == '' || incoming().customerId == existing().customerId || existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId)))
               && incoming().diff(existing()).affectedKeys().hasOnly([
                 'tanggal', 'customerId', 'customerName', 'items',
                 'totalHarga', 'totalModal', 'totalKeuntungan',
@@ -718,7 +718,7 @@ service cloud.firestore {
           && isValidPurchase(incoming(), userId)
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
-          && existsAfter(/databases/$(database)/documents/users/$(userId)/suppliers/$(incoming().supplierId))
+          && (incoming().supplierId == existing().supplierId || existsAfter(/databases/$(database)/documents/users/$(userId)/suppliers/$(incoming().supplierId)))
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'tanggal', 'supplierId', 'supplierName', 'items',
             'totalBiaya', 'metodePembayaran', 'catatan'

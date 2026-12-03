@@ -1164,9 +1164,9 @@ async function startServer(): Promise<void> {
     next();
   });
 
-  // Route-scoped JSON body size caps (64kb auth/admin, 512kb atomic commit, 5mb backup import/bootstrap)
+  // Route-scoped JSON body size caps (64kb auth/admin, 2mb atomic commit, 5mb backup import/bootstrap)
   const parseSmallJson = express.json({ limit: '64kb' });
-  const parseCommitJson = express.json({ limit: '512kb' });
+  const parseCommitJson = express.json({ limit: '2mb' });
   const parseLargeJson = express.json({ limit: '5mb' });
 
   app.use('/api', (req, res, next) => {
@@ -1560,6 +1560,29 @@ async function startServer(): Promise<void> {
           const fbPass = deriveEnvAdminFbPassword(ENV_ADMIN_PASSCODE);
           try {
             authRes = await signInPasswordRest(adminSyntheticEmail(), fbPass);
+            const adminDoc = await getDocRest(authRes.idToken, `admins/${authRes.uid}`);
+            if (!adminDoc.exists || adminDoc.data?.role !== 'admin') {
+              await commitRest(authRes.idToken, [
+                {
+                  type: 'set',
+                  docPath: `admins/${authRes.uid}`,
+                  data: { uid: authRes.uid, role: 'admin' },
+                  mustExist: false,
+                  serverTimestampFields: ['createdAt', 'updatedAt'],
+                },
+                {
+                  type: 'set',
+                  docPath: 'adminConfig/setup',
+                  data: {
+                    adminUid: authRes.uid,
+                    adminRegistrationId: ADMIN_REG_ID,
+                    passcodeHash: hashPasswordScrypt(ENV_ADMIN_PASSCODE),
+                  },
+                  mustExist: false,
+                  serverTimestampFields: ['createdAt', 'updatedAt'],
+                },
+              ]);
+            }
           } catch (signInErr) {
             if (signInErr instanceof FirestoreRestError && signInErr.code === 'INVALID_CREDENTIALS') {
               authRes = await signUpPasswordRest(adminSyntheticEmail(), fbPass);
@@ -1992,33 +2015,38 @@ async function startServer(): Promise<void> {
     res.json({ ok: true });
   });
 
+  const fetchAdminRegistrationsList = async (idToken: string) => {
+    const regRows = await runQueryRest(idToken, '', 'registrations');
+    return regRows
+      .map(({ id, data: val }) => {
+        const rawReg = String(val.registrationId || id);
+        const registrationId = normalizeRegistrationId(rawReg) || rawReg;
+        const resetVersion = normalizeResetVersion(val.resetVersion);
+        setCachedResetVersion(registrationId, resetVersion);
+        return {
+          registrationId,
+          plan: val.plan === 'personal' ? 'personal' : 'pro',
+          status:
+            val.status === 'active' || val.status === 'revoked' ? val.status : 'pending',
+          buyerLabel: String(val.buyerLabel || ''),
+          claimedByUid: String(val.claimedByUid || ''),
+          passwordSet: Boolean(val.passwordSet),
+          workspaceUid: typeof val.workspaceUid === 'string' ? val.workspaceUid : '',
+          resetVersion,
+          createdAt: tsIso(val.createdAt),
+          claimedAt: tsIso(val.claimedAt),
+          updatedAt: tsIso(val.updatedAt),
+        };
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  };
+
   // Session & Registration Access Verification (+ Admin Registration List)
   app.get('/api/session', requireVerifiedAuth, async (req: AuthenticatedRequest, res) => {
     const authUser = req.authUser!;
     try {
       if (authUser.isAdmin) {
-        const regRows = await runQueryRest(authUser.idToken, '', 'registrations');
-        const adminRegistrations = regRows
-          .map(({ id, data: val }) => {
-            const registrationId = String(val.registrationId || id);
-            const resetVersion = normalizeResetVersion(val.resetVersion);
-            setCachedResetVersion(registrationId, resetVersion);
-            return {
-              registrationId,
-              plan: val.plan === 'personal' ? 'personal' : 'pro',
-              status:
-                val.status === 'active' || val.status === 'revoked' ? val.status : 'pending',
-              buyerLabel: String(val.buyerLabel || ''),
-              claimedByUid: String(val.claimedByUid || ''),
-              passwordSet: Boolean(val.passwordSet),
-              workspaceUid: typeof val.workspaceUid === 'string' ? val.workspaceUid : '',
-              resetVersion,
-              createdAt: tsIso(val.createdAt),
-              claimedAt: tsIso(val.claimedAt),
-              updatedAt: tsIso(val.updatedAt),
-            };
-          })
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        const adminRegistrations = await fetchAdminRegistrationsList(authUser.idToken);
 
         res.json({
           user: {
@@ -2084,7 +2112,13 @@ async function startServer(): Promise<void> {
       const customId = customRaw.trim() ? normalizeRegistrationId(customRaw) : '';
 
       const existingRows = await runQueryRest(authUser.idToken, '', 'registrations');
-      const existingSet = new Set(existingRows.map((r) => String(r.data.registrationId || r.id)));
+      const existingSet = new Set<string>();
+      for (const r of existingRows) {
+        existingSet.add(normalizeRegistrationId(r.id));
+        if (typeof r.data.registrationId === 'string') {
+          existingSet.add(normalizeRegistrationId(r.data.registrationId));
+        }
+      }
       const newIds: string[] = [];
 
       if (customId) {
@@ -2139,7 +2173,8 @@ async function startServer(): Promise<void> {
       for (const id of newIds) {
         setCachedResetVersion(id, 0);
       }
-      res.json({ ok: true, registrationIds: newIds });
+      const adminRegistrations = await fetchAdminRegistrationsList(authUser.idToken);
+      res.json({ ok: true, registrationIds: newIds, adminRegistrations });
     } catch (err) {
       sendErrorResponse(res, err);
     }
@@ -2152,11 +2187,12 @@ async function startServer(): Promise<void> {
     async (req: AuthenticatedRequest, res) => {
       const authUser = req.authUser!;
       if (!authUser.isAdmin) {
-        res.status(403).json({ ok: false });
+        res.status(403).json({ ok: false, error: 'Hanya Admin yang dapat mengubah status ID Registrasi.' });
         return;
       }
 
-      const regId = normalizeRegistrationId(String(req.params.regId || ''));
+      const rawParam = String(req.params.regId || '').trim();
+      const regId = normalizeRegistrationId(rawParam);
       const nextStatus = req.body?.status;
       if (!VALID_REG_ID_RE.test(regId) || (nextStatus !== 'active' && nextStatus !== 'revoked')) {
         res.status(400).json({ ok: false, error: 'Parameter status tidak valid.' });
@@ -2164,111 +2200,185 @@ async function startServer(): Promise<void> {
       }
 
       try {
-        const regPath = `registrations/${regId}`;
-        const regSnap = await getDocRest(authUser.idToken, regPath);
-        if (!regSnap.exists || !regSnap.data) {
-          res.status(404).json({ ok: false, error: 'ID Registrasi tidak ditemukan.' });
+        const regRows = await runQueryRest(authUser.idToken, '', 'registrations');
+        const matchedDocs = new Map<string, Record<string, unknown>>();
+        for (const row of regRows) {
+          const rowRegNorm = normalizeRegistrationId(String(row.data.registrationId || ''));
+          if (
+            row.id === regId ||
+            row.id === rawParam ||
+            normalizeRegistrationId(row.id) === regId ||
+            rowRegNorm === regId
+          ) {
+            matchedDocs.set(row.id, row.data);
+          }
+        }
+        if (matchedDocs.size === 0) {
+          const directSnap = await getDocRest(authUser.idToken, `registrations/${regId}`);
+          if (directSnap.exists && directSnap.data) {
+            matchedDocs.set(directSnap.id, directSnap.data);
+          }
+        }
+
+        if (matchedDocs.size === 0) {
+          res.status(404).json({ ok: false, error: `ID Registrasi "${regId}" tidak ditemukan.` });
           return;
         }
 
-        const claimedByUid = String(regSnap.data.claimedByUid || '');
-        const resolvedStatus =
-          nextStatus === 'active' && !claimedByUid ? 'pending' : nextStatus;
+        const writes: RestWriteSpec[] = [];
+        const claimedUids = new Set<string>();
 
-        const writes: RestWriteSpec[] = [
-          {
+        for (const [docId, docData] of matchedDocs.entries()) {
+          const claimedByUid = String(docData.claimedByUid || '').trim();
+          if (claimedByUid && VALID_ID_RE.test(claimedByUid)) {
+            claimedUids.add(claimedByUid);
+          }
+          const resolvedStatus =
+            nextStatus === 'active' && !claimedByUid ? 'pending' : nextStatus;
+          writes.push({
             type: 'update',
-            docPath: regPath,
-            data: {
-              status: resolvedStatus,
-            },
+            docPath: `registrations/${docId}`,
+            data: { status: resolvedStatus },
             serverTimestampFields: ['updatedAt'],
-          },
-        ];
+          });
+        }
 
-        if (claimedByUid && VALID_ID_RE.test(claimedByUid)) {
-          const grantPath = `accessGrants/${claimedByUid}`;
-          const grantSnap = await getDocRest(authUser.idToken, grantPath);
-          if (grantSnap.exists && grantSnap.data?.registrationId === regId) {
+        const grantRows = await runQueryRest(authUser.idToken, '', 'accessGrants');
+        for (const grantRow of grantRows) {
+          const grantRegNorm = normalizeRegistrationId(String(grantRow.data.registrationId || ''));
+          if (claimedUids.has(grantRow.id) || grantRegNorm === regId) {
+            const shouldEnable = nextStatus === 'active' && claimedUids.has(grantRow.id);
             writes.push({
               type: 'update',
-              docPath: grantPath,
-              data: {
-                status: nextStatus === 'active' ? 'active' : 'revoked',
-              },
+              docPath: `accessGrants/${grantRow.id}`,
+              data: { status: shouldEnable ? 'active' : 'revoked' },
               serverTimestampFields: ['updatedAt'],
             });
           }
+        }
 
-          // Immediately drop active server sessions for revoked users
-          if (nextStatus === 'revoked') {
-            for (const [sid, sess] of sessions.entries()) {
-              if (sess.uid === claimedByUid) {
-                sessions.delete(sid);
-              }
+        if (nextStatus === 'revoked') {
+          for (const [sid, sess] of sessions.entries()) {
+            if (sess.registrationId === regId || claimedUids.has(sess.uid)) {
+              sessions.delete(sid);
             }
           }
         }
 
         await commitRest(authUser.idToken, writes);
-        res.json({ ok: true });
+        const adminRegistrations = await fetchAdminRegistrationsList(authUser.idToken);
+        res.json({ ok: true, adminRegistrations });
       } catch (err) {
         sendErrorResponse(res, err);
       }
     }
   );
 
-  // Admin: Delete Registration ID
+  // Admin: Delete Registration ID & Associated Access Grants Completely From Firestore
   app.delete(
     '/api/admin/registrations/:regId',
     requireVerifiedAuth,
     async (req: AuthenticatedRequest, res) => {
       const authUser = req.authUser!;
       if (!authUser.isAdmin) {
-        res.status(403).json({ ok: false });
+        res.status(403).json({ ok: false, error: 'Hanya Admin yang dapat menghapus ID Registrasi.' });
         return;
       }
 
-      const regId = normalizeRegistrationId(String(req.params.regId || ''));
+      const rawParam = String(req.params.regId || '').trim();
+      const regId = normalizeRegistrationId(rawParam);
       if (!VALID_REG_ID_RE.test(regId)) {
-        res.status(400).json({ ok: false });
+        res.status(400).json({ ok: false, error: 'Format ID Registrasi tidak valid.' });
         return;
       }
 
       try {
-        const regPath = `registrations/${regId}`;
-        const regSnap = await getDocRest(authUser.idToken, regPath);
-        if (!regSnap.exists || !regSnap.data) {
-          res.status(404).json({ ok: false });
+        const regRows = await runQueryRest(authUser.idToken, '', 'registrations');
+        const matchedRegDocs = new Map<string, Record<string, unknown>>();
+        for (const row of regRows) {
+          const rowRegNorm = normalizeRegistrationId(String(row.data.registrationId || ''));
+          if (
+            row.id === regId ||
+            row.id === rawParam ||
+            normalizeRegistrationId(row.id) === regId ||
+            rowRegNorm === regId
+          ) {
+            matchedRegDocs.set(row.id, row.data);
+          }
+        }
+
+        const directPaths = [`registrations/${regId}`];
+        if (VALID_ID_RE.test(rawParam) && rawParam !== regId) {
+          directPaths.push(`registrations/${rawParam}`);
+        }
+        for (const p of directPaths) {
+          const snap = await getDocRest(authUser.idToken, p);
+          if (snap.exists && snap.data && !matchedRegDocs.has(snap.id)) {
+            matchedRegDocs.set(snap.id, snap.data);
+          }
+        }
+
+        if (matchedRegDocs.size === 0) {
+          res.status(404).json({ ok: false, error: `ID Registrasi "${regId}" tidak ditemukan di database.` });
           return;
         }
 
-        const claimedByUid = String(regSnap.data.claimedByUid || '');
+        const claimedUids = new Set<string>();
         const writes: RestWriteSpec[] = [];
 
-        if (claimedByUid && VALID_ID_RE.test(claimedByUid)) {
-          const grantPath = `accessGrants/${claimedByUid}`;
-          const grantSnap = await getDocRest(authUser.idToken, grantPath);
-          if (grantSnap.exists && grantSnap.data?.registrationId === regId) {
-            writes.push({
-              type: 'update',
-              docPath: grantPath,
-              data: {
-                status: 'revoked',
-              },
-              serverTimestampFields: ['updatedAt'],
-            });
+        for (const [docId, docData] of matchedRegDocs.entries()) {
+          const claimedByUid = String(docData.claimedByUid || '').trim();
+          if (claimedByUid && VALID_ID_RE.test(claimedByUid)) {
+            claimedUids.add(claimedByUid);
           }
-          for (const [sid, sess] of sessions.entries()) {
-            if (sess.uid === claimedByUid) {
-              sessions.delete(sid);
+          writes.push({ type: 'delete', docPath: `registrations/${docId}` });
+        }
+
+        const grantRows = await runQueryRest(authUser.idToken, '', 'accessGrants');
+        const grantDeleteIds = new Set<string>();
+        for (const grantRow of grantRows) {
+          const grantRegNorm = normalizeRegistrationId(String(grantRow.data.registrationId || ''));
+          if (claimedUids.has(grantRow.id) || grantRegNorm === regId) {
+            grantDeleteIds.add(grantRow.id);
+          }
+        }
+        for (const uid of claimedUids) {
+          if (!grantDeleteIds.has(uid)) {
+            const directGrant = await getDocRest(authUser.idToken, `accessGrants/${uid}`);
+            if (directGrant.exists) {
+              grantDeleteIds.add(uid);
             }
           }
         }
+        for (const grantId of grantDeleteIds) {
+          writes.push({ type: 'delete', docPath: `accessGrants/${grantId}` });
+        }
 
-        writes.push({ type: 'delete', docPath: regPath });
+        try {
+          const legacyLicense = await getDocRest(authUser.idToken, `licenses/${regId}`);
+          if (legacyLicense.exists) {
+            writes.push({ type: 'delete', docPath: `licenses/${regId}` });
+          }
+        } catch {
+          // ignore if legacy licenses collection is inaccessible
+        }
+
+        for (const [sid, sess] of sessions.entries()) {
+          if (sess.registrationId === regId || claimedUids.has(sess.uid)) {
+            sessions.delete(sid);
+          }
+        }
+
         await commitRest(authUser.idToken, writes);
-        res.json({ ok: true });
+        regResetVersionCache.delete(regId);
+
+        const adminRegistrations = await fetchAdminRegistrationsList(authUser.idToken);
+        res.json({
+          ok: true,
+          deletedIds: Array.from(matchedRegDocs.keys()),
+          deletedGrantCount: grantDeleteIds.size,
+          adminRegistrations,
+        });
       } catch (err) {
         sendErrorResponse(res, err);
       }
@@ -2286,20 +2396,36 @@ async function startServer(): Promise<void> {
         return;
       }
 
-      const regId = normalizeRegistrationId(String(req.params.regId || ''));
+      const rawParam = String(req.params.regId || '').trim();
+      const regId = normalizeRegistrationId(rawParam);
       if (!VALID_REG_ID_RE.test(regId) || regId === ADMIN_REG_ID) {
         res.status(400).json({ ok: false, error: 'ID Registrasi tidak valid.' });
         return;
       }
 
       try {
-        const regPath = `registrations/${regId}`;
-        const regSnap = await getDocRest(authUser.idToken, regPath);
+        let targetDocId = regId;
+        let regSnap = await getDocRest(authUser.idToken, `registrations/${regId}`);
+        if (!regSnap.exists || !regSnap.data) {
+          const regRows = await runQueryRest(authUser.idToken, '', 'registrations');
+          const found = regRows.find(
+            (row) =>
+              row.id === rawParam ||
+              normalizeRegistrationId(row.id) === regId ||
+              normalizeRegistrationId(String(row.data.registrationId || '')) === regId
+          );
+          if (found) {
+            targetDocId = found.id;
+            regSnap = { exists: true, id: found.id, data: found.data };
+          }
+        }
+
         if (!regSnap.exists || !regSnap.data) {
           res.status(404).json({ ok: false, error: 'ID Registrasi tidak ditemukan.' });
           return;
         }
 
+        const regPath = `registrations/${targetDocId}`;
         const currentStatus = String(regSnap.data.status || 'pending');
         const claimedByUid = String(regSnap.data.claimedByUid || '').trim();
         const currentVersion = normalizeResetVersion(regSnap.data.resetVersion);
@@ -2359,7 +2485,10 @@ async function startServer(): Promise<void> {
         if (claimedByUid && VALID_ID_RE.test(claimedByUid)) {
           const grantPath = `accessGrants/${claimedByUid}`;
           const grantSnap = await getDocRest(authUser.idToken, grantPath);
-          if (grantSnap.exists && grantSnap.data?.registrationId === regId) {
+          if (
+            grantSnap.exists &&
+            normalizeRegistrationId(String(grantSnap.data?.registrationId || '')) === regId
+          ) {
             writes.push({
               type: 'update',
               docPath: grantPath,
@@ -2382,11 +2511,13 @@ async function startServer(): Promise<void> {
 
         await commitRest(authUser.idToken, writes);
         setCachedResetVersion(regId, nextResetVersion);
+        const adminRegistrations = await fetchAdminRegistrationsList(authUser.idToken);
         res.json({
           ok: true,
           registrationId: regId,
           resetVersion: nextResetVersion,
           workspacePreserved: Boolean(targetWorkspaceUid),
+          adminRegistrations,
         });
       } catch (err) {
         sendErrorResponse(res, err);

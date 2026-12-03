@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   KeyRound,
   Plus,
+  RefreshCw,
   RotateCw,
   Search,
   ShieldCheck,
@@ -25,6 +26,7 @@ import { SearchableSelect } from '../components/ui/SearchableSelect';
 export const LicenseAdminPage: React.FC = () => {
   const {
     adminRegistrations,
+    refreshRegistrations,
     createRegistrations,
     updateRegistrationStatus,
     resetRegistrationPassword,
@@ -52,6 +54,8 @@ export const LicenseAdminPage: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmResetId, setConfirmResetId] = useState<string | null>(null);
+  const [busyRegId, setBusyRegId] = useState<string | null>(null);
+  const [refreshBusy, setRefreshBusy] = useState(false);
 
   const stats = useMemo(() => {
     const pending = adminRegistrations.filter((r) => r.status === 'pending').length;
@@ -138,6 +142,48 @@ export const LicenseAdminPage: React.FC = () => {
       }
     } finally {
       setCustomBusy(false);
+    }
+  };
+
+  const handleRefreshList = async () => {
+    setRefreshBusy(true);
+    try {
+      const res = await refreshRegistrations();
+      if (res.ok) {
+        notify('info', t('Daftar nomor registrasi disinkronkan', 'Registration list synced'));
+      }
+    } finally {
+      setRefreshBusy(false);
+    }
+  };
+
+  const handleToggleRegStatus = async (
+    registrationId: string,
+    nextStatus: Extract<RegistrationStatus, 'active' | 'revoked'>
+  ) => {
+    setBusyRegId(registrationId);
+    try {
+      await updateRegistrationStatus(registrationId, nextStatus);
+    } finally {
+      setBusyRegId(null);
+    }
+  };
+
+  const handleResetRegPassword = async (registrationId: string) => {
+    setBusyRegId(registrationId);
+    try {
+      await resetRegistrationPassword(registrationId);
+    } finally {
+      setBusyRegId(null);
+    }
+  };
+
+  const handleDeleteReg = async (registrationId: string) => {
+    setBusyRegId(registrationId);
+    try {
+      await deleteRegistration(registrationId);
+    } finally {
+      setBusyRegId(null);
     }
   };
 
@@ -445,6 +491,16 @@ export const LicenseAdminPage: React.FC = () => {
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+            <button
+              type="button"
+              onClick={() => void handleRefreshList()}
+              disabled={refreshBusy}
+              title={t('Muat ulang daftar dari database cloud', 'Refresh list from cloud database')}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] rounded-xl transition-colors disabled:opacity-50 shrink-0"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshBusy ? 'animate-spin' : ''}`} />
+              <span>{t('Sinkronkan', 'Sync')}</span>
+            </button>
             <div className="relative">
               <Search className="w-4 h-4 text-[#5D677B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -575,12 +631,13 @@ export const LicenseAdminPage: React.FC = () => {
                         {reg.status !== 'pending' && (
                           <button
                             type="button"
+                            disabled={busyRegId === reg.registrationId}
                             onClick={() => setConfirmResetId(reg.registrationId)}
                             title={t(
                               'Reset password pelanggan jika lupa dengan tetap memakai ID yang sama',
                               'Reset forgotten customer password while keeping the exact same Registration ID'
                             )}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] transition-colors disabled:opacity-50"
                           >
                             <RotateCw className="w-3 h-3" />
                             <span>{t('Reset Password', 'Reset Password')}</span>
@@ -589,11 +646,12 @@ export const LicenseAdminPage: React.FC = () => {
                         {reg.status !== 'revoked' ? (
                           <button
                             type="button"
+                            disabled={busyRegId === reg.registrationId}
                             onClick={() =>
-                              void updateRegistrationStatus(reg.registrationId, 'revoked')
+                              void handleToggleRegStatus(reg.registrationId, 'revoked')
                             }
                             title={t('Nonaktifkan akses ID ini', 'Revoke access for this ID')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#B45309] bg-[#FEF5E7] hover:bg-[#FDE68A]/50 transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#B45309] bg-[#FEF5E7] hover:bg-[#FDE68A]/50 transition-colors disabled:opacity-50"
                           >
                             <Ban className="w-3 h-3" />
                             <span>{t('Nonaktifkan', 'Revoke')}</span>
@@ -601,11 +659,12 @@ export const LicenseAdminPage: React.FC = () => {
                         ) : (
                           <button
                             type="button"
+                            disabled={busyRegId === reg.registrationId}
                             onClick={() =>
-                              void updateRegistrationStatus(reg.registrationId, 'active')
+                              void handleToggleRegStatus(reg.registrationId, 'active')
                             }
                             title={t('Aktifkan kembali ID ini', 'Restore this ID')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] transition-colors disabled:opacity-50"
                           >
                             <CheckCircle2 className="w-3 h-3" />
                             <span>{t('Aktifkan', 'Restore')}</span>
@@ -613,9 +672,10 @@ export const LicenseAdminPage: React.FC = () => {
                         )}
                         <button
                           type="button"
+                          disabled={busyRegId === reg.registrationId}
                           onClick={() => setConfirmDeleteId(reg.registrationId)}
                           title={t('Hapus nomor registrasi', 'Delete registration ID')}
-                          className="p-1.5 text-[#5D677B] hover:text-[#DC2626] hover:bg-[#FEF2F2] rounded-lg transition-colors"
+                          className="p-1.5 text-[#5D677B] hover:text-[#DC2626] hover:bg-[#FEF2F2] rounded-lg transition-colors disabled:opacity-50"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -636,7 +696,7 @@ export const LicenseAdminPage: React.FC = () => {
           const targetId = confirmResetId;
           setConfirmResetId(null);
           if (targetId) {
-            void resetRegistrationPassword(targetId);
+            void handleResetRegPassword(targetId);
           }
         }}
         title={t(
@@ -655,15 +715,19 @@ export const LicenseAdminPage: React.FC = () => {
         isOpen={Boolean(confirmDeleteId)}
         onClose={() => setConfirmDeleteId(null)}
         onConfirm={() => {
-          if (confirmDeleteId) void deleteRegistration(confirmDeleteId);
+          const targetId = confirmDeleteId;
+          setConfirmDeleteId(null);
+          if (targetId) {
+            void handleDeleteReg(targetId);
+          }
         }}
         title={t(
           `Hapus ID Registrasi ${confirmDeleteId || ''}?`,
           `Delete Registration ID ${confirmDeleteId || ''}?`
         )}
         description={t(
-          'Jika ID ini sudah aktif dipakai pelanggan, akses akun pelanggan tersebut akan otomatis dihentikan.',
-          'If this ID is already activated by a customer, their account access will be stopped automatically.'
+          'ID Registrasi beserta hak akses terkait akan dihapus permanen dari database, dan jika sedang aktif dipakai pelanggan maka aksesnya langsung dihentikan.',
+          'This Registration ID and any linked access grant will be permanently deleted from the database, and active customer access will stop immediately.'
         )}
         confirmLabel={t('Ya, Hapus ID', 'Yes, Delete ID')}
         tone="danger"

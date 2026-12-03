@@ -164,6 +164,7 @@ interface StoreContextValue {
   hasLicenseAccess: boolean;
   accessGrant: AccessGrantRecord | null;
   adminRegistrations: RegistrationRecord[];
+  refreshRegistrations: () => Promise<ActionResult>;
   createRegistrations: (params: {
     customRegistrationId?: string;
     count?: number;
@@ -307,6 +308,12 @@ function sanitizeAvatarUrl(url: unknown): string {
   return sanitizeSafeUrl(url, DEFAULT_AVATAR_URL);
 }
 
+function safeToIsoTimestamp(raw: string | undefined, fallbackIso: string): string {
+  if (!raw || !raw.trim()) return fallbackIso;
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? fallbackIso : parsed.toISOString();
+}
+
 const RECENT_LOGINS_STORAGE_KEY = 'usahaku_recent_logins_v1';
 const VALID_REMEMBERED_ID_RE = /^[A-Z0-9_-]{4,64}$/;
 const MAX_RECENT_LOGINS = 5;
@@ -399,6 +406,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Opaque session token held exclusively in React memory (never localStorage/sessionStorage)
   const sessionTokenRef = useRef<string | null>(null);
   const writeChainRef = useRef<Promise<void>>(Promise.resolve());
+  const pendingWritesRef = useRef<number>(0);
   const lastFocusRefreshRef = useRef<number>(0);
 
   const [user, setUser] = useState<AuthSessionUser | null>(null);
@@ -422,6 +430,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [data, setData] = useState<UsahaKuData>(() => createEmptyData());
   const [activePage, setActivePage] = useState<PageKey>('dashboard');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const beginWrite = useCallback(() => {
+    pendingWritesRef.current += 1;
+    setPendingWrites(pendingWritesRef.current);
+  }, []);
+
+  const endWrite = useCallback(() => {
+    pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
+    setPendingWrites(pendingWritesRef.current);
+  }, []);
 
   const hasLicenseAccess = Boolean(user && (isAdmin || accessGrant?.status === 'active'));
 
@@ -662,10 +680,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const handleWindowFocus = () => {
       const now = Date.now();
       if (now - lastFocusRefreshRef.current < 20_000) return;
-      if (!sessionTokenRef.current) return;
+      if (!sessionTokenRef.current || pendingWritesRef.current > 0) return;
       lastFocusRefreshRef.current = now;
-      void loadSession().catch((err) => handleServerError(err, true));
-      void loadBusinessData().catch((err) => handleServerError(err, true));
+      void (async () => {
+        await writeChainRef.current.catch(() => {});
+        if (!sessionTokenRef.current || pendingWritesRef.current > 0) return;
+        await Promise.all([
+          loadSession().catch((err) => handleServerError(err, true)),
+          loadBusinessData().catch((err) => handleServerError(err, true)),
+        ]);
+      })();
     };
 
     window.addEventListener('focus', handleWindowFocus);
@@ -674,6 +698,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       window.removeEventListener('focus', handleWindowFocus);
     };
   }, [handleServerError, hasLicenseAccess, loadBusinessData, loadSession, user]);
+
+  useEffect(() => {
+    if (pendingWrites <= 0) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [pendingWrites]);
 
   const establishSessionFromAuth = useCallback(
     async (res: AuthResponsePayload, shouldRemember = true) => {
@@ -808,7 +842,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         };
       }
 
-      setPendingWrites((n) => n + 1);
+      beginWrite();
       try {
         const res = await apiFetch<{ ok: boolean; token?: string }>(
           token,
@@ -828,13 +862,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         notify('error', 'Gagal Mengubah Password', msg);
         return { ok: false, message: msg };
       } finally {
-        setPendingWrites((n) => Math.max(0, n - 1));
+        endWrite();
       }
     },
-    [notify, user]
+    [beginWrite, endWrite, notify, user]
   );
 
   const logout = useCallback(async () => {
+    await writeChainRef.current.catch(() => {});
     const token = sessionTokenRef.current;
     try {
       await apiFetch(token, '/api/auth/logout', { method: 'POST' });
@@ -853,6 +888,23 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [notify, resetClientSession]);
 
   // --- MANAJEMEN NOMOR REGISTRASI (KHUSUS ADMIN) ---
+  const refreshRegistrations = useCallback(async (): Promise<ActionResult> => {
+    const token = sessionTokenRef.current;
+    if (!user || !isAdmin || !token) {
+      return { ok: false, message: 'Hanya Admin yang dapat menyinkronkan daftar registrasi.' };
+    }
+    try {
+      await loadSession();
+      return { ok: true };
+    } catch (err) {
+      handleServerError(err);
+      return {
+        ok: false,
+        message: err instanceof Error ? err.message : 'Gagal menyinkronkan daftar registrasi.',
+      };
+    }
+  }, [handleServerError, isAdmin, loadSession, user]);
+
   const createRegistrations = useCallback(
     async ({
       customRegistrationId,
@@ -870,22 +922,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: false, message: 'Hanya Admin yang dapat membuat nomor registrasi.' };
       }
 
-      setPendingWrites((n) => n + 1);
+      beginWrite();
       try {
-        const res = await apiFetch<{ ok: boolean; registrationIds?: string[] }>(
-          token,
-          '/api/admin/registrations',
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              customRegistrationId: customRegistrationId ? normalizeRegistrationId(customRegistrationId) : undefined,
-              count,
-              plan,
-              buyerLabel,
-            }),
-          }
-        );
-        await loadSession();
+        const res = await apiFetch<{
+          ok: boolean;
+          registrationIds?: string[];
+          adminRegistrations?: RegistrationRecord[];
+        }>(token, '/api/admin/registrations', {
+          method: 'POST',
+          body: JSON.stringify({
+            customRegistrationId: customRegistrationId ? normalizeRegistrationId(customRegistrationId) : undefined,
+            count,
+            plan,
+            buyerLabel,
+          }),
+        });
+        if (Array.isArray(res.adminRegistrations)) {
+          setAdminRegistrations(res.adminRegistrations);
+        } else {
+          await loadSession();
+        }
         const created = res.registrationIds || [];
         notify(
           'success',
@@ -895,15 +951,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: true, registrationIds: created };
       } catch (err) {
         handleServerError(err);
+        await loadSession().catch(() => {});
         return {
           ok: false,
           message: err instanceof Error ? err.message : 'Gagal membuat ID Registrasi.',
         };
       } finally {
-        setPendingWrites((n) => Math.max(0, n - 1));
+        endWrite();
       }
     },
-    [handleServerError, isAdmin, loadSession, notify, user]
+    [beginWrite, endWrite, handleServerError, isAdmin, loadSession, notify, user]
   );
 
   const updateRegistrationStatus = useCallback(
@@ -912,15 +969,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       nextStatus: Extract<RegistrationStatus, 'active' | 'revoked'>
     ): Promise<ActionResult> => {
       const token = sessionTokenRef.current;
-      if (!user || !isAdmin || !token) return { ok: false };
+      if (!user || !isAdmin || !token) {
+        return { ok: false, message: 'Hanya Admin yang dapat mengubah status ID Registrasi.' };
+      }
 
-      setPendingWrites((n) => n + 1);
+      beginWrite();
       try {
-        await apiFetch(token, `/api/admin/registrations/${encodeURIComponent(registrationId)}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ status: nextStatus }),
-        });
-        await loadSession();
+        const res = await apiFetch<{ ok: boolean; adminRegistrations?: RegistrationRecord[] }>(
+          token,
+          `/api/admin/registrations/${encodeURIComponent(registrationId)}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify({ status: nextStatus }),
+          }
+        );
+        if (Array.isArray(res.adminRegistrations)) {
+          setAdminRegistrations(res.adminRegistrations);
+        } else {
+          await loadSession();
+        }
         notify(
           'success',
           nextStatus === 'revoked'
@@ -930,35 +997,53 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: true };
       } catch (err) {
         handleServerError(err);
-        return { ok: false };
+        await loadSession().catch(() => {});
+        return {
+          ok: false,
+          message: err instanceof Error ? err.message : 'Gagal memperbarui status ID Registrasi.',
+        };
       } finally {
-        setPendingWrites((n) => Math.max(0, n - 1));
+        endWrite();
       }
     },
-    [handleServerError, isAdmin, loadSession, notify, user]
+    [beginWrite, endWrite, handleServerError, isAdmin, loadSession, notify, user]
   );
 
   const deleteRegistration = useCallback(
     async (registrationId: string): Promise<ActionResult> => {
       const token = sessionTokenRef.current;
-      if (!user || !isAdmin || !token) return { ok: false };
+      if (!user || !isAdmin || !token) {
+        return { ok: false, message: 'Hanya Admin yang dapat menghapus ID Registrasi.' };
+      }
 
-      setPendingWrites((n) => n + 1);
+      beginWrite();
       try {
-        await apiFetch(token, `/api/admin/registrations/${encodeURIComponent(registrationId)}`, {
-          method: 'DELETE',
-        });
-        await loadSession();
-        notify('success', `ID Registrasi ${registrationId} dihapus`);
+        const res = await apiFetch<{ ok: boolean; adminRegistrations?: RegistrationRecord[] }>(
+          token,
+          `/api/admin/registrations/${encodeURIComponent(registrationId)}`,
+          {
+            method: 'DELETE',
+          }
+        );
+        if (Array.isArray(res.adminRegistrations)) {
+          setAdminRegistrations(res.adminRegistrations);
+        } else {
+          await loadSession();
+        }
+        notify('success', `ID Registrasi ${registrationId} dihapus dari aplikasi & database`);
         return { ok: true };
       } catch (err) {
         handleServerError(err);
-        return { ok: false };
+        await loadSession().catch(() => {});
+        return {
+          ok: false,
+          message: err instanceof Error ? err.message : 'Gagal menghapus ID Registrasi dari database.',
+        };
       } finally {
-        setPendingWrites((n) => Math.max(0, n - 1));
+        endWrite();
       }
     },
-    [handleServerError, isAdmin, loadSession, notify, user]
+    [beginWrite, endWrite, handleServerError, isAdmin, loadSession, notify, user]
   );
 
   const resetRegistrationPassword = useCallback(
@@ -966,19 +1051,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       registrationId: string
     ): Promise<ActionResult & { registrationId?: string }> => {
       const token = sessionTokenRef.current;
-      if (!user || !isAdmin || !token) return { ok: false };
+      if (!user || !isAdmin || !token) {
+        return { ok: false, message: 'Hanya Admin yang dapat mereset password ID Registrasi.' };
+      }
 
-      setPendingWrites((n) => n + 1);
+      beginWrite();
       try {
         const res = await apiFetch<{
           ok: boolean;
           registrationId?: string;
           resetVersion?: number;
           workspacePreserved?: boolean;
+          adminRegistrations?: RegistrationRecord[];
         }>(token, `/api/admin/registrations/${encodeURIComponent(registrationId)}/reset`, {
           method: 'POST',
         });
-        await loadSession();
+        if (Array.isArray(res.adminRegistrations)) {
+          setAdminRegistrations(res.adminRegistrations);
+        } else {
+          await loadSession();
+        }
         const targetId = res.registrationId || registrationId;
         notify(
           'success',
@@ -990,19 +1082,23 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: true, registrationId: targetId };
       } catch (err) {
         handleServerError(err);
-        return { ok: false };
+        await loadSession().catch(() => {});
+        return {
+          ok: false,
+          message: err instanceof Error ? err.message : 'Gagal mereset password ID Registrasi.',
+        };
       } finally {
-        setPendingWrites((n) => Math.max(0, n - 1));
+        endWrite();
       }
     },
-    [handleServerError, isAdmin, loadSession, notify, user]
+    [beginWrite, endWrite, handleServerError, isAdmin, loadSession, notify, user]
   );
 
   const enqueueServerTask = useCallback(
     (task: (token: string) => Promise<void>) => {
       const token = sessionTokenRef.current;
       if (!token) return;
-      setPendingWrites((n) => n + 1);
+      beginWrite();
       writeChainRef.current = writeChainRef.current
         .then(() => {
           const activeToken = sessionTokenRef.current;
@@ -1018,15 +1114,28 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           }
         })
         .finally(() => {
-          setPendingWrites((n) => Math.max(0, n - 1));
+          endWrite();
         });
     },
-    [handleServerError, loadBusinessData]
+    [beginWrite, endWrite, handleServerError, loadBusinessData]
   );
 
   const commitOps = useCallback(
     (ops: ServerBatchOp[]) => {
       if (!user || !sessionTokenRef.current || ops.length === 0) return;
+      const isPureDeleteBatch = ops.every((op) => op.type === 'delete');
+      if (isPureDeleteBatch && ops.length > 400) {
+        enqueueServerTask(async (token) => {
+          for (let i = 0; i < ops.length; i += 400) {
+            const chunk = ops.slice(i, i + 400);
+            await apiFetch(token, '/api/data/commit', {
+              method: 'POST',
+              body: JSON.stringify({ ops: chunk }),
+            });
+          }
+        });
+        return;
+      }
       enqueueServerTask(async (token) => {
         await apiFetch(token, '/api/data/commit', {
           method: 'POST',
@@ -1461,7 +1570,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const totalHarga = saleItems.reduce((sum, i) => sum + i.subtotal, 0);
       const totalModal = saleItems.reduce((sum, i) => sum + i.hargaModal * i.qty, 0);
       const totalKeuntungan = totalHarga - totalModal;
-      const nowIso = input.tanggal ? new Date(input.tanggal).toISOString() : new Date().toISOString();
+      const nowIso = safeToIsoTimestamp(input.tanggal, new Date().toISOString());
       const dateOnly = nowIso.slice(0, 10);
       const saleId = generateId('sale');
       const nomorInvoice = generateDocNumber('INV');
@@ -1943,7 +2052,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         120,
         'Pelanggan Umum'
       );
-      const nowIso = input.tanggal ? new Date(input.tanggal).toISOString() : target.tanggal;
+      const nowIso = safeToIsoTimestamp(input.tanggal, target.tanggal);
       const dateOnly = nowIso.slice(0, 10);
       const cleanCatatan = clip(input.catatan, 300);
       const uid = user.uid;
@@ -2434,17 +2543,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const target = data.customers.find((c) => c.id === id);
       if (!target) return { ok: false };
 
+      const linkedDebtIds = new Set(
+        data.debtRecords.filter((d) => d.customerId === id).map((d) => d.id)
+      );
+      const ops: ServerBatchOp[] = [{ type: 'delete', col: 'customers', id }];
+      for (const debtId of linkedDebtIds) {
+        ops.push({ type: 'delete', col: 'debtRecords', id: debtId });
+      }
+
       setData((prev) => ({
         ...prev,
         lastUpdated: new Date().toISOString(),
         customers: prev.customers.filter((c) => c.id !== id),
+        debtRecords: prev.debtRecords.filter((d) => !linkedDebtIds.has(d.id)),
       }));
 
-      commitOps([{ type: 'delete', col: 'customers', id }]);
+      commitOps(ops);
       notify('success', 'Pelanggan dihapus', `${target.nama} telah dihapus.`);
       return { ok: true };
     },
-    [commitOps, data.customers, notify, user]
+    [commitOps, data.customers, data.debtRecords, notify, user]
   );
 
   const recordDebtTransaction = useCallback(
@@ -2858,7 +2976,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       const totalBiaya = purchaseItems.reduce((sum, i) => sum + i.subtotal, 0);
-      const nowIso = input.tanggal ? new Date(input.tanggal).toISOString() : new Date().toISOString();
+      const nowIso = safeToIsoTimestamp(input.tanggal, new Date().toISOString());
       const dateOnly = nowIso.slice(0, 10);
       const nomorPO = generateDocNumber('PO');
       const purchaseId = generateId('pur');
@@ -3058,7 +3176,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       const totalBiaya = nextItems.reduce((sum, i) => sum + i.subtotal, 0);
-      const nowIso = input.tanggal ? new Date(input.tanggal).toISOString() : target.tanggal;
+      const nowIso = safeToIsoTimestamp(input.tanggal, target.tanggal);
       const dateOnly = nowIso.slice(0, 10);
       const uid = user.uid;
       const cleanMetode = clip(input.metodePembayaran, 60, 'Tunai');
@@ -3821,6 +3939,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         hasLicenseAccess,
         accessGrant,
         adminRegistrations,
+        refreshRegistrations,
         createRegistrations,
         updateRegistrationStatus,
         resetRegistrationPassword,
