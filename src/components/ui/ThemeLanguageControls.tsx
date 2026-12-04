@@ -3,7 +3,7 @@ import { Languages, Moon, Sun } from 'lucide-react';
 import { usePreferences } from '../../context/PreferencesContext';
 
 interface ThemeLanguageControlsProps {
-  variant?: 'header' | 'auth' | 'card';
+  variant?: 'header' | 'auth' | 'card' | 'profile';
 }
 
 export const ThemeLanguageControls: React.FC<ThemeLanguageControlsProps> = ({
@@ -11,6 +11,80 @@ export const ThemeLanguageControls: React.FC<ThemeLanguageControlsProps> = ({
 }) => {
   const { theme, language, setTheme, toggleTheme, setLanguage, toggleLanguage, t } =
     usePreferences();
+
+  if (variant === 'profile') {
+    return (
+      <div className="p-2.5 rounded-[12px] bg-[#F7F8FC] border border-[#E8EBF2] space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#5D677B]">
+            <Languages className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
+            <span>{t('Bahasa', 'Language')}</span>
+          </span>
+          <div className="inline-flex items-center p-0.5 rounded-lg bg-white border border-[#DCE5DF]">
+            <button
+              type="button"
+              onClick={() => setLanguage('id')}
+              className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                language === 'id'
+                  ? 'bg-[#15803D] text-white'
+                  : 'text-[#5D677B] hover:text-[#182230]'
+              }`}
+            >
+              ID
+            </button>
+            <button
+              type="button"
+              onClick={() => setLanguage('en')}
+              className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                language === 'en'
+                  ? 'bg-[#15803D] text-white'
+                  : 'text-[#5D677B] hover:text-[#182230]'
+              }`}
+            >
+              EN
+            </button>
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-[#E8EBF2] flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#5D677B]">
+            {theme === 'dark' ? (
+              <Moon className="w-3.5 h-3.5 text-[#FBBF24] shrink-0" />
+            ) : (
+              <Sun className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
+            )}
+            <span>{t('Tema', 'Theme')}</span>
+          </span>
+          <div className="inline-flex items-center p-0.5 rounded-lg bg-white border border-[#DCE5DF]">
+            <button
+              type="button"
+              onClick={() => setTheme('light')}
+              className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                theme === 'light'
+                  ? 'bg-[#15803D] text-white'
+                  : 'text-[#5D677B] hover:text-[#182230]'
+              }`}
+            >
+              <Sun className="w-3 h-3 shrink-0" />
+              <span>{t('Terang', 'Light')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTheme('dark')}
+              className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                theme === 'dark'
+                  ? 'bg-[#15803D] text-white'
+                  : 'text-[#5D677B] hover:text-[#182230]'
+              }`}
+            >
+              <Moon className="w-3 h-3 shrink-0" />
+              <span>{t('Gelap', 'Dark')}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (variant === 'card') {
     return (

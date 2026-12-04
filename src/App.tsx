@@ -4,7 +4,6 @@ import { PreferencesProvider, usePreferences } from './context/PreferencesContex
 import { StoreProvider, useStore } from './context/StoreContext';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopHeader } from './components/layout/TopHeader';
-import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { ToastContainer } from './components/ui/ToastContainer';
 import { OfflineIndicator } from './components/ui/OfflineIndicator';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -21,6 +20,7 @@ import { OrdersCalendarPage } from './pages/OrdersCalendarPage';
 import { NotesPage } from './pages/NotesPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsBackupPage } from './pages/SettingsBackupPage';
+import { HelpPage } from './pages/HelpPage';
 import { LicenseAdminPage } from './pages/LicenseAdminPage';
 
 const UsahaKuShell: React.FC = () => {
@@ -157,6 +157,8 @@ const UsahaKuShell: React.FC = () => {
         return <NotesPage />;
       case 'laporan':
         return <ReportsPage />;
+      case 'bantuan':
+        return <HelpPage />;
       case 'pengaturan':
         return <SettingsBackupPage />;
       case 'lisensi':
@@ -183,7 +185,7 @@ const UsahaKuShell: React.FC = () => {
             onQuickSale={handleQuickSale}
           />
 
-          <main className="flex-1 p-4 lg:p-6 pb-20 lg:pb-8 max-w-[1440px] w-full mx-auto">
+          <main className="flex-1 p-4 lg:p-6 pb-6 lg:pb-8 max-w-[1440px] w-full mx-auto">
             {renderPage()}
           </main>
 
@@ -203,7 +205,6 @@ const UsahaKuShell: React.FC = () => {
         </div>
       </div>
 
-      <MobileBottomNav onOpenDrawer={() => setMobileMenuOpen(true)} />
       <ToastContainer />
     </div>
   );

@@ -17,6 +17,7 @@ import {
   ChevronRight,
   KeyRound,
   StickyNote,
+  Headset,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { usePreferences } from '../../context/PreferencesContext';
@@ -69,7 +70,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     labelId: 'LAINNYA',
     labelEn: 'OTHER',
-    items: [{ key: 'pengaturan', titleId: 'Pengaturan', titleEn: 'Settings', icon: Settings }],
+    items: [
+      { key: 'bantuan', titleId: 'Bantuan', titleEn: 'Help & Support', icon: Headset },
+      { key: 'pengaturan', titleId: 'Pengaturan', titleEn: 'Settings', icon: Settings },
+    ],
   },
 ];
 

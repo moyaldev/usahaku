@@ -20,6 +20,7 @@ import { AuthPublicStatus, RememberedLoginEntry } from '../../types/business';
 import { normalizeRegistrationId } from '../../utils/licenseUtils';
 import { PWAInstallButton } from '../ui/PWAInstallButton';
 import { ThemeLanguageControls } from '../ui/ThemeLanguageControls';
+import { LoginSupportWidget } from '../support/LoginSupportWidget';
 
 type LoginMode = 'login' | 'register' | 'admin_setup';
 
@@ -540,6 +541,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           </div>
         </div>
       </div>
+
+      <LoginSupportWidget />
     </div>
   );
 };

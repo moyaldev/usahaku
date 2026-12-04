@@ -15,6 +15,7 @@ import {
   Users,
   X,
   KeyRound,
+  Headset,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { usePreferences } from '../../context/PreferencesContext';
@@ -45,6 +46,7 @@ const PAGE_META: Record<
   keuangan: { titleId: 'Keuangan & Arus Kas', titleEn: 'Finance & Cashflow', groupId: 'KEUANGAN', groupEn: 'FINANCE' },
   kalkulator: { titleId: 'Kalkulator Harga', titleEn: 'Pricing Calculator', groupId: 'KEUANGAN', groupEn: 'FINANCE' },
   laporan: { titleId: 'Laporan & Analisis', titleEn: 'Reports & Analytics', groupId: 'ANALITIK', groupEn: 'ANALYTICS' },
+  bantuan: { titleId: 'Layanan & Bantuan', titleEn: 'Help & Support', groupId: 'LAINNYA', groupEn: 'OTHER' },
   pengaturan: { titleId: 'Pengaturan Usaha', titleEn: 'Business Settings', groupId: 'LAINNYA', groupEn: 'OTHER' },
   lisensi: { titleId: 'Nomor Registrasi', titleEn: 'Registration IDs', groupId: 'ADMIN SISTEM', groupEn: 'SYSTEM ADMIN' },
 };
@@ -290,9 +292,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           )}
         </div>
 
-        {/* Language & Theme Toggles */}
-        <ThemeLanguageControls variant="header" />
-
         {/* PWA Install Action */}
         <PWAInstallButton variant="header" />
 
@@ -417,7 +416,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 mt-2 w-64 bg-white border border-[#DCE5DF] rounded-2xl shadow-[0_16px_40px_rgba(15,61,46,0.14)] overflow-hidden z-50">
+            <div className="absolute right-0 mt-2 w-72 bg-white border border-[#DCE5DF] rounded-2xl shadow-[0_16px_40px_rgba(15,61,46,0.14)] overflow-hidden z-50">
               <div className="px-4 py-3 bg-[#F8FBF9] border-b border-[#E6EBE8] flex items-center gap-3">
                 <ProfileAvatar
                   avatarUrl={data.profile.avatarUrl}
@@ -437,6 +436,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                       : t('Terhubung ke Cloud', 'Connected to Cloud')}
                   </p>
                 </div>
+              </div>
+              <div className="px-2.5 pt-2.5">
+                <ThemeLanguageControls variant="profile" />
               </div>
               <div className="p-1.5 space-y-0.5">
                 <button
@@ -493,6 +495,17 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 >
                   <StickyNote className="w-4 h-4 text-[#5D677B]" />
                   <span>{t('Catatan Usaha', 'Business Notes')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePage('bantuan');
+                    setProfileOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#182230] hover:bg-[#F2F4FA] rounded-[8px] transition-colors"
+                >
+                  <Headset className="w-4 h-4 text-[#5D677B]" />
+                  <span>{t('Layanan & Bantuan', 'Help & Support')}</span>
                 </button>
                 {isAdmin && (
                   <button

@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   CalendarClock,
+  Headset,
   Lightbulb,
   Package,
   Plus,
@@ -183,6 +184,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onOpenNewSale }) =
             className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white bg-[#0F3D2E]/40 border border-white/25 hover:bg-[#0F3D2E]/60 rounded-xl transition-colors whitespace-nowrap shrink-0"
           >
             <span>{t('Kelola Produk', 'Manage Products')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePage('bantuan')}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white bg-[#0F3D2E]/40 border border-white/25 hover:bg-[#0F3D2E]/60 rounded-xl transition-colors whitespace-nowrap shrink-0"
+          >
+            <Headset className="w-4 h-4 shrink-0" />
+            <span>{t('Bantuan', 'Help')}</span>
           </button>
         </div>
       </section>

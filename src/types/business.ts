@@ -10,6 +10,7 @@ export type PageKey =
   | 'pesanan'
   | 'catatan'
   | 'laporan'
+  | 'bantuan'
   | 'pengaturan'
   | 'lisensi';
 
