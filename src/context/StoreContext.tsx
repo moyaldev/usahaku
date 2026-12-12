@@ -49,6 +49,27 @@ import {
   sanitizeSafeUrl,
   validateBackupDataset,
 } from '../utils/security';
+import {
+  DirectBackendError,
+  DirectSessionState,
+  bootstrapBusinessDataDirect,
+  changePasswordDirect,
+  commitOpsDirect,
+  createRegistrationsDirect,
+  deleteAllBusinessDataDirect,
+  deleteRegistrationDirect,
+  getDirectAuthStatus,
+  importBusinessDataDirect,
+  loadBusinessDataDirect,
+  loginDirect,
+  logoutDirect,
+  refreshDirectSession,
+  registerDirect,
+  resetRegistrationPasswordDirect,
+  resumeDirectSession,
+  setupFirstAdminDirect,
+  updateRegistrationStatusDirect,
+} from '../services/directFirebaseBackend';
 
 interface ActionResult {
   ok: boolean;
@@ -405,6 +426,9 @@ async function apiFetch<T>(
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Opaque session token held exclusively in React memory (never localStorage/sessionStorage)
   const sessionTokenRef = useRef<string | null>(null);
+  const backendModeRef = useRef<'server' | 'firebase'>('server');
+  const directWorkspaceUidRef = useRef<string>('');
+  const directResetVersionRef = useRef<number>(0);
   const writeChainRef = useRef<Promise<void>>(Promise.resolve());
   const pendingWritesRef = useRef<number>(0);
   const lastFocusRefreshRef = useRef<number>(0);
@@ -468,6 +492,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const resetClientSession = useCallback(() => {
     sessionTokenRef.current = null;
+    directWorkspaceUidRef.current = '';
+    directResetVersionRef.current = 0;
     setUser(null);
     setIsAdmin(false);
     setAccessGrant(null);
@@ -477,13 +503,38 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setSyncLoading(false);
   }, []);
 
+  const applyDirectSession = useCallback((state: DirectSessionState) => {
+    sessionTokenRef.current = state.user.uid;
+    directWorkspaceUidRef.current = state.workspaceUid;
+    directResetVersionRef.current = state.resetVersion;
+    setUser(state.user);
+    setIsAdmin(state.isAdmin);
+    setAccessGrant(state.accessGrant);
+    setAdminRegistrations(state.adminRegistrations);
+    setAuthError(null);
+  }, []);
+
   const handleServerError = useCallback(
     (err: unknown, silent = false) => {
-      if (err instanceof ApiRequestError && (err.status === 429 || err.code === 'QUOTA_EXCEEDED')) {
+      if (
+        (err instanceof ApiRequestError || err instanceof DirectBackendError) &&
+        (err.status === 429 || err.code === 'QUOTA_EXCEEDED')
+      ) {
         setFatalError(new Error(err.message));
         return;
       }
-      if (err instanceof ApiRequestError && err.status === 401) {
+      if (
+        err instanceof Error &&
+        err.message.startsWith('{"error":') &&
+        err.message.includes('"operationType"')
+      ) {
+        setFatalError(err);
+        return;
+      }
+      if (
+        (err instanceof ApiRequestError || err instanceof DirectBackendError) &&
+        err.status === 401
+      ) {
         resetClientSession();
         setAuthError(err.message || 'Sesi Anda telah berakhir. Silakan masuk kembali.');
         return;
@@ -498,6 +549,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const refreshAuthStatus = useCallback(async () => {
     try {
+      if (backendModeRef.current === 'firebase') {
+        const directStatus = await getDirectAuthStatus();
+        setAuthStatus(directStatus);
+        return;
+      }
       const status = await apiFetch<AuthPublicStatus>(null, '/api/auth/status');
       setAuthStatus({
         adminConfigured: Boolean(status.adminConfigured),
@@ -539,6 +595,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const loadSession = useCallback(async (): Promise<SessionPayload | null> => {
     const token = sessionTokenRef.current;
     if (!token) return null;
+    if (backendModeRef.current === 'firebase') {
+      const directState = await refreshDirectSession();
+      if (!directState) return null;
+      applyDirectSession(directState);
+      return {
+        user: directState.user,
+        isAdmin: directState.isAdmin,
+        accessGrant: directState.accessGrant,
+        adminRegistrations: directState.adminRegistrations,
+      };
+    }
     const session = await apiFetch<SessionPayload>(token, '/api/session');
     if (session.user) {
       setUser(session.user);
@@ -549,34 +616,83 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       Array.isArray(session.adminRegistrations) ? session.adminRegistrations : []
     );
     return session;
-  }, []);
+  }, [applyDirectSession]);
 
-  // Initialize auth status and auto-resume active HttpOnly cookie session on mount
+  // Detect backend availability (Express server vs static GitHub Pages -> Direct Firebase) and resume session
   useEffect(() => {
     let cancelled = false;
     const init = async () => {
-      await Promise.all([
-        refreshAuthStatus(),
-        (async () => {
-          try {
-            const resume = await apiFetch<ResumeResponsePayload>(null, '/api/auth/resume');
-            if (!cancelled && resume.authenticated && resume.token && resume.user) {
-              sessionTokenRef.current = resume.token;
-              setUser(resume.user);
-              setIsAdmin(Boolean(resume.user.isAdmin));
-              setAuthError(null);
-              await loadSession();
-              if (resume.rememberMe !== false) {
-                recordRecentLogin(resume.user);
+      const host = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
+      const forceDirect =
+        import.meta.env.VITE_FIREBASE_DIRECT_MODE === 'true' ||
+        host.endsWith('.github.io') ||
+        (typeof window !== 'undefined' && window.location.protocol === 'file:');
+
+      let useFirebaseDirect = forceDirect;
+      if (!useFirebaseDirect) {
+        try {
+          const probeRes = await fetch('/api/auth/status', {
+            cache: 'no-store',
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'UsahaKu-SPA' },
+          });
+          const ct = (probeRes.headers.get('content-type') || '').toLowerCase();
+          if (probeRes.ok && ct.includes('application/json')) {
+            const parsed = (await probeRes.json()) as Partial<AuthPublicStatus>;
+            if (typeof parsed.adminIdHint === 'string') {
+              if (!cancelled) {
+                setAuthStatus({
+                  adminConfigured: Boolean(parsed.adminConfigured),
+                  envAdminPasscodeSet: Boolean(parsed.envAdminPasscodeSet),
+                  adminIdHint: parsed.adminIdHint || 'ADMIN',
+                });
               }
+            } else {
+              useFirebaseDirect = true;
             }
-          } catch {
-            if (!cancelled) {
-              resetClientSession();
+          } else {
+            useFirebaseDirect = true;
+          }
+        } catch {
+          useFirebaseDirect = true;
+        }
+      }
+
+      backendModeRef.current = useFirebaseDirect ? 'firebase' : 'server';
+
+      if (useFirebaseDirect) {
+        await refreshAuthStatus();
+        try {
+          const directState = await resumeDirectSession();
+          if (!cancelled && directState) {
+            applyDirectSession(directState);
+            recordRecentLogin(directState.user);
+          }
+        } catch {
+          if (!cancelled) {
+            resetClientSession();
+          }
+        }
+      } else {
+        try {
+          const resume = await apiFetch<ResumeResponsePayload>(null, '/api/auth/resume');
+          if (!cancelled && resume.authenticated && resume.token && resume.user) {
+            sessionTokenRef.current = resume.token;
+            setUser(resume.user);
+            setIsAdmin(Boolean(resume.user.isAdmin));
+            setAuthError(null);
+            await loadSession();
+            if (resume.rememberMe !== false) {
+              recordRecentLogin(resume.user);
             }
           }
-        })(),
-      ]);
+        } catch {
+          if (!cancelled) {
+            resetClientSession();
+          }
+        }
+      }
+
       if (!cancelled) {
         setAuthLoading(false);
       }
@@ -585,11 +701,71 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => {
       cancelled = true;
     };
-  }, [loadSession, recordRecentLogin, refreshAuthStatus, resetClientSession]);
+  }, [applyDirectSession, loadSession, recordRecentLogin, refreshAuthStatus, resetClientSession]);
 
   const loadBusinessData = useCallback(async (): Promise<void> => {
     const token = sessionTokenRef.current;
     if (!token) return;
+
+    if (backendModeRef.current === 'firebase') {
+      const dataUid = directWorkspaceUidRef.current || token;
+      const fallbackName = user?.displayName || 'Pemilik Usaha';
+      const res = await loadBusinessDataDirect(dataUid, fallbackName);
+      if (res.profileExists && res.data) {
+        setData({
+          ...res.data,
+          notes: Array.isArray(res.data.notes) ? res.data.notes : [],
+        });
+        return;
+      }
+
+      let localCandidate: UsahaKuData | null = null;
+      try {
+        const rawLocal = localStorage.getItem(STORAGE_KEY);
+        if (rawLocal) {
+          const parsed = validateBackupDataset(rawLocal);
+          const hasRecords =
+            (parsed?.products?.length || 0) > 0 ||
+            (parsed?.sales?.length || 0) > 0 ||
+            (parsed?.customers?.length || 0) > 0 ||
+            (parsed?.suppliers?.length || 0) > 0 ||
+            (parsed?.finance?.length || 0) > 0 ||
+            (parsed?.orders?.length || 0) > 0 ||
+            (parsed?.notes?.length || 0) > 0 ||
+            (parsed?.profile?.namaUsaha && parsed.profile.namaUsaha !== 'Usaha Saya');
+          if (hasRecords) {
+            localCandidate = parsed;
+          }
+        }
+      } catch {
+        localCandidate = null;
+      }
+
+      await bootstrapBusinessDataDirect(dataUid, fallbackName, localCandidate);
+
+      if (localCandidate) {
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+        notify(
+          'success',
+          'Data lokal tersinkronkan ke cloud',
+          'Catatan Anda sebelumnya kini tersimpan aman di akun UsahaKu Anda.'
+        );
+      }
+
+      const fresh = await loadBusinessDataDirect(dataUid, fallbackName);
+      if (fresh.data) {
+        setData({
+          ...fresh.data,
+          notes: Array.isArray(fresh.data.notes) ? fresh.data.notes : [],
+        });
+      }
+      return;
+    }
+
     const res = await apiFetch<DataPayload>(token, '/api/data');
     if (res.profileExists && res.data) {
       setData({
@@ -647,7 +823,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         notes: Array.isArray(fresh.data.notes) ? fresh.data.notes : [],
       });
     }
-  }, [notify]);
+  }, [notify, user?.displayName]);
 
   // Effect: Load Business Data Once Authenticated Session Is Active
   useEffect(() => {
@@ -738,6 +914,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setAuthSubmitting(true);
       setAuthError(null);
       try {
+        if (backendModeRef.current === 'firebase') {
+          const state = await loginDirect(registrationId, password, rememberMe);
+          applyDirectSession(state);
+          if (rememberMe) {
+            recordRecentLogin(state.user);
+          }
+          notify(
+            'success',
+            'Berhasil Masuk',
+            `Selamat datang, ${state.user.displayName || registrationId}.`
+          );
+          return { ok: true };
+        }
         const res = await apiFetch<AuthResponsePayload>(null, '/api/auth/login', {
           method: 'POST',
           body: JSON.stringify({ registrationId, password, rememberMe }),
@@ -753,7 +942,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setAuthSubmitting(false);
       }
     },
-    [establishSessionFromAuth, notify]
+    [applyDirectSession, establishSessionFromAuth, notify, recordRecentLogin]
   );
 
   const registerWithRegistration = useCallback(
@@ -773,6 +962,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setAuthSubmitting(true);
       setAuthError(null);
       try {
+        if (backendModeRef.current === 'firebase') {
+          const state = await registerDirect(registrationId, password, rememberMe);
+          applyDirectSession(state);
+          if (rememberMe) {
+            recordRecentLogin(state.user);
+          }
+          notify(
+            'success',
+            'Password Berhasil Dibuat & Akun Aktif!',
+            `ID Registrasi ${registrationId} kini aktif.`
+          );
+          return { ok: true };
+        }
         const res = await apiFetch<AuthResponsePayload>(null, '/api/auth/register', {
           method: 'POST',
           body: JSON.stringify({ registrationId, password, rememberMe }),
@@ -792,7 +994,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setAuthSubmitting(false);
       }
     },
-    [establishSessionFromAuth, notify]
+    [applyDirectSession, establishSessionFromAuth, notify, recordRecentLogin]
   );
 
   const setupFirstAdmin = useCallback(
@@ -807,6 +1009,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setAuthSubmitting(true);
       setAuthError(null);
       try {
+        if (backendModeRef.current === 'firebase') {
+          const state = await setupFirstAdminDirect(registrationId, password, rememberMe);
+          applyDirectSession(state);
+          await refreshAuthStatus();
+          if (rememberMe) {
+            recordRecentLogin(state.user);
+          }
+          notify(
+            'success',
+            'Akun Admin Aktif',
+            'Anda kini dapat membuat dan mengelola nomor registrasi pengguna.'
+          );
+          return { ok: true };
+        }
         const res = await apiFetch<AuthResponsePayload>(null, '/api/auth/admin-setup', {
           method: 'POST',
           body: JSON.stringify({ registrationId, password, rememberMe }),
@@ -818,7 +1034,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Gagal menyiapkan akun Admin.';
         setAuthError(msg);
-        if (err instanceof ApiRequestError && err.status === 409) {
+        if (
+          (err instanceof ApiRequestError || err instanceof DirectBackendError) &&
+          err.status === 409
+        ) {
           await refreshAuthStatus();
         }
         return { ok: false, message: msg };
@@ -826,7 +1045,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setAuthSubmitting(false);
       }
     },
-    [authStatus.adminIdHint, establishSessionFromAuth, notify, refreshAuthStatus]
+    [
+      applyDirectSession,
+      authStatus.adminIdHint,
+      establishSessionFromAuth,
+      notify,
+      recordRecentLogin,
+      refreshAuthStatus,
+    ]
   );
 
   const changePassword = useCallback(
@@ -844,6 +1070,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       beginWrite();
       try {
+        if (backendModeRef.current === 'firebase') {
+          await changePasswordDirect(currentPassword, newPassword, {
+            registrationId: user.registrationId,
+            isAdmin,
+            resetVersion: directResetVersionRef.current,
+          });
+          notify(
+            'success',
+            'Password Berhasil Diperbarui',
+            'Gunakan password baru untuk login berikutnya.'
+          );
+          return { ok: true };
+        }
         const res = await apiFetch<{ ok: boolean; token?: string }>(
           token,
           '/api/auth/change-password',
@@ -865,14 +1104,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         endWrite();
       }
     },
-    [beginWrite, endWrite, notify, user]
+    [beginWrite, endWrite, isAdmin, notify, user]
   );
 
   const logout = useCallback(async () => {
     await writeChainRef.current.catch(() => {});
     const token = sessionTokenRef.current;
     try {
-      await apiFetch(token, '/api/auth/logout', { method: 'POST' });
+      if (backendModeRef.current === 'firebase') {
+        await logoutDirect();
+      } else {
+        await apiFetch(token, '/api/auth/logout', { method: 'POST' });
+      }
     } catch {
       // ignore network failure on logout
     } finally {
@@ -924,6 +1167,23 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       beginWrite();
       try {
+        if (backendModeRef.current === 'firebase') {
+          const directRes = await createRegistrationsDirect({
+            customRegistrationId: customRegistrationId
+              ? normalizeRegistrationId(customRegistrationId)
+              : undefined,
+            count,
+            plan,
+            buyerLabel,
+          });
+          setAdminRegistrations(directRes.adminRegistrations);
+          notify(
+            'success',
+            `${directRes.registrationIds.length} ID Registrasi berhasil dibuat`,
+            'Bagikan ID Registrasi ini ke pelanggan agar mereka dapat membuat password sendiri.'
+          );
+          return { ok: true, registrationIds: directRes.registrationIds };
+        }
         const res = await apiFetch<{
           ok: boolean;
           registrationIds?: string[];
@@ -975,6 +1235,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       beginWrite();
       try {
+        if (backendModeRef.current === 'firebase') {
+          const updatedList = await updateRegistrationStatusDirect(registrationId, nextStatus);
+          setAdminRegistrations(updatedList);
+          notify(
+            'success',
+            nextStatus === 'revoked'
+              ? `Akses ID ${registrationId} dinonaktifkan`
+              : `Akses ID ${registrationId} diaktifkan kembali`
+          );
+          return { ok: true };
+        }
         const res = await apiFetch<{ ok: boolean; adminRegistrations?: RegistrationRecord[] }>(
           token,
           `/api/admin/registrations/${encodeURIComponent(registrationId)}`,
@@ -1018,6 +1289,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       beginWrite();
       try {
+        if (backendModeRef.current === 'firebase') {
+          const updatedList = await deleteRegistrationDirect(registrationId);
+          setAdminRegistrations(updatedList);
+          notify('success', `ID Registrasi ${registrationId} dihapus dari aplikasi & database`);
+          return { ok: true };
+        }
         const res = await apiFetch<{ ok: boolean; adminRegistrations?: RegistrationRecord[] }>(
           token,
           `/api/admin/registrations/${encodeURIComponent(registrationId)}`,
@@ -1057,6 +1334,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       beginWrite();
       try {
+        if (backendModeRef.current === 'firebase') {
+          const directRes = await resetRegistrationPasswordDirect(registrationId);
+          setAdminRegistrations(directRes.adminRegistrations);
+          notify(
+            'success',
+            'Password Berhasil Direset',
+            directRes.workspacePreserved
+              ? `Password lama dinonaktifkan. Pelanggan tetap memakai ID Registrasi "${directRes.registrationId}" di tab "Buat Password" untuk membuat password baru — seluruh data usaha lama tetap aman dan otomatis terhubung.`
+              : `ID Registrasi "${directRes.registrationId}" siap digunakan kembali di tab "Buat Password" untuk membuat password baru.`
+          );
+          return { ok: true, registrationId: directRes.registrationId };
+        }
         const res = await apiFetch<{
           ok: boolean;
           registrationId?: string;
@@ -1123,6 +1412,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const commitOps = useCallback(
     (ops: ServerBatchOp[]) => {
       if (!user || !sessionTokenRef.current || ops.length === 0) return;
+      if (backendModeRef.current === 'firebase') {
+        const dataUid = directWorkspaceUidRef.current || user.uid;
+        enqueueServerTask(async () => {
+          await commitOpsDirect(dataUid, ops);
+        });
+        return;
+      }
       const isPureDeleteBatch = ops.every((op) => op.type === 'delete');
       if (isPureDeleteBatch && ops.length > 400) {
         enqueueServerTask(async (token) => {
@@ -3874,10 +4170,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
 
         enqueueServerTask(async (token) => {
-          await apiFetch(token, '/api/data/import', {
-            method: 'POST',
-            body: JSON.stringify({ dataset: parsed }),
-          });
+          if (backendModeRef.current === 'firebase') {
+            const dataUid = directWorkspaceUidRef.current || user.uid;
+            await importBusinessDataDirect(dataUid, user.displayName || 'Pemilik Usaha', parsed);
+          } else {
+            await apiFetch(token, '/api/data/import', {
+              method: 'POST',
+              body: JSON.stringify({ dataset: parsed }),
+            });
+          }
           await loadBusinessData();
         });
 
@@ -3911,7 +4212,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }));
 
     enqueueServerTask(async (token) => {
-      await apiFetch(token, '/api/data/all', { method: 'DELETE' });
+      if (backendModeRef.current === 'firebase') {
+        const dataUid = directWorkspaceUidRef.current || user.uid;
+        await deleteAllBusinessDataDirect(dataUid);
+      } else {
+        await apiFetch(token, '/api/data/all', { method: 'DELETE' });
+      }
     });
 
     notify('warning', 'Seluruh data transaksi dan produk telah dikosongkan dari cloud');

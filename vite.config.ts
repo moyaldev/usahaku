@@ -26,7 +26,7 @@ export default defineConfig(({command}) => {
           cleanupOutdatedCaches: true,
         },
         manifest: {
-          id: '/',
+          id: command === 'build' ? './' : '/',
           name: 'UsahaKu — Manajemen Usaha UMKM',
           short_name: 'UsahaKu',
           description:
@@ -35,8 +35,8 @@ export default defineConfig(({command}) => {
           background_color: '#F7F8FC',
           display: 'standalone',
           orientation: 'portrait-primary',
-          scope: '/',
-          start_url: '/',
+          scope: command === 'build' ? './' : '/',
+          start_url: command === 'build' ? './' : '/',
           lang: 'id',
           icons: [
             {
