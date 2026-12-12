@@ -65,6 +65,7 @@ export interface DirectSessionState {
   workspaceUid: string;
   resetVersion: number;
   isAdmin: boolean;
+  envAdminPasscodeManaged?: boolean;
   accessGrant: AccessGrantRecord | null;
   adminRegistrations: RegistrationRecord[];
 }
@@ -89,6 +90,8 @@ export class DirectBackendError extends Error {
 
 const ADMIN_REG_ID =
   normalizeRegistrationId(import.meta.env.VITE_ADMIN_REGISTRATION_ID || 'ADMIN') || 'ADMIN';
+const ADMIN_ID_CACHE_KEY = 'usahaku_admin_id_v1';
+const ADMIN_ENV_MANAGED_CACHE_KEY = 'usahaku_admin_env_v1';
 const RESET_VERSION_CACHE_KEY = 'usahaku_reg_ver_v1';
 const VALID_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
 const VALID_REG_ID_RE = /^[A-Z0-9_-]{4,64}$/;
@@ -183,6 +186,48 @@ function deleteCachedResetVersion(regId: string): void {
 
 const ADMIN_SETUP_HINT_DEFAULT = true;
 
+function getCachedAdminRegId(): string | null {
+  try {
+    const raw = localStorage.getItem(ADMIN_ID_CACHE_KEY);
+    if (!raw) return null;
+    const norm = normalizeRegistrationId(raw);
+    return VALID_REG_ID_RE.test(norm) ? norm : null;
+  } catch {
+    return null;
+  }
+}
+
+function setCachedAdminRegId(regId: string): void {
+  try {
+    const norm = normalizeRegistrationId(regId);
+    if (VALID_REG_ID_RE.test(norm)) {
+      localStorage.setItem(ADMIN_ID_CACHE_KEY, norm);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function getCachedAdminEnvManaged(): boolean {
+  try {
+    return localStorage.getItem(ADMIN_ENV_MANAGED_CACHE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setCachedAdminEnvManaged(managed: boolean): void {
+  try {
+    if (managed) {
+      localStorage.setItem(ADMIN_ENV_MANAGED_CACHE_KEY, '1');
+    } else {
+      localStorage.removeItem(ADMIN_ENV_MANAGED_CACHE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 async function sha256Hex(message: string): Promise<string> {
   const bytes = new TextEncoder().encode(message);
   const digest = await crypto.subtle.digest('SHA-256', bytes);
@@ -217,9 +262,26 @@ async function customerSyntheticEmail(regId: string, resetVersion = 0): Promise<
   return `reg.${hex.slice(0, 32)}@users.usahaku.local`;
 }
 
-async function adminSyntheticEmail(): Promise<string> {
-  const hex = await sha256Hex(`admin:${fbConfig.projectId}:${ADMIN_REG_ID}`);
+async function adminSyntheticEmail(regId = ADMIN_REG_ID): Promise<string> {
+  const normalized = normalizeRegistrationId(regId) || ADMIN_REG_ID;
+  const hex = await sha256Hex(`admin:${fbConfig.projectId}:${normalized}`);
   return `adm.${hex.slice(0, 32)}@admin.usahaku.local`;
+}
+
+async function deriveEnvAdminFbPasswordClient(regId: string, passcode: string): Promise<string> {
+  const normalized = normalizeRegistrationId(regId) || ADMIN_REG_ID;
+  const hex = await sha256Hex(`adm_fb_pw_v1:${fbConfig.projectId}:${normalized}:${passcode}`);
+  return hex.slice(0, 48);
+}
+
+function isInvalidAuthCredError(err: unknown): boolean {
+  const code = getFirebaseErrorCode(err);
+  return (
+    code.includes('invalid-credential') ||
+    code.includes('wrong-password') ||
+    code.includes('user-not-found') ||
+    code.includes('invalid-email')
+  );
 }
 
 function clip(val: unknown, maxLen: number, fallback = ''): string {
@@ -449,8 +511,8 @@ export async function getDirectAuthStatus(): Promise<AuthPublicStatus> {
   void testConnection();
   return {
     adminConfigured: ADMIN_SETUP_HINT_DEFAULT,
-    envAdminPasscodeSet: false,
-    adminIdHint: ADMIN_REG_ID,
+    envAdminPasscodeSet: getCachedAdminEnvManaged(),
+    adminIdHint: getCachedAdminRegId() || ADMIN_REG_ID,
   };
 }
 
@@ -510,17 +572,31 @@ async function resolveSessionFromFirebaseUser(
   }
 
   if (adminSnap?.exists() && adminSnap.data()?.role === 'admin') {
+    let resolvedAdminRegId = getCachedAdminRegId() || ADMIN_REG_ID;
+    try {
+      const configSnap = await getDoc(doc(fbDb, 'adminConfig', 'setup'));
+      if (configSnap.exists()) {
+        const cfgReg = normalizeRegistrationId(String(configSnap.data()?.adminRegistrationId || ''));
+        if (VALID_REG_ID_RE.test(cfgReg)) {
+          resolvedAdminRegId = cfgReg;
+          setCachedAdminRegId(cfgReg);
+        }
+      }
+    } catch {
+      // ignore fallback to cached/default admin ID
+    }
     const adminRegistrations = await fetchDirectAdminRegistrations();
     return {
       user: {
         uid: fbUser.uid,
-        registrationId: ADMIN_REG_ID,
+        registrationId: resolvedAdminRegId,
         displayName: 'Admin UsahaKu',
         isAdmin: true,
       },
       workspaceUid: fbUser.uid,
       resetVersion: 0,
       isAdmin: true,
+      envAdminPasscodeManaged: getCachedAdminEnvManaged(),
       accessGrant: null,
       adminRegistrations,
     };
@@ -847,6 +923,70 @@ export async function registerDirect(
   }
 }
 
+async function tryAdminSignInForRegId(
+  regId: string,
+  password: string
+): Promise<DirectSessionState | null> {
+  const email = await adminSyntheticEmail(regId);
+  const derivedPassword = await deriveEnvAdminFbPasswordClient(regId, password);
+  let cred;
+  let envManaged = true;
+
+  try {
+    cred = await signInWithEmailAndPassword(fbAuth, email, derivedPassword);
+  } catch (derivedErr) {
+    if (!isInvalidAuthCredError(derivedErr)) {
+      throw derivedErr;
+    }
+    try {
+      cred = await signInWithEmailAndPassword(fbAuth, email, password);
+      envManaged = false;
+    } catch (plainErr) {
+      if (isInvalidAuthCredError(plainErr)) {
+        return null;
+      }
+      throw plainErr;
+    }
+  }
+
+  const adminSnap = await getDoc(doc(fbDb, 'admins', cred.user.uid));
+  if (!adminSnap.exists() || adminSnap.data()?.role !== 'admin') {
+    await signOut(fbAuth).catch(() => {});
+    throw new DirectBackendError(403, 'Akun ini tidak memiliki hak akses Admin.');
+  }
+
+  let resolvedRegId = regId;
+  try {
+    const configSnap = await getDoc(doc(fbDb, 'adminConfig', 'setup'));
+    if (configSnap.exists()) {
+      const cfgReg = normalizeRegistrationId(String(configSnap.data()?.adminRegistrationId || ''));
+      if (VALID_REG_ID_RE.test(cfgReg)) {
+        resolvedRegId = cfgReg;
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  setCachedAdminRegId(resolvedRegId);
+  setCachedAdminEnvManaged(envManaged);
+  const adminRegistrations = await fetchDirectAdminRegistrations();
+  return {
+    user: {
+      uid: cred.user.uid,
+      registrationId: resolvedRegId,
+      displayName: 'Admin UsahaKu',
+      isAdmin: true,
+    },
+    workspaceUid: cred.user.uid,
+    resetVersion: 0,
+    isAdmin: true,
+    envAdminPasscodeManaged: envManaged,
+    accessGrant: null,
+    adminRegistrations,
+  };
+}
+
 export async function loginDirect(
   rawRegId: string,
   password: string,
@@ -862,36 +1002,22 @@ export async function loginDirect(
     rememberMe ? browserLocalPersistence : browserSessionPersistence
   );
 
-  // Admin path
-  if (regId === ADMIN_REG_ID) {
+  // Known Admin ID fast-path
+  const cachedAdminId = getCachedAdminRegId();
+  if (regId === ADMIN_REG_ID || (cachedAdminId && regId === cachedAdminId)) {
     try {
-      const email = await adminSyntheticEmail();
-      const cred = await signInWithEmailAndPassword(fbAuth, email, password);
-      const adminSnap = await getDoc(doc(fbDb, 'admins', cred.user.uid));
-      if (!adminSnap.exists() || adminSnap.data()?.role !== 'admin') {
+      const adminState = await tryAdminSignInForRegId(regId, password);
+      if (!adminState) {
         await signOut(fbAuth).catch(() => {});
-        throw new DirectBackendError(403, 'Akun ini tidak memiliki hak akses Admin.');
+        throw new DirectBackendError(401, 'ID Registrasi atau password Admin salah.');
       }
-      const adminRegistrations = await fetchDirectAdminRegistrations();
-      return {
-        user: {
-          uid: cred.user.uid,
-          registrationId: ADMIN_REG_ID,
-          displayName: 'Admin UsahaKu',
-          isAdmin: true,
-        },
-        workspaceUid: cred.user.uid,
-        resetVersion: 0,
-        isAdmin: true,
-        accessGrant: null,
-        adminRegistrations,
-      };
+      return adminState;
     } catch (err) {
       throwMappedAuthError(err, 'ID Registrasi atau password Admin salah.');
     }
   }
 
-  // Customer path with resetVersion probing
+  // Customer path with resetVersion probing + automatic Admin ID fallback (for custom ADMIN_REGISTRATION_ID)
   type ProbeResult =
     | {
         kind: 'ok';
@@ -985,6 +1111,14 @@ export async function loginDirect(
         sawStaleCredential = true;
       }
 
+      // Check if this Registration ID is actually a custom Admin account (e.g. from AI Studio ADMIN_REGISTRATION_ID)
+      if (!sawStaleCredential && typeof cachedVersion !== 'number') {
+        const adminFallbackState = await tryAdminSignInForRegId(regId, password);
+        if (adminFallbackState) {
+          return adminFallbackState;
+        }
+      }
+
       const candidateVersions =
         typeof cachedVersion === 'number'
           ? [0, Math.min(1000, cachedVersion + 1), 1, 2, 3]
@@ -1069,9 +1203,16 @@ export async function changePasswordDirect(
     );
   }
 
+  if (ctx.isAdmin && getCachedAdminEnvManaged()) {
+    throw new DirectBackendError(
+      400,
+      'Password Admin dikelola melalui konfigurasi environment AI Studio (ADMIN_PASSCODE).'
+    );
+  }
+
   try {
     const email = ctx.isAdmin
-      ? await adminSyntheticEmail()
+      ? await adminSyntheticEmail(ctx.registrationId)
       : await customerSyntheticEmail(ctx.registrationId, ctx.resetVersion);
 
     const cred = await signInWithEmailAndPassword(fbAuth, email, currentPassword);
@@ -1115,8 +1256,13 @@ export async function createRegistrationsDirect(params: {
     : '';
   const newIds: string[] = [];
 
+  const knownAdminId = getCachedAdminRegId();
   if (customId) {
-    if (!VALID_REG_ID_RE.test(customId) || customId === ADMIN_REG_ID) {
+    if (
+      !VALID_REG_ID_RE.test(customId) ||
+      customId === ADMIN_REG_ID ||
+      (knownAdminId && customId === knownAdminId)
+    ) {
       throw new DirectBackendError(
         400,
         'ID Registrasi kustom harus 4-64 karakter (huruf/angka/tanda hubung) dan bukan ID Admin.'
@@ -1130,7 +1276,11 @@ export async function createRegistrationsDirect(params: {
     const count = Math.min(50, Math.max(1, Math.floor(Number(params.count) || 1)));
     while (newIds.length < count) {
       const candidate = generateRegistrationIdClient('REG');
-      if (!existingSet.has(candidate) && candidate !== ADMIN_REG_ID) {
+      if (
+        !existingSet.has(candidate) &&
+        candidate !== ADMIN_REG_ID &&
+        (!knownAdminId || candidate !== knownAdminId)
+      ) {
         existingSet.add(candidate);
         newIds.push(candidate);
       }

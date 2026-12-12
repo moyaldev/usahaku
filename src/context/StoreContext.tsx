@@ -511,6 +511,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setIsAdmin(state.isAdmin);
     setAccessGrant(state.accessGrant);
     setAdminRegistrations(state.adminRegistrations);
+    if (state.isAdmin) {
+      setAuthStatus((prev) => ({
+        ...prev,
+        adminConfigured: true,
+        envAdminPasscodeSet: Boolean(state.envAdminPasscodeManaged),
+        adminIdHint: state.user.registrationId || prev.adminIdHint,
+      }));
+    }
     setAuthError(null);
   }, []);
 
