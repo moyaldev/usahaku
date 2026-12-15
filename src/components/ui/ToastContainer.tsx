@@ -39,20 +39,20 @@ export const ToastContainer: React.FC = () => {
         return (
           <div
             key={toast.id}
-            className="pointer-events-auto flex items-start gap-3 bg-white border border-[#E8EBF2] rounded-[14px] p-3.5 shadow-[0_8px_24px_rgba(15,61,46,0.12)]"
+            className="pointer-events-auto flex items-start gap-3 bg-white border border-[#E9ECEF] rounded-[16px] p-3.5 shadow-[0_12px_32px_rgba(15,23,17,0.12)]"
           >
             {iconMap[toast.type]}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-[#182230]">{toast.title}</p>
+              <p className="text-sm font-semibold text-[#111827]">{toast.title}</p>
               {toast.description && (
-                <p className="text-xs text-[#5D677B] mt-0.5 leading-relaxed">{toast.description}</p>
+                <p className="text-xs text-[#6B7280] mt-0.5 leading-relaxed">{toast.description}</p>
               )}
             </div>
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
               aria-label="Tutup notifikasi"
-              className="p-1 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] rounded-[8px] transition-colors"
+              className="p-1 text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F3F5] rounded-[8px] transition-colors"
             >
               <X className="w-3.5 h-3.5" />
             </button>

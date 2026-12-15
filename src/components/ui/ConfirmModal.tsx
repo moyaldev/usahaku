@@ -40,14 +40,14 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         >
           <AlertTriangle className="w-5 h-5" />
         </div>
-        <p className="text-sm text-[#5D677B] leading-relaxed pt-0.5">{description}</p>
+        <p className="text-sm text-[#6B7280] leading-relaxed pt-0.5">{description}</p>
       </div>
 
-      <div className="mt-6 pt-4 border-t border-[#E6EBE8] flex items-center justify-end gap-2.5">
+      <div className="mt-6 pt-4 border-t border-[#E9ECEF] flex items-center justify-end gap-2.5">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 text-sm font-medium text-[#182230] bg-white border border-[#E6EBE8] rounded-xl hover:bg-[#F4F8F5] transition-colors whitespace-nowrap shrink-0"
+          className="px-4 py-2 text-sm font-medium text-[#111827] bg-white border border-[#E9ECEF] rounded-[11px] hover:bg-[#F1F3F5] transition-colors whitespace-nowrap shrink-0"
         >
           {resolvedCancel}
         </button>
@@ -57,7 +57,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             onConfirm();
             onClose();
           }}
-          className={`px-4 py-2 text-sm font-semibold text-white rounded-xl transition-colors whitespace-nowrap shrink-0 ${
+          className={`px-4 py-2 text-sm font-semibold text-white rounded-[11px] transition-colors whitespace-nowrap shrink-0 ${
             tone === 'danger'
               ? 'bg-[#DC2626] hover:bg-[#B91C1C]'
               : 'bg-[#D97706] hover:bg-[#B45309]'

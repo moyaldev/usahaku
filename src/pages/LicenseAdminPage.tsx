@@ -22,6 +22,7 @@ import { normalizeRegistrationId } from '../utils/licenseUtils';
 import { exportRegistrationsSpreadsheet } from '../utils/spreadsheet';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
+import { FormattedNumberInput } from '../components/ui/FormattedNumberInput';
 
 export const LicenseAdminPage: React.FC = () => {
   const {
@@ -206,17 +207,17 @@ export const LicenseAdminPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#E8F8F0] text-[#15803D] text-[11px] font-bold uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[#DCFCE7] text-[#15803D] text-[11px] font-bold uppercase tracking-wider">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>{t('Panel Admin UsahaKu', 'UsahaKu Admin Panel')}</span>
           </span>
-          <h2 className="text-xl font-bold text-[#182230] mt-1.5">
-            {t('Kelola Nomor Registrasi Pengguna', 'Manage User Registration IDs')}
+          <h2 className="text-xl font-bold text-[#111827] tracking-tight mt-1.5">
+            {t('Kelola ID Registrasi', 'Manage Registration IDs')}
           </h2>
-          <p className="text-sm text-[#5D677B] mt-0.5">
+          <p className="text-xs text-[#6B7280] mt-0.5">
             {t(
-              'Terbitkan ID Registrasi untuk pelanggan. Pelanggan menggunakan ID Registrasi tersebut untuk membuat password sendiri dan masuk ke akun mereka.',
-              'Issue Registration IDs to customers. Customers use their ID to create their own password and sign in.'
+              'Terbitkan dan kelola akses pelanggan.',
+              'Issue and manage customer access.'
             )}
           </p>
         </div>
@@ -225,7 +226,7 @@ export const LicenseAdminPage: React.FC = () => {
           type="button"
           onClick={handleExportRegistrations}
           disabled={adminRegistrations.length === 0}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors disabled:opacity-50 shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[12px] transition-colors disabled:opacity-50 shrink-0"
         >
           <FileSpreadsheet className="w-4 h-4" />
           <span>{t('Ekspor Daftar (.xlsx)', 'Export List (.xlsx)')}</span>
@@ -234,29 +235,29 @@ export const LicenseAdminPage: React.FC = () => {
 
       {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
-          <p className="text-xs font-medium text-[#5D677B]">
+        <div className="bg-[#0E1610] text-white border border-[#0E1610] rounded-[20px] p-5">
+          <p className="text-xs font-medium text-white/65">
             {t('Total Nomor Registrasi', 'Total Registration IDs')}
           </p>
-          <p className="text-2xl font-bold font-mono text-[#182230] mt-1">{stats.total}</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-white tracking-tight mt-2">{stats.total}</p>
         </div>
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
-          <p className="text-xs font-medium text-[#5D677B]">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5">
+          <p className="text-xs font-medium text-[#6B7280]">
             {t('Menunggu Buat Password', 'Pending Password Setup')}
           </p>
-          <p className="text-2xl font-bold font-mono text-[#15803D] mt-1">{stats.pending}</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#D97706] tracking-tight mt-2">{stats.pending}</p>
         </div>
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
-          <p className="text-xs font-medium text-[#5D677B]">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5">
+          <p className="text-xs font-medium text-[#6B7280]">
             {t('Akun Aktif', 'Active Accounts')}
           </p>
-          <p className="text-2xl font-bold font-mono text-[#0F3D2E] mt-1">{stats.active}</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#16A34A] tracking-tight mt-2">{stats.active}</p>
         </div>
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
-          <p className="text-xs font-medium text-[#5D677B]">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5">
+          <p className="text-xs font-medium text-[#6B7280]">
             {t('Dinonaktifkan', 'Revoked')}
           </p>
-          <p className="text-2xl font-bold font-mono text-[#DC2626] mt-1">{stats.revoked}</p>
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#EF4444] tracking-tight mt-2">{stats.revoked}</p>
         </div>
       </div>
 
@@ -265,17 +266,17 @@ export const LicenseAdminPage: React.FC = () => {
         {/* Card 1: Generate Batch Random Registration IDs */}
         <form
           onSubmit={(e) => void handleGenerateBatch(e)}
-          className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4"
+          className="bg-white border border-[#E9ECEF] rounded-[20px] p-6 space-y-4"
         >
-          <div className="flex items-start gap-3 pb-3 border-b border-[#E6EBE8]">
-            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+          <div className="flex items-start gap-3 pb-3 border-b border-[#E9ECEF]">
+            <span className="w-9 h-9 rounded-[11px] bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
               <KeyRound className="w-4 h-4" />
             </span>
             <div>
-              <h3 className="text-base font-bold text-[#182230]">
+              <h3 className="text-base font-bold text-[#111827]">
                 {t('Buat Nomor Registrasi Acak (Batch)', 'Generate Random Registration IDs')}
               </h3>
-              <p className="text-xs text-[#5D677B] mt-0.5">
+              <p className="text-xs text-[#6B7280] mt-0.5">
                 {t(
                   'Buat 1 atau beberapa ID Registrasi unik otomatis untuk diberikan ke pelanggan.',
                   'Generate 1 or more unique Registration IDs automatically for your customers.'
@@ -286,22 +287,20 @@ export const LicenseAdminPage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Jumlah Nomor (1 - 50)', 'Number of IDs (1 - 50)')}
               </label>
-              <input
-                type="number"
-                min={1}
-                max={50}
+              <FormattedNumberInput
+                maxNumeric={50}
                 value={genCount}
-                onChange={(e) => setGenCount(e.target.value)}
+                onValueChange={setGenCount}
                 placeholder="0"
-                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Paket Akses', 'Access Plan')}
               </label>
               <SearchableSelect
@@ -316,7 +315,7 @@ export const LicenseAdminPage: React.FC = () => {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Label Batch / Keterangan', 'Batch Label / Note')}
               </label>
               <input
@@ -325,7 +324,7 @@ export const LicenseAdminPage: React.FC = () => {
                 value={genLabel}
                 onChange={(e) => setGenLabel(e.target.value)}
                 placeholder={t('Misal: Pelanggan Batch Mei', 'E.g.: May Batch Customers')}
-                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
               />
             </div>
           </div>
@@ -333,7 +332,7 @@ export const LicenseAdminPage: React.FC = () => {
           <button
             type="submit"
             disabled={genBusy}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors disabled:opacity-50"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[12px] transition-colors disabled:opacity-50"
           >
             <Plus className="w-4 h-4" />
             <span>
@@ -344,9 +343,9 @@ export const LicenseAdminPage: React.FC = () => {
           </button>
 
           {latestIds.length > 0 && (
-            <div className="p-4 rounded-xl bg-[#F8FBF9] border border-[#DCE5DF] space-y-2.5">
+            <div className="p-4 rounded-[14px] bg-[#F8F9FA] border border-[#E9ECEF] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold text-[#15803D]">
+                <p className="text-xs font-bold text-[#16A34A]">
                   {t('Nomor Registrasi Baru', 'Newly Created Registration IDs')} ({latestIds.length})
                 </p>
                 <button
@@ -357,13 +356,13 @@ export const LicenseAdminPage: React.FC = () => {
                       t(`${latestIds.length} nomor disalin`, `${latestIds.length} IDs copied`)
                     )
                   }
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] rounded-lg transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#15803D] bg-[#DCFCE7] hover:bg-[#BBF7D0] rounded-lg transition-colors"
                 >
                   <Copy className="w-3 h-3" />
                   <span>{t('Salin Semua', 'Copy All')}</span>
                 </button>
               </div>
-              <div className="max-h-32 overflow-y-auto space-y-1 font-mono text-xs text-[#182230]">
+              <div className="max-h-32 overflow-y-auto space-y-1 font-mono text-xs text-[#111827]">
                 {latestIds.map((id) => (
                   <div key={id} className="flex items-center justify-between py-0.5">
                     <span>{id}</span>
@@ -372,7 +371,7 @@ export const LicenseAdminPage: React.FC = () => {
                       onClick={() =>
                         void handleCopyText(id, t(`ID ${id} disalin`, `ID ${id} copied`))
                       }
-                      className="text-[11px] text-[#5D677B] hover:text-[#15803D]"
+                      className="text-[11px] text-[#6B7280] hover:text-[#16A34A]"
                     >
                       {t('Salin', 'Copy')}
                     </button>
@@ -386,17 +385,17 @@ export const LicenseAdminPage: React.FC = () => {
         {/* Card 2: Create Custom Registration ID */}
         <form
           onSubmit={(e) => void handleCreateCustom(e)}
-          className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4"
+          className="bg-white border border-[#E9ECEF] rounded-[20px] p-6 space-y-4"
         >
-          <div className="flex items-start gap-3 pb-3 border-b border-[#E6EBE8]">
-            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+          <div className="flex items-start gap-3 pb-3 border-b border-[#E9ECEF]">
+            <span className="w-9 h-9 rounded-[11px] bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
               <UserPlus className="w-4 h-4" />
             </span>
             <div>
-              <h3 className="text-base font-bold text-[#182230]">
+              <h3 className="text-base font-bold text-[#111827]">
                 {t('Buat Nomor Registrasi Kustom', 'Create Custom Registration ID')}
               </h3>
-              <p className="text-xs text-[#5D677B] mt-0.5">
+              <p className="text-xs text-[#6B7280] mt-0.5">
                 {t(
                   'Tentukan ID Registrasi khusus untuk pelanggan tertentu beserta nama/catatan order.',
                   'Set a specific Registration ID for a buyer along with their name or order note.'
@@ -407,7 +406,7 @@ export const LicenseAdminPage: React.FC = () => {
 
           <div className="space-y-3.5">
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('ID Registrasi Kustom *', 'Custom Registration ID *')}
               </label>
               <input
@@ -418,13 +417,13 @@ export const LicenseAdminPage: React.FC = () => {
                 value={customId}
                 onChange={(e) => setCustomId(normalizeRegistrationId(e.target.value))}
                 placeholder="TOKO-MAJU-01"
-                className="w-full px-3.5 py-2.5 text-sm font-mono uppercase border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm font-mono uppercase border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                   {t('Nama Pelanggan / No Order', 'Customer Name / Order No.')}
                 </label>
                 <input
@@ -433,12 +432,12 @@ export const LicenseAdminPage: React.FC = () => {
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value)}
                   placeholder={t('Misal: Ibu Sari (#ORD-102)', 'E.g.: Sari (#ORD-102)')}
-                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                  className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                   {t('Paket Akses', 'Access Plan')}
                 </label>
                 <SearchableSelect
@@ -457,7 +456,7 @@ export const LicenseAdminPage: React.FC = () => {
           <button
             type="submit"
             disabled={customBusy || customId.trim().length < 4}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0F3D2E] hover:bg-[#14532D] rounded-xl shadow-[0_4px_12px_rgba(15,61,46,0.18)] transition-colors disabled:opacity-50"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[12px] transition-colors disabled:opacity-50"
           >
             <UserPlus className="w-4 h-4" />
             <span>
@@ -467,7 +466,7 @@ export const LicenseAdminPage: React.FC = () => {
             </span>
           </button>
 
-          <div className="p-3.5 rounded-xl bg-[#F8FBF9] border border-[#E6EBE8] text-xs text-[#5D677B] leading-relaxed">
+          <div className="p-3.5 rounded-[14px] bg-[#F8F9FA] border border-[#E9ECEF] text-xs text-[#6B7280] leading-relaxed">
             {t(
               'Alur pelanggan: Kirim ID Registrasi ke pelanggan -> pelanggan buka tab "Buat Password" di halaman login -> masukkan ID Registrasi dan password pilihannya.',
               'Customer flow: Send the Registration ID -> customer opens the "New Password" tab on the login page -> enters the ID and chooses their own password.'
@@ -477,16 +476,16 @@ export const LicenseAdminPage: React.FC = () => {
       </div>
 
       {/* Table: Daftar Nomor Registrasi */}
-      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white border border-[#E9ECEF] rounded-[20px] overflow-hidden">
+        <div className="p-5 border-b border-[#E9ECEF] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold text-[#182230]">
-              {t('Daftar Nomor Registrasi', 'Registration IDs List')}
+            <h3 className="text-base font-bold text-[#111827]">
+              {t('Daftar ID Registrasi', 'Registration IDs')}
             </h3>
-            <p className="text-xs text-[#5D677B]">
+            <p className="text-xs text-[#6B7280] mt-0.5">
               {t(
-                'Pantau nomor registrasi yang belum diaktifkan, sudah aktif memiliki password, atau nonaktifkan akses kapan saja.',
-                'Monitor pending IDs, activated customer accounts, or disable access anytime.'
+                'Pantau status, reset password, atau nonaktifkan akses.',
+                'Monitor status, reset passwords, or revoke access.'
               )}
             </p>
           </div>
@@ -496,19 +495,19 @@ export const LicenseAdminPage: React.FC = () => {
               onClick={() => void handleRefreshList()}
               disabled={refreshBusy}
               title={t('Muat ulang daftar dari database cloud', 'Refresh list from cloud database')}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] rounded-xl transition-colors disabled:opacity-50 shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#111827] bg-white hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[11px] transition-colors disabled:opacity-50 shrink-0"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshBusy ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-[#16A34A] ${refreshBusy ? 'animate-spin' : ''}`} />
               <span>{t('Sinkronkan', 'Sync')}</span>
             </button>
             <div className="relative">
-              <Search className="w-4 h-4 text-[#5D677B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t('Cari ID atau nama pelanggan...', 'Search ID or customer name...')}
-                className="w-full sm:w-56 pl-9 pr-3 py-2 text-xs border border-[#DCE5DF] rounded-xl bg-[#F8FBF9] focus:outline-none focus:bg-white focus:border-[#15803D]"
+                className="w-full sm:w-56 pl-9 pr-3 py-2 text-xs border border-[#E9ECEF] rounded-[11px] bg-[#F8F9FA] text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:bg-white focus:border-[#16A34A] focus:ring-2 focus:ring-[#22C55E]/20"
               />
             </div>
             <div className="w-full sm:w-48">
@@ -528,30 +527,32 @@ export const LicenseAdminPage: React.FC = () => {
         </div>
 
         {filteredRegistrations.length === 0 ? (
-          <div className="py-10 text-center text-xs text-[#5D677B] border border-dashed border-[#DCE5DF] rounded-xl">
-            {t(
-              'Belum ada nomor registrasi yang sesuai filter saat ini.',
-              'No registration IDs match the current filter.'
-            )}
+          <div className="p-6">
+            <div className="py-10 text-center text-xs text-[#6B7280] border border-dashed border-[#E9ECEF] rounded-[14px]">
+              {t(
+                'Belum ada nomor registrasi yang sesuai filter saat ini.',
+                'No registration IDs match the current filter.'
+              )}
+            </div>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E6EBE8] text-[11px] font-bold text-[#5D677B] uppercase tracking-wider">
-                  <th className="py-2.5 pr-4">{t('ID Registrasi', 'Registration ID')}</th>
-                  <th className="py-2.5 px-3">{t('Pelanggan / Label', 'Customer / Label')}</th>
-                  <th className="py-2.5 px-3">{t('Status', 'Status')}</th>
-                  <th className="py-2.5 px-3">{t('Aktivasi Akun', 'Account Activation')}</th>
-                  <th className="py-2.5 pl-3 text-right">{t('Aksi', 'Actions')}</th>
+                <tr className="border-b border-[#E9ECEF] bg-[#F8F9FA] text-[11px] font-medium text-[#9CA3AF]">
+                  <th className="py-3 px-4">{t('ID Registrasi', 'Registration ID')}</th>
+                  <th className="py-3 px-4">{t('Pelanggan / Label', 'Customer / Label')}</th>
+                  <th className="py-3 px-4">{t('Status', 'Status')}</th>
+                  <th className="py-3 px-4">{t('Aktivasi Akun', 'Account Activation')}</th>
+                  <th className="py-3 px-4 text-right">{t('Aksi', 'Actions')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E6EBE8] text-xs">
+              <tbody className="divide-y divide-[#F1F3F5] text-xs">
                 {filteredRegistrations.map((reg) => (
-                  <tr key={reg.registrationId} className="hover:bg-[#F8FBF9]">
-                    <td className="py-3 pr-4">
+                  <tr key={reg.registrationId} className="hover:bg-[#F8F9FA] transition-colors">
+                    <td className="py-3.5 px-4">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-[#182230]">
+                        <span className="font-mono font-bold text-[#111827]">
                           {reg.registrationId}
                         </span>
                         <button
@@ -563,42 +564,42 @@ export const LicenseAdminPage: React.FC = () => {
                             )
                           }
                           title={t('Salin ID Registrasi', 'Copy Registration ID')}
-                          className="p-1 text-[#5D677B] hover:text-[#15803D] rounded-md hover:bg-[#E8F8F0]"
+                          className="p-1 text-[#6B7280] hover:text-[#16A34A] rounded-md hover:bg-[#DCFCE7] transition-colors"
                         >
                           {copiedId === reg.registrationId ? (
-                            <Check className="w-3.5 h-3.5 text-[#15803D]" />
+                            <Check className="w-3.5 h-3.5 text-[#16A34A]" />
                           ) : (
                             <Copy className="w-3.5 h-3.5" />
                           )}
                         </button>
                       </div>
-                      <span className="text-[10px] text-[#5D677B]">
+                      <span className="text-[10px] text-[#6B7280]">
                         {t('Paket', 'Plan')} {reg.plan === 'pro' ? 'Pro' : 'Personal'} ·{' '}
                         {formatDateTimeID(reg.createdAt)}
                       </span>
                     </td>
-                    <td className="py-3 px-3 text-[#182230]">{reg.buyerLabel || '-'}</td>
-                    <td className="py-3 px-3">
+                    <td className="py-3.5 px-4 text-[#111827] font-medium">{reg.buyerLabel || '-'}</td>
+                    <td className="py-3.5 px-4">
                       {reg.status === 'pending' && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E8F8F0] text-[#15803D] font-semibold">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#FEF5E7] text-[#D97706] font-semibold">
                           {t('Menunggu Password', 'Pending Setup')}
                         </span>
                       )}
                       {reg.status === 'active' && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0F3D2E] text-white font-semibold">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#DCFCE7] text-[#15803D] font-semibold">
                           {t('Aktif', 'Active')}
                         </span>
                       )}
                       {reg.status === 'revoked' && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#DC2626] font-semibold">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#FEE2E2] text-[#EF4444] font-semibold">
                           {t('Dinonaktifkan', 'Revoked')}
                         </span>
                       )}
                     </td>
-                    <td className="py-3 px-3 text-[11px] text-[#5D677B]">
+                    <td className="py-3.5 px-4 text-[11px] text-[#6B7280]">
                       {reg.passwordSet && reg.claimedByUid ? (
                         <div>
-                          <span className="text-[#182230] font-semibold">
+                          <span className="text-[#111827] font-semibold">
                             {t('Password sudah dibuat', 'Password configured')}
                           </span>
                           <span className="block text-[10px]">
@@ -616,7 +617,7 @@ export const LicenseAdminPage: React.FC = () => {
                               : t('Belum membuat password', 'Waiting for password setup')}
                           </span>
                           {(Boolean(reg.workspaceUid) || (reg.resetVersion ?? 0) > 0) && (
-                            <span className="block text-[10px] font-semibold text-[#15803D] mt-0.5">
+                            <span className="block text-[10px] font-semibold text-[#16A34A] mt-0.5">
                               {t(
                                 'Data usaha lama tetap aman & otomatis terhubung',
                                 'Existing business data stays safe & linked'
@@ -626,7 +627,7 @@ export const LicenseAdminPage: React.FC = () => {
                         </div>
                       )}
                     </td>
-                    <td className="py-3 pl-3">
+                    <td className="py-3.5 px-4">
                       <div className="flex items-center justify-end gap-1.5">
                         {reg.status !== 'pending' && (
                           <button
@@ -637,9 +638,9 @@ export const LicenseAdminPage: React.FC = () => {
                               'Reset password pelanggan jika lupa dengan tetap memakai ID yang sama',
                               'Reset forgotten customer password while keeping the exact same Registration ID'
                             )}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] transition-colors disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[9px] text-[11px] font-semibold text-[#111827] bg-[#F1F3F5] hover:bg-[#E5E7EB] border border-[#E9ECEF] transition-colors disabled:opacity-50"
                           >
-                            <RotateCw className="w-3 h-3" />
+                            <RotateCw className="w-3 h-3 text-[#16A34A]" />
                             <span>{t('Reset Password', 'Reset Password')}</span>
                           </button>
                         )}
@@ -651,7 +652,7 @@ export const LicenseAdminPage: React.FC = () => {
                               void handleToggleRegStatus(reg.registrationId, 'revoked')
                             }
                             title={t('Nonaktifkan akses ID ini', 'Revoke access for this ID')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#B45309] bg-[#FEF5E7] hover:bg-[#FDE68A]/50 transition-colors disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[9px] text-[11px] font-semibold text-[#D97706] bg-[#FEF5E7] hover:bg-[#FDE68A]/50 transition-colors disabled:opacity-50"
                           >
                             <Ban className="w-3 h-3" />
                             <span>{t('Nonaktifkan', 'Revoke')}</span>
@@ -664,7 +665,7 @@ export const LicenseAdminPage: React.FC = () => {
                               void handleToggleRegStatus(reg.registrationId, 'active')
                             }
                             title={t('Aktifkan kembali ID ini', 'Restore this ID')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] transition-colors disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[9px] text-[11px] font-semibold text-[#15803D] bg-[#DCFCE7] hover:bg-[#BBF7D0] transition-colors disabled:opacity-50"
                           >
                             <CheckCircle2 className="w-3 h-3" />
                             <span>{t('Aktifkan', 'Restore')}</span>
@@ -675,7 +676,7 @@ export const LicenseAdminPage: React.FC = () => {
                           disabled={busyRegId === reg.registrationId}
                           onClick={() => setConfirmDeleteId(reg.registrationId)}
                           title={t('Hapus nomor registrasi', 'Delete registration ID')}
-                          className="p-1.5 text-[#5D677B] hover:text-[#DC2626] hover:bg-[#FEF2F2] rounded-lg transition-colors disabled:opacity-50"
+                          className="p-1.5 text-[#6B7280] hover:text-[#EF4444] hover:bg-[#FEE2E2] rounded-[9px] transition-colors disabled:opacity-50"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

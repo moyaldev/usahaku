@@ -44,15 +44,15 @@ const COLOR_STYLES: Record<
   default: {
     labelId: 'Putih Bersih',
     labelEn: 'Clean White',
-    cardClass: 'bg-white border-[#E6EBE8] dark:bg-[#131B24] dark:border-[#243241]',
-    dotClass: 'bg-[#94A3B8]',
-    accentTextClass: 'text-[#5D677B] dark:text-[#94A3B8]',
+    cardClass: 'bg-white border-[#E9ECEF] dark:bg-[#131B24] dark:border-[#243241]',
+    dotClass: 'bg-[#9CA3AF]',
+    accentTextClass: 'text-[#6B7280] dark:text-[#94A3B8]',
   },
   emerald: {
     labelId: 'Hijau Mint',
     labelEn: 'Mint Green',
     cardClass: 'bg-[#F3FBF6] border-[#CBEAD7] dark:bg-[#10231A] dark:border-[#1F4533]',
-    dotClass: 'bg-[#15803D]',
+    dotClass: 'bg-[#16A34A]',
     accentTextClass: 'text-[#15803D] dark:text-[#34D399]',
   },
   amber: {
@@ -208,7 +208,7 @@ export const NotesPage: React.FC = () => {
     return (
       <article
         key={note.id}
-        className={`group rounded-2xl border p-4 sm:p-5 flex flex-col justify-between transition-all shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_8px_22px_rgba(15,61,46,0.08)] ${colorSpec.cardClass}`}
+        className={`group rounded-[20px] border p-5 flex flex-col justify-between transition-all ${colorSpec.cardClass}`}
       >
         <div>
           {/* Card Header Metadata */}
@@ -220,7 +220,7 @@ export const NotesPage: React.FC = () => {
               >
                 {getCategoryLabel(note.kategori)}
               </span>
-              <span className="text-[11px] text-[#5D677B] tabular-nums shrink-0">
+              <span className="text-[11px] text-[#6B7280] tabular-nums shrink-0">
                 · {formatDateID(note.tanggal)}
               </span>
             </div>
@@ -239,10 +239,10 @@ export const NotesPage: React.FC = () => {
                     ? t('Lepas sematan', 'Unpin note')
                     : t('Sematkan di atas', 'Pin to top')
                 }
-                className={`p-1.5 rounded-lg transition-colors ${
+                className={`p-1.5 rounded-[9px] transition-colors ${
                   note.disematkan
-                    ? 'text-[#15803D] bg-[#E8F8F0] dark:bg-[#15803D]/25 dark:text-[#34D399]'
-                    : 'text-[#5D677B] hover:text-[#182230] hover:bg-black/5 dark:hover:bg-white/10'
+                    ? 'text-[#15803D] bg-[#DCFCE7] dark:bg-[#15803D]/25 dark:text-[#34D399]'
+                    : 'text-[#6B7280] hover:text-[#111827] hover:bg-black/5 dark:hover:bg-white/10'
                 }`}
               >
                 {note.disematkan ? (
@@ -256,10 +256,10 @@ export const NotesPage: React.FC = () => {
                 onClick={() => void handleCopyNote(note)}
                 title={t('Salin isi catatan', 'Copy note text')}
                 aria-label={t('Salin isi catatan', 'Copy note text')}
-                className="p-1.5 rounded-lg text-[#5D677B] hover:text-[#182230] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                className="p-1.5 rounded-[9px] text-[#6B7280] hover:text-[#111827] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
               >
                 {isCopied ? (
-                  <Check className="w-3.5 h-3.5 text-[#15803D]" />
+                  <Check className="w-3.5 h-3.5 text-[#16A34A]" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
@@ -269,7 +269,7 @@ export const NotesPage: React.FC = () => {
                 onClick={() => openEditModal(note)}
                 title={t('Edit catatan', 'Edit note')}
                 aria-label={t('Edit catatan', 'Edit note')}
-                className="p-1.5 rounded-lg text-[#5D677B] hover:text-[#15803D] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                className="p-1.5 rounded-[9px] text-[#6B7280] hover:text-[#111827] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
               >
                 <Edit2 className="w-3.5 h-3.5" />
               </button>
@@ -278,7 +278,7 @@ export const NotesPage: React.FC = () => {
                 onClick={() => setDeleteTarget(note)}
                 title={t('Hapus catatan', 'Delete note')}
                 aria-label={t('Hapus catatan', 'Delete note')}
-                className="p-1.5 rounded-lg text-[#5D677B] hover:text-[#DC2626] hover:bg-[#FEF2F2] dark:hover:bg-red-500/15 transition-colors"
+                className="p-1.5 rounded-[9px] text-[#6B7280] hover:text-[#EF4444] hover:bg-[#FEE2E2] dark:hover:bg-red-500/15 transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -289,31 +289,31 @@ export const NotesPage: React.FC = () => {
           <button
             type="button"
             onClick={() => openEditModal(note)}
-            className="w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] rounded-lg"
+            className="w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E] rounded-lg"
           >
-            <h3 className="text-[15px] font-bold text-[#182230] leading-snug line-clamp-2">
+            <h3 className="text-[15px] font-bold text-[#111827] leading-snug line-clamp-2">
               {note.judul}
             </h3>
             {note.isi ? (
-              <p className="mt-2 text-xs sm:text-[13px] text-[#5D677B] whitespace-pre-line leading-relaxed line-clamp-6">
+              <p className="mt-2 text-xs sm:text-[13px] text-[#6B7280] whitespace-pre-line leading-relaxed line-clamp-6">
                 {note.isi}
               </p>
             ) : (
-              <p className="mt-2 text-xs italic text-[#5D677B]/70">
+              <p className="mt-2 text-xs italic text-[#9CA3AF]">
                 {t('Tidak ada isi rincian catatan.', 'No additional note details.')}
               </p>
             )}
           </button>
         </div>
 
-        <div className="mt-4 pt-3 border-t border-black/5 dark:border-white/10 flex items-center justify-between gap-2 text-[11px] text-[#5D677B]">
+        <div className="mt-4 pt-3 border-t border-black/5 dark:border-white/10 flex items-center justify-between gap-2 text-[11px] text-[#6B7280]">
           <span>
             {note.disematkan ? t('Disematkan', 'Pinned') : t('Catatan usaha', 'Business note')}
           </span>
           <button
             type="button"
             onClick={() => openEditModal(note)}
-            className="font-semibold text-[#15803D] hover:underline whitespace-nowrap"
+            className="font-semibold text-[#16A34A] hover:underline whitespace-nowrap"
           >
             {t('Buka & Edit', 'Open & Edit')}
           </button>
@@ -325,23 +325,17 @@ export const NotesPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header & Ringkasan */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-[#182230] tracking-tight">
-            {t('Catatan Usaha', 'Business Notes')}
+          <h2 className="text-xl font-bold text-[#111827] tracking-tight">
+            {t('Catatan', 'Notes')}
           </h2>
-          <p className="text-xs sm:text-sm text-[#5D677B] mt-0.5">
-            {t(
-              'Simpan daftar belanja kulakan, SOP toko, ide promo, dan memo harian usaha Anda.',
-              'Keep restock shopping lists, store SOPs, promo ideas, and daily business memos.'
-            )}
-          </p>
         </div>
 
         <button
           type="button"
           onClick={openAddModal}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.22)] transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[12px] transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>{t('Tambah Catatan', 'New Note')}</span>
@@ -350,65 +344,65 @@ export const NotesPage: React.FC = () => {
 
       {/* Ringkasan KPI Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
-          <p className="text-xs font-semibold text-[#5D677B]">
+        <div className="bg-[#0E1610] text-white border border-[#0E1610] rounded-[20px] p-5">
+          <p className="text-xs font-medium text-white/65">
             {t('Total Catatan Tersimpan', 'Total Saved Notes')}
           </p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] mt-1.5">
+          <p className="text-2xl font-bold font-mono tabular-nums text-white tracking-tight mt-2">
             {stats.total}
           </p>
         </div>
 
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
-          <p className="text-xs font-semibold text-[#5D677B]">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5">
+          <p className="text-xs font-medium text-[#6B7280]">
             {t('Catatan Disematkan', 'Pinned Notes')}
           </p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#15803D] mt-1.5">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#16A34A] tracking-tight mt-2">
             {stats.pinned}
           </p>
         </div>
 
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
-          <p className="text-xs font-semibold text-[#5D677B]">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5">
+          <p className="text-xs font-medium text-[#6B7280]">
             {t('Kategori Penting', 'Important Category')}
           </p>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#B45309] mt-1.5">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#D97706] tracking-tight mt-2">
             {stats.important}
           </p>
         </div>
       </div>
 
       {/* Filter & Pencarian */}
-      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-4 shadow-[0_2px_10px_rgba(15,61,46,0.035)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-[#5D677B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('Cari judul atau isi catatan...', 'Search note title or content...')}
-            className="w-full pl-10 pr-9 py-2 text-xs sm:text-sm bg-[#F7F8FC] border border-[#E6EBE8] rounded-xl text-[#182230] focus:outline-none focus:bg-white focus:border-[#15803D]"
+            className="w-full pl-10 pr-9 py-2.5 text-sm bg-white border border-[#E9ECEF] rounded-[11px] text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label={t('Hapus pencarian', 'Clear search')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5D677B] hover:text-[#182230]"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#111827]"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F1F3F5] border border-[#E9ECEF] rounded-[12px]">
           <button
             type="button"
             onClick={() => setCategoryFilter('semua')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-[9px] transition-colors whitespace-nowrap shrink-0 ${
               categoryFilter === 'semua'
-                ? 'bg-[#15803D] text-white'
-                : 'bg-[#F7F8FC] text-[#5D677B] hover:text-[#182230]'
+                ? 'bg-[#111827] text-white shadow-xs'
+                : 'text-[#6B7280] hover:text-[#111827]'
             }`}
           >
             {t('Semua', 'All')}
@@ -418,10 +412,10 @@ export const NotesPage: React.FC = () => {
               key={cat.value}
               type="button"
               onClick={() => setCategoryFilter(cat.value)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-[9px] transition-colors whitespace-nowrap shrink-0 ${
                 categoryFilter === cat.value
-                  ? 'bg-[#15803D] text-white'
-                  : 'bg-[#F7F8FC] text-[#5D677B] hover:text-[#182230]'
+                  ? 'bg-[#111827] text-white shadow-xs'
+                  : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
               {t(cat.labelId, cat.labelEn)}
@@ -460,7 +454,7 @@ export const NotesPage: React.FC = () => {
         <div className="space-y-6">
           {pinnedNotes.length > 0 && (
             <section className="space-y-3">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.06em] text-[#15803D]">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.06em] text-[#16A34A]">
                 <Pin className="w-3.5 h-3.5" />
                 <span>
                   {t('Disematkan', 'Pinned')} ({pinnedNotes.length})
@@ -475,7 +469,7 @@ export const NotesPage: React.FC = () => {
           {regularNotes.length > 0 && (
             <section className="space-y-3">
               {pinnedNotes.length > 0 && (
-                <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#5D677B]">
+                <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#6B7280]">
                   {t('Catatan Lainnya', 'Other Notes')} ({regularNotes.length})
                 </p>
               )}
@@ -505,7 +499,7 @@ export const NotesPage: React.FC = () => {
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Judul Catatan', 'Note Title')}
               </label>
               <input
@@ -516,32 +510,32 @@ export const NotesPage: React.FC = () => {
                   'Misal: Daftar belanja bahan baku minggu ini',
                   'E.g., Weekly inventory restock checklist'
                 )}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DCE5DF] rounded-xl text-[#182230] focus:outline-none focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E9ECEF] rounded-[11px] text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Tanggal', 'Date')}
               </label>
               <input
                 type="date"
                 value={tanggal}
                 onChange={(e) => setTanggal(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DCE5DF] rounded-xl text-[#182230] focus:outline-none focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E9ECEF] rounded-[11px] text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Kategori', 'Category')}
               </label>
               <select
                 value={kategori}
                 onChange={(e) => setKategori(e.target.value as NoteCategory)}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DCE5DF] rounded-xl text-[#182230] focus:outline-none focus:border-[#15803D]"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#E9ECEF] rounded-[11px] text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
               >
                 {CATEGORY_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -552,7 +546,7 @@ export const NotesPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Warna Kartu', 'Card Color')}
               </label>
               <div className="flex items-center gap-2.5 h-[42px]">
@@ -568,8 +562,8 @@ export const NotesPage: React.FC = () => {
                       aria-label={t(spec.labelId, spec.labelEn)}
                       className={`w-8 h-8 rounded-full border-2 flex items-center justify-center transition-transform ${
                         selected
-                          ? 'scale-110 border-[#15803D] ring-2 ring-[#15803D]/25'
-                          : 'border-[#DCE5DF] hover:scale-105'
+                          ? 'scale-110 border-[#16A34A] ring-2 ring-[#22C55E]/25'
+                          : 'border-[#E9ECEF] hover:scale-105'
                       } ${spec.cardClass}`}
                     >
                       <span className={`w-3.5 h-3.5 rounded-full ${spec.dotClass}`} />
@@ -581,7 +575,7 @@ export const NotesPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+            <label className="block text-xs font-semibold text-[#111827] mb-1.5">
               {t('Isi Catatan', 'Note Content')}
             </label>
             <textarea
@@ -592,32 +586,32 @@ export const NotesPage: React.FC = () => {
                 'Tulis rincian catatan, daftar barang, nomor kontak penting, atau langkah kerja toko di sini...',
                 'Write detailed notes, item checklists, important contacts, or store reminders here...'
               )}
-              className="w-full px-3.5 py-3 text-sm bg-white border border-[#DCE5DF] rounded-xl text-[#182230] focus:outline-none focus:border-[#15803D] leading-relaxed resize-y"
+              className="w-full px-3.5 py-3 text-sm bg-white border border-[#E9ECEF] rounded-[11px] text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] leading-relaxed resize-y"
             />
-            <div className="mt-2 flex items-center text-[11px] text-[#5D677B]">
-              <label className="inline-flex items-center gap-2 cursor-pointer select-none font-medium text-[#182230]">
+            <div className="mt-2 flex items-center text-[11px] text-[#6B7280]">
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none font-medium text-[#111827]">
                 <input
                   type="checkbox"
                   checked={disematkan}
                   onChange={(e) => setDisematkan(e.target.checked)}
-                  className="w-4 h-4 rounded border-[#DCE5DF] text-[#15803D] focus:ring-[#15803D]"
+                  className="w-4 h-4 rounded border-[#E9ECEF] text-[#16A34A] focus:ring-[#22C55E]"
                 />
                 <span>{t('Sematkan catatan di bagian atas', 'Pin note to top')}</span>
               </label>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#E6EBE8] flex items-center justify-end gap-2.5">
+          <div className="pt-4 border-t border-[#E9ECEF] flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setIsFormOpen(false)}
-              className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#E6EBE8] rounded-xl hover:bg-[#F4F8F5] transition-colors whitespace-nowrap shrink-0"
+              className="px-4 py-2.5 text-sm font-medium text-[#111827] bg-white border border-[#E9ECEF] rounded-[11px] hover:bg-[#F1F3F5] transition-colors whitespace-nowrap shrink-0"
             >
               {t('Batal', 'Cancel')}
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.18)] transition-colors whitespace-nowrap shrink-0"
+              className="px-5 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[11px] transition-colors whitespace-nowrap shrink-0"
             >
               {editingNote ? t('Simpan Perubahan', 'Save Changes') : t('Simpan Catatan', 'Save Note')}
             </button>

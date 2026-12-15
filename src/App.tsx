@@ -34,7 +34,6 @@ const UsahaKuShell: React.FC = () => {
     syncLoading,
     hasLicenseAccess,
     isAdmin,
-    isSyncingWrite,
     recentLogins,
     removeRecentLogin,
     loginWithRegistration,
@@ -51,20 +50,14 @@ const UsahaKuShell: React.FC = () => {
 
   if (authLoading || (user && hasLicenseAccess && syncLoading)) {
     return (
-      <div className="min-h-screen bg-[#F7F8FC] flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-12 h-12 rounded-[14px] bg-[#15803D] text-white flex items-center justify-center mb-4 shadow-[0_8px_20px_rgba(21,128,61,0.28)]">
+      <div className="min-h-screen bg-[#0F1711] flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-12 h-12 rounded-[14px] bg-[#F5C438] text-[#0F1711] flex items-center justify-center mb-3 shadow-[0_6px_16px_rgba(245,196,56,0.28)]">
           <Store className="w-6 h-6" />
         </div>
-        <p className="text-sm font-bold text-[#0F3D2E]">
+        <p className="text-sm font-semibold text-white">
           {authLoading
-            ? t('Memeriksa sesi aplikasi...', 'Checking application session...')
-            : t('Menyinkronkan data usaha dari cloud...', 'Syncing business data from cloud...')}
-        </p>
-        <p className="text-xs text-[#5D677B] mt-1">
-          {t(
-            'Mohon tunggu sebentar, pencatatan Anda sedang disiapkan.',
-            'Please wait a moment while your workspace is being prepared.'
-          )}
+            ? t('Memuat sesi...', 'Loading session...')
+            : t('Menyiapkan data...', 'Syncing data...')}
         </p>
       </div>
     );
@@ -94,27 +87,27 @@ const UsahaKuShell: React.FC = () => {
     return (
       <>
         <OfflineIndicator />
-        <div className="min-h-screen bg-[#F7F8FC] flex items-center justify-center p-6">
-          <div className="w-full max-w-md bg-white border border-[#E8EBF2] rounded-[18px] p-8 shadow-[0_8px_28px_rgba(15,61,46,0.08)] text-center space-y-4">
-            <span className="w-12 h-12 mx-auto rounded-[14px] bg-[#FEF2F2] text-[#DC2626] flex items-center justify-center">
+        <div className="min-h-screen bg-[#0F1711] flex items-center justify-center p-6">
+          <div className="w-full max-w-md bg-white border border-[#E9ECEF] rounded-[22px] p-8 shadow-[0_20px_50px_rgba(0,0,0,0.35)] text-center space-y-4">
+            <span className="w-12 h-12 mx-auto rounded-[14px] bg-[#FCEAE6] text-[#C25943] flex items-center justify-center">
               <ShieldAlert className="w-6 h-6" />
             </span>
-            <h2 className="text-lg font-bold text-[#182230]">
-              {t('Akses ID Registrasi Dinonaktifkan', 'Registration ID Access Revoked')}
+            <h2 className="text-lg font-bold text-[#111827]">
+              {t('Akses Dinonaktifkan', 'Access Revoked')}
             </h2>
-            <p className="text-xs text-[#5D677B] leading-relaxed">
+            <p className="text-xs text-[#6B7280]">
               {t(
-                `ID Registrasi "${user.registrationId}" saat ini berstatus nonaktif. Silakan hubungi 081997525144 untuk mengaktifkan kembali akses Anda.`,
-                `Registration ID "${user.registrationId}" is currently inactive. Please contact 081997525144 to restore access.`
+                `ID "${user.registrationId}" sedang nonaktif. Hubungi 081997525144.`,
+                `ID "${user.registrationId}" is inactive. Contact 081997525144.`
               )}
             </p>
             <button
               type="button"
               onClick={() => void logout()}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-[12px] transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[12px] transition-colors"
             >
               <LogOut className="w-4 h-4" />
-              <span>{t('Kembali ke Halaman Masuk', 'Back to Sign In')}</span>
+              <span>{t('Kembali', 'Back')}</span>
             </button>
           </div>
         </div>
@@ -169,7 +162,7 @@ const UsahaKuShell: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F8FC] text-[#182230]">
+    <div className="min-h-screen flex flex-col bg-[#F8F9FA] lg:bg-[#0F1711] text-[#111827]">
       <OfflineIndicator />
       <div className="min-h-screen flex flex-1">
         <Sidebar
@@ -178,30 +171,17 @@ const UsahaKuShell: React.FC = () => {
           collapsed={sidebarCollapsed}
         />
 
-        <div className="flex-1 flex flex-col min-w-0">
+        {/* Crisp Light Workspace Sheet Framed Inside Obsidian Green Chassis */}
+        <div className="flex-1 flex flex-col min-w-0 bg-[#F8F9FA] lg:my-2.5 lg:mr-2.5 lg:rounded-[24px] lg:shadow-[0_12px_40px_rgba(0,0,0,0.22)] lg:overflow-x-clip">
           <TopHeader
             onOpenMobileMenu={() => setMobileMenuOpen(true)}
             onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
             onQuickSale={handleQuickSale}
           />
 
-          <main className="flex-1 p-4 lg:p-6 pb-6 lg:pb-8 max-w-[1440px] w-full mx-auto">
+          <main className="flex-1 px-4 lg:px-7 pt-1 pb-8 max-w-[1440px] w-full mx-auto">
             {renderPage()}
           </main>
-
-          <footer className="hidden lg:flex px-6 py-4 border-t border-[#E8EBF2] bg-white/80 text-xs text-[#5D677B] items-center justify-between gap-2">
-            <span>
-              {t(
-                'UsahaKu — Kelola Usaha Lebih Mudah, Kembangkan Lebih Cepat.',
-                'UsahaKu — Manage Your Business Easier, Grow Faster.'
-              )}
-            </span>
-            <span>
-              {isSyncingWrite
-                ? t('Menyimpan perubahan ke cloud...', 'Saving changes to cloud...')
-                : t('Tersinkronisasi ke Cloud · Mata Uang IDR', 'Synced to Cloud · Currency IDR')}
-            </span>
-          </footer>
         </div>
       </div>
 

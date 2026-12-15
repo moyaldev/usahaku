@@ -9,6 +9,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { SmartDateInput } from '../components/ui/SmartDateInput';
 import { CollapsibleCard } from '../components/ui/CollapsibleCard';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
+import { FormattedNumberInput } from '../components/ui/FormattedNumberInput';
 import { usePreferences } from '../context/PreferencesContext';
 
 export const CustomersPage: React.FC = () => {
@@ -164,22 +165,16 @@ export const CustomersPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-[#182230]">
-            {t('Pelanggan & Catatan Utang', 'Customers & Debt Ledger')}
+          <h2 className="text-lg font-bold text-[#111827]">
+            {t('Pelanggan & Utang', 'Customers & Credit')}
           </h2>
-          <p className="text-sm text-[#5D677B] mt-0.5">
-            {t(
-              'Kelola data pelanggan, riwayat belanja, dan pencatatan kasbon/piutang usaha.',
-              'Manage customer records, purchase history, and receivables/credit tracking.'
-            )}
-          </p>
         </div>
         <button
           type="button"
           onClick={openAdd}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[12px] transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>{t('Tambah Pelanggan', 'Add Customer')}</span>
@@ -188,38 +183,38 @@ export const CustomersPage: React.FC = () => {
 
       {/* Ringkasan */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
+        <div className="bg-[#0E1610] text-white border border-[#0E1610] rounded-[20px] p-5 transition-all">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#5D677B]">
+            <p className="text-xs font-medium text-white/65">
               {t('Total Pelanggan Terdaftar', 'Total Registered Customers')}
             </p>
-            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-[11px] bg-[#19281D] text-[#22C55E] flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] tracking-tight mt-2.5">
+          <p className="text-2xl font-bold font-mono tabular-nums text-white tracking-tight mt-2.5">
             {data.customers.length}
           </p>
         </div>
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5 transition-all">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#5D677B]">
+            <p className="text-xs font-medium text-[#6B7280]">
               {t('Pelanggan Memiliki Utang', 'Customers with Active Debt')}
             </p>
-            <span className="w-9 h-9 rounded-xl bg-[#FEF5E7] text-[#D97706] flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-[11px] bg-[#FEF5E7] text-[#D97706] flex items-center justify-center shrink-0">
               <CreditCard className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] tracking-tight mt-2.5">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#111827] tracking-tight mt-2.5">
             {data.customers.filter((c) => c.totalUtang > 0).length}
           </p>
         </div>
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5 transition-all">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#5D677B]">
+            <p className="text-xs font-medium text-[#6B7280]">
               {t('Total Piutang Belum Lunas', 'Total Unpaid Receivables')}
             </p>
-            <span className="w-9 h-9 rounded-xl bg-[#FEF5E7] text-[#D97706] flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-[11px] bg-[#FEF5E7] text-[#D97706] flex items-center justify-center shrink-0">
               <CreditCard className="w-4 h-4" />
             </span>
           </div>
@@ -230,9 +225,9 @@ export const CustomersPage: React.FC = () => {
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-4 shadow-[0_2px_10px_rgba(15,61,46,0.035)] flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-[#5D677B]/75 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#6B7280]/75 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
@@ -241,17 +236,17 @@ export const CustomersPage: React.FC = () => {
               'Cari nama, kontak, atau catatan pelanggan...',
               'Search customer name, contact, or notes...'
             )}
-            className="w-full pl-9 pr-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-[#E9ECEF] rounded-[11px] focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
           />
         </div>
-        <div className="flex items-center gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] self-start md:self-auto">
+        <div className="flex items-center gap-1 p-1 bg-[#F1F3F5] border border-[#E9ECEF] rounded-[12px] self-start md:self-auto">
           <button
             type="button"
             onClick={() => setFilterMode('semua')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-[9px] transition-colors whitespace-nowrap shrink-0 ${
               filterMode === 'semua'
-                ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                : 'text-[#5D677B] hover:text-[#182230]'
+                ? 'bg-[#111827] text-white shadow-xs'
+                : 'text-[#6B7280] hover:text-[#111827]'
             }`}
           >
             {t('Semua Pelanggan', 'All Customers')}
@@ -259,10 +254,10 @@ export const CustomersPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setFilterMode('punya_utang')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-[9px] transition-colors whitespace-nowrap shrink-0 ${
               filterMode === 'punya_utang'
-                ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                : 'text-[#5D677B] hover:text-[#182230]'
+                ? 'bg-[#111827] text-white shadow-xs'
+                : 'text-[#6B7280] hover:text-[#111827]'
             }`}
           >
             {t('Ada Utang Aktif', 'With Active Debt')}
@@ -283,11 +278,11 @@ export const CustomersPage: React.FC = () => {
           onAction={openAdd}
         />
       ) : (
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
+                <tr className="border-b border-[#E9ECEF] bg-[#F8F9FA] text-[11px] font-medium text-[#9CA3AF]">
                   <th className="py-3 px-4">{t('Pelanggan', 'Customer')}</th>
                   <th className="py-3 px-4">{t('Kontak', 'Contact')}</th>
                   <th className="py-3 px-4 text-right">{t('Transaksi', 'Transactions')}</th>
@@ -296,28 +291,28 @@ export const CustomersPage: React.FC = () => {
                   <th className="py-3 px-4 text-right">{t('Aksi', 'Actions')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E8EBF2] text-sm">
+              <tbody className="divide-y divide-[#F1F3F5] text-sm">
                 {filteredCustomers.map((c) => (
-                  <tr key={c.id} className="hover:bg-[#F7F8FC] transition-colors">
+                  <tr key={c.id} className="hover:bg-[#F8F9FA] transition-colors">
                     <td className="py-3 px-4">
-                      <p className="font-semibold text-[#182230]">{c.nama}</p>
+                      <p className="font-semibold text-[#111827]">{c.nama}</p>
                       {c.catatan && (
-                        <p className="text-xs text-[#5D677B] truncate max-w-xs">{c.catatan}</p>
+                        <p className="text-xs text-[#6B7280] truncate max-w-xs">{c.catatan}</p>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-[#5D677B] font-mono text-xs whitespace-nowrap">
+                    <td className="py-3 px-4 text-[#6B7280] font-mono text-xs whitespace-nowrap">
                       {c.kontak || '-'}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#182230]">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#111827]">
                       {c.jumlahTransaksi}x
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums font-medium text-[#182230] whitespace-nowrap">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums font-medium text-[#111827] whitespace-nowrap">
                       {formatIDR(c.totalPembelian)}
                     </td>
                     <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap">
                       <span
                         className={`font-semibold ${
-                          c.totalUtang > 0 ? 'text-amber-700' : 'text-[#16A36A]'
+                          c.totalUtang > 0 ? 'text-amber-700' : 'text-[#16A34A]'
                         }`}
                       >
                         {c.totalUtang > 0 ? formatIDR(c.totalUtang) : t('Lunas', 'Paid Off')}
@@ -332,7 +327,7 @@ export const CustomersPage: React.FC = () => {
                           }
                           title={t('Catat utang atau pembayaran utang', 'Record debt or repayment')}
                           aria-label={`${t('Kelola utang', 'Manage debt')} ${c.nama}`}
-                          className="p-2 text-[#5D677B] hover:text-[#15803D] hover:bg-[#E8F8F0] rounded-lg transition-colors"
+                          className="p-2 text-[#6B7280] hover:text-[#15803D] hover:bg-[#DCFCE7] rounded-[10px] transition-colors"
                         >
                           <CreditCard className="w-4 h-4" />
                         </button>
@@ -340,7 +335,7 @@ export const CustomersPage: React.FC = () => {
                           type="button"
                           onClick={() => setDetailCustomer(c)}
                           aria-label={`Detail ${c.nama}`}
-                          className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] transition-colors"
+                          className="p-2 text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[10px] transition-colors"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
@@ -348,7 +343,7 @@ export const CustomersPage: React.FC = () => {
                           type="button"
                           onClick={() => openEdit(c)}
                           aria-label={`Edit ${c.nama}`}
-                          className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] transition-colors"
+                          className="p-2 text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[10px] transition-colors"
                         >
                           <Edit2 className="w-4 h-4" />
                         </button>
@@ -356,7 +351,7 @@ export const CustomersPage: React.FC = () => {
                           type="button"
                           onClick={() => setDeleteTarget(c)}
                           aria-label={`${t('Hapus', 'Delete')} ${c.nama}`}
-                          className="p-2 text-[#5D677B] hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg transition-colors"
+                          className="p-2 text-[#6B7280] hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-[10px] transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -386,7 +381,7 @@ export const CustomersPage: React.FC = () => {
       >
         <form onSubmit={handleSaveCustomer} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+            <label className="block text-xs font-semibold text-[#111827] mb-1.5">
               {t('Nama Pelanggan *', 'Customer Name *')}
             </label>
             <input
@@ -395,11 +390,11 @@ export const CustomersPage: React.FC = () => {
               value={nama}
               onChange={(e) => setNama(e.target.value)}
               placeholder={t('Contoh: Ibu Ratna Dewi / Toko Maju', 'e.g. Sarah / Maju Store')}
-              className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+              className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+            <label className="block text-xs font-semibold text-[#111827] mb-1.5">
               {t('Nomor Telepon / WhatsApp', 'Phone / WhatsApp Number')}
             </label>
             <input
@@ -407,11 +402,11 @@ export const CustomersPage: React.FC = () => {
               value={kontak}
               onChange={(e) => setKontak(e.target.value)}
               placeholder="0812-xxxx-xxxx"
-              className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+              className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+            <label className="block text-xs font-semibold text-[#111827] mb-1.5">
               {t('Alamat', 'Address')}
             </label>
             <input
@@ -419,11 +414,11 @@ export const CustomersPage: React.FC = () => {
               value={alamat}
               onChange={(e) => setAlamat(e.target.value)}
               placeholder={t('Alamat pengiriman atau domisili', 'Shipping or home address')}
-              className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+              className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+            <label className="block text-xs font-semibold text-[#111827] mb-1.5">
               {t('Catatan Pelanggan', 'Customer Notes')}
             </label>
             <textarea
@@ -434,20 +429,20 @@ export const CustomersPage: React.FC = () => {
                 'Preferensi produk, jadwal order, atau ketentuan tempo',
                 'Product preferences, order schedule, or payment terms'
               )}
-              className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+              className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
             />
           </div>
-          <div className="pt-4 border-t border-[#E6EBE8] flex justify-end gap-2.5">
+          <div className="pt-4 border-t border-[#E9ECEF] flex justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setIsFormOpen(false)}
-              className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
+              className="px-4 py-2.5 text-sm font-medium text-[#111827] bg-white border border-[#E9ECEF] hover:bg-[#F1F3F5] rounded-[11px] transition-colors"
             >
               {t('Batal', 'Cancel')}
             </button>
             <button
               type="submit"
-              className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
+              className="px-4 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[11px] transition-colors"
             >
               {t('Simpan Pelanggan', 'Save Customer')}
             </button>
@@ -468,14 +463,14 @@ export const CustomersPage: React.FC = () => {
       >
         {debtTarget && (
           <form onSubmit={handleSubmitDebt} className="space-y-4">
-            <div className="py-2.5 border-b border-[#E6EBE8] flex items-center justify-between text-sm">
-              <span className="text-[#5D677B]">{t('Sisa Utang Saat Ini', 'Current Debt Balance')}</span>
-              <span className="font-mono font-bold text-[#B45309]">
+            <div className="py-2.5 border-b border-[#E9ECEF] flex items-center justify-between text-sm">
+              <span className="text-[#6B7280]">{t('Sisa Utang Saat Ini', 'Current Debt Balance')}</span>
+              <span className="font-mono font-bold text-[#D97706]">
                 {formatIDR(debtTarget.totalUtang)}
               </span>
             </div>
 
-            <div className="flex items-center gap-1 p-1 bg-[#F4F8F5] border border-[#E6EBE8] rounded-xl">
+            <div className="flex items-center gap-1 p-1 bg-[#F1F3F5] border border-[#E9ECEF] rounded-[12px]">
               <button
                 type="button"
                 onClick={() => {
@@ -483,10 +478,10 @@ export const CustomersPage: React.FC = () => {
                   setDebtAmount(String(debtTarget.totalUtang || ''));
                 }}
                 disabled={debtTarget.totalUtang <= 0}
-                className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all disabled:opacity-40 ${
+                className={`flex-1 py-2 text-xs font-semibold rounded-[9px] transition-all disabled:opacity-40 ${
                   debtType === 'bayar_utang'
-                    ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                    : 'text-[#5D677B] hover:text-[#182230]'
+                    ? 'bg-[#111827] text-white shadow-xs'
+                    : 'text-[#6B7280] hover:text-[#111827]'
                 }`}
               >
                 {t('Catat Pembayaran', 'Record Payment')}
@@ -497,10 +492,10 @@ export const CustomersPage: React.FC = () => {
                   setDebtType('tambah_utang');
                   setDebtAmount('');
                 }}
-                className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all ${
+                className={`flex-1 py-2 text-xs font-semibold rounded-[9px] transition-all ${
                   debtType === 'tambah_utang'
-                    ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                    : 'text-[#5D677B] hover:text-[#182230]'
+                    ? 'bg-[#111827] text-white shadow-xs'
+                    : 'text-[#6B7280] hover:text-[#111827]'
                 }`}
               >
                 {t('Tambah Catatan Utang', 'Add Debt Entry')}
@@ -508,23 +503,20 @@ export const CustomersPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Nominal (IDR) *', 'Amount (IDR) *')}
               </label>
-              <input
-                type="number"
-                min={1}
-                max={debtType === 'bayar_utang' ? debtTarget.totalUtang : undefined}
+              <FormattedNumberInput
                 required
                 value={debtAmount}
-                onChange={(e) => setDebtAmount(e.target.value)}
+                onValueChange={setDebtAmount}
                 placeholder="0"
-                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Metode Pembayaran', 'Payment Method')}
               </label>
               <SearchableSelect
@@ -542,7 +534,7 @@ export const CustomersPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Catatan', 'Notes')}
               </label>
               <input
@@ -553,21 +545,21 @@ export const CustomersPage: React.FC = () => {
                   'Contoh: Cicilan tahap 1 atau pelunasan via transfer',
                   'e.g. Installment 1 or bank transfer settlement'
                 )}
-                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
 
-            <div className="flex justify-end gap-2.5 pt-4 border-t border-[#E6EBE8]">
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-[#E9ECEF]">
               <button
                 type="button"
                 onClick={() => setDebtTarget(null)}
-                className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
+                className="px-4 py-2.5 text-sm font-medium text-[#111827] bg-white border border-[#E9ECEF] hover:bg-[#F1F3F5] rounded-[11px] transition-colors"
               >
                 {t('Batal', 'Cancel')}
               </button>
               <button
                 type="submit"
-                className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
+                className="px-4 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[11px] transition-colors"
               >
                 {t('Simpan', 'Save')}
               </button>
@@ -588,22 +580,22 @@ export const CustomersPage: React.FC = () => {
       >
         {activeDetailCustomer && (
           <div className="space-y-5">
-            <div className="grid grid-cols-3 gap-3 pb-4 border-b border-[#E8EBF2] text-sm">
+            <div className="grid grid-cols-3 gap-3 pb-4 border-b border-[#E9ECEF] text-sm">
               <div>
-                <p className="text-xs text-[#5D677B]">{t('Total Pembelian', 'Total Purchases')}</p>
-                <p className="font-mono font-bold text-[#182230] mt-0.5">
+                <p className="text-xs text-[#6B7280]">{t('Total Pembelian', 'Total Purchases')}</p>
+                <p className="font-mono font-bold text-[#111827] mt-0.5">
                   {formatIDR(activeDetailCustomer.totalPembelian)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#5D677B]">{t('Jumlah Transaksi', 'Transactions')}</p>
-                <p className="font-mono font-bold text-[#182230] mt-0.5">
+                <p className="text-xs text-[#6B7280]">{t('Jumlah Transaksi', 'Transactions')}</p>
+                <p className="font-mono font-bold text-[#111827] mt-0.5">
                   {activeDetailCustomer.jumlahTransaksi}x
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[#5D677B]">{t('Sisa Utang', 'Remaining Debt')}</p>
-                <p className="font-mono font-bold text-amber-700 mt-0.5">
+                <p className="text-xs text-[#6B7280]">{t('Sisa Utang', 'Remaining Debt')}</p>
+                <p className="font-mono font-bold text-[#D97706] mt-0.5">
                   {formatIDR(activeDetailCustomer.totalUtang)}
                 </p>
               </div>
@@ -615,23 +607,23 @@ export const CustomersPage: React.FC = () => {
               defaultOpen={detailSales.length > 0}
             >
               {detailSales.length === 0 ? (
-                <p className="py-3 text-xs text-[#5D677B]">
+                <p className="py-3 text-xs text-[#6B7280]">
                   {t('Belum ada transaksi tercatat.', 'No transactions recorded yet.')}
                 </p>
               ) : (
-                <ul className="divide-y divide-[#E6EBE8]">
+                <ul className="divide-y divide-[#F1F3F5]">
                   {detailSales.map((s) => (
                     <li key={s.id} className="py-2.5 flex justify-between gap-3 text-xs">
                       <div>
-                        <span className="font-mono font-semibold text-[#182230]">
+                        <span className="font-mono font-semibold text-[#111827]">
                           {s.nomorInvoice}
                         </span>{' '}
-                        · <span className="text-[#5D677B]">{formatDateTimeID(s.tanggal)}</span>
-                        <p className="text-[#5D677B] mt-0.5">
+                        · <span className="text-[#6B7280]">{formatDateTimeID(s.tanggal)}</span>
+                        <p className="text-[#6B7280] mt-0.5">
                           {s.items.map((i) => `${i.qty}x ${i.productName}`).join(', ')}
                         </p>
                       </div>
-                      <span className="font-mono font-semibold text-[#182230] shrink-0">
+                      <span className="font-mono font-semibold text-[#111827] shrink-0">
                         {formatIDR(s.totalHarga)}
                       </span>
                     </li>
@@ -646,11 +638,11 @@ export const CustomersPage: React.FC = () => {
               defaultOpen={detailDebts.length > 0}
             >
               {detailDebts.length === 0 ? (
-                <p className="py-3 text-xs text-[#5D677B]">
+                <p className="py-3 text-xs text-[#6B7280]">
                   {t('Tidak ada catatan utang/pembayaran.', 'No debt or payment records.')}
                 </p>
               ) : (
-                <ul className="divide-y divide-[#E6EBE8]">
+                <ul className="divide-y divide-[#F1F3F5]">
                   {detailDebts.map((d) => (
                     <li
                       key={d.id}
@@ -659,18 +651,18 @@ export const CustomersPage: React.FC = () => {
                       <div className="min-w-0 flex-1">
                         <span
                           className={`font-semibold ${
-                            d.tipe === 'bayar_utang' ? 'text-[#16A36A]' : 'text-amber-700'
+                            d.tipe === 'bayar_utang' ? 'text-[#16A34A]' : 'text-[#D97706]'
                           }`}
                         >
                           {d.tipe === 'bayar_utang'
                             ? t('Pembayaran Utang', 'Debt Repayment')
                             : t('Tambah Utang', 'Added Debt')}
                         </span>{' '}
-                        · <span className="text-[#5D677B]">{formatDateTimeID(d.tanggal)}</span>
-                        <p className="text-[#5D677B] mt-0.5 truncate">{d.catatan}</p>
+                        · <span className="text-[#6B7280]">{formatDateTimeID(d.tanggal)}</span>
+                        <p className="text-[#6B7280] mt-0.5 truncate">{d.catatan}</p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-mono font-semibold text-[#182230]">
+                        <span className="font-mono font-semibold text-[#111827]">
                           {d.tipe === 'bayar_utang' ? '-' : '+'}
                           {formatIDR(d.jumlah)}
                         </span>
@@ -679,7 +671,7 @@ export const CustomersPage: React.FC = () => {
                           onClick={() => openEditDebt(d)}
                           title={t('Edit catatan utang', 'Edit debt entry')}
                           aria-label={`Edit ${d.catatan}`}
-                          className="p-1.5 text-[#5D677B]/75 hover:text-[#182230] hover:bg-slate-100 rounded-lg"
+                          className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[9px]"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
@@ -688,7 +680,7 @@ export const CustomersPage: React.FC = () => {
                           onClick={() => setDeleteDebtTarget(d)}
                           title={t('Hapus catatan utang', 'Delete debt entry')}
                           aria-label={`${t('Hapus', 'Delete')} ${d.catatan}`}
-                          className="p-1.5 text-[#5D677B]/75 hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg"
+                          className="p-1.5 text-[#6B7280] hover:text-[#EF4444] hover:bg-[#FEE2E2] rounded-[9px]"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -715,22 +707,20 @@ export const CustomersPage: React.FC = () => {
         {editingDebt && (
           <form onSubmit={handleSaveEditDebt} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Nominal (IDR) *', 'Amount (IDR) *')}
               </label>
-              <input
-                type="number"
-                min={1}
+              <FormattedNumberInput
                 required
                 value={editDebtAmount}
-                onChange={(e) => setEditDebtAmount(e.target.value)}
+                onValueChange={setEditDebtAmount}
                 placeholder="0"
-                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                   {t('Tanggal', 'Date')}
                 </label>
                 <SmartDateInput
@@ -741,7 +731,7 @@ export const CustomersPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                   {t('Metode', 'Method')}
                 </label>
                 <SearchableSelect
@@ -760,27 +750,27 @@ export const CustomersPage: React.FC = () => {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Catatan', 'Notes')}
               </label>
               <input
                 type="text"
                 value={editDebtNote}
                 onChange={(e) => setEditDebtNote(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
-            <div className="flex justify-end gap-2.5 pt-4 border-t border-[#E6EBE8]">
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-[#E9ECEF]">
               <button
                 type="button"
                 onClick={() => setEditingDebt(null)}
-                className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
+                className="px-4 py-2.5 text-sm font-medium text-[#111827] bg-white border border-[#E9ECEF] hover:bg-[#F1F3F5] rounded-[11px] transition-colors"
               >
                 {t('Batal', 'Cancel')}
               </button>
               <button
                 type="submit"
-                className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
+                className="px-4 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[11px] transition-colors"
               >
                 {t('Simpan Perubahan', 'Save Changes')}
               </button>

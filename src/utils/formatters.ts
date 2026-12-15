@@ -29,6 +29,21 @@ export function formatNumberID(num: number): string {
   return new Intl.NumberFormat('id-ID').format(Number.isFinite(num) ? num : 0);
 }
 
+export function formatThousandsDots(raw: string | number): string {
+  const str = String(raw ?? '').trim();
+  if (!str) return '';
+  const digitsOnly = str.replace(/\D+/g, '');
+  if (!digitsOnly) return '';
+  const normalized = digitsOnly.length > 1 ? digitsOnly.replace(/^0+/, '') || '0' : digitsOnly;
+  return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+export function stripNonDigits(raw: string): string {
+  const digitsOnly = raw.replace(/\D+/g, '');
+  if (!digitsOnly) return '';
+  return digitsOnly.length > 1 ? digitsOnly.replace(/^0+/, '') || '0' : digitsOnly;
+}
+
 export function toISODateLocal(date: Date = new Date()): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');

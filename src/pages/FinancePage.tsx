@@ -26,6 +26,7 @@ import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
 import { SmartDateInput } from '../components/ui/SmartDateInput';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
+import { FormattedNumberInput } from '../components/ui/FormattedNumberInput';
 import { usePreferences } from '../context/PreferencesContext';
 
 const INCOME_CATEGORIES = [
@@ -715,23 +716,17 @@ export const FinancePage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-[#182230]">
-            {t('Manajemen Keuangan & Arus Kas', 'Finance & Cashflow Management')}
+          <h2 className="text-xl font-bold text-[#111827] tracking-tight">
+            {t('Keuangan & Arus Kas', 'Finance & Cashflow')}
           </h2>
-          <p className="text-sm text-[#5D677B] mt-0.5">
-            {t(
-              'Pantau pemasukan, pengeluaran operasional, arus kas bersih, serta laporan laba rugi sederhana maupun akuntansi lengkap.',
-              'Monitor income, operating expenses, net cashflow, and simple or full accounting profit & loss statements.'
-            )}
-          </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => handleOpenAdd('pemasukan')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#15803D] bg-[#E8F8F0] border border-[#15803D]/20 hover:bg-[#D1FAE5] rounded-xl transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold text-[#15803D] bg-[#DCFCE7] border border-[#BBF7D0] hover:bg-[#BBF7D0]/60 rounded-[12px] transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>{t('Pemasukan', 'Income')}</span>
@@ -739,7 +734,7 @@ export const FinancePage: React.FC = () => {
           <button
             type="button"
             onClick={() => handleOpenAdd('pengeluaran')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[12px] transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>{t('Pengeluaran', 'Expense')}</span>
@@ -749,38 +744,38 @@ export const FinancePage: React.FC = () => {
 
       {/* Ringkasan Arus Kas */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
+        <div className="bg-[#0E1610] text-white border border-[#0E1610] rounded-[20px] p-5 transition-all">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#5D677B]">{t('Total Pemasukan', 'Total Income')}</p>
-            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+            <p className="text-xs font-medium text-white/65">{t('Total Pemasukan', 'Total Income')}</p>
+            <span className="w-9 h-9 rounded-[11px] bg-[#19281D] text-[#22C55E] flex items-center justify-center shrink-0">
               <TrendingUp className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#16A36A] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#22C55E] tracking-tight mt-2.5">
             {formatIDR(summary.pemasukan)}
           </p>
         </div>
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5 transition-all">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#5D677B]">{t('Total Pengeluaran', 'Total Expenses')}</p>
-            <span className="w-9 h-9 rounded-xl bg-[#FEF2F2] text-[#EF5350] flex items-center justify-center shrink-0">
+            <p className="text-xs font-medium text-[#6B7280]">{t('Total Pengeluaran', 'Total Expenses')}</p>
+            <span className="w-9 h-9 rounded-[11px] bg-[#FEE2E2] text-[#EF4444] flex items-center justify-center shrink-0">
               <TrendingDown className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#EF5350] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#EF4444] tracking-tight mt-2.5">
             {formatIDR(summary.pengeluaran)}
           </p>
         </div>
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5 transition-all">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#5D677B]">{t('Arus Kas Bersih', 'Net Cashflow')}</p>
-            <span className="w-9 h-9 rounded-xl bg-[#F4F8F5] text-[#0F3D2E] flex items-center justify-center shrink-0">
+            <p className="text-xs font-medium text-[#6B7280]">{t('Arus Kas Bersih', 'Net Cashflow')}</p>
+            <span className="w-9 h-9 rounded-[11px] bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4" />
             </span>
           </div>
           <p
-            className={`text-2xl font-bold font-mono tabular-nums mt-2 ${
-              summary.arusKasBersih >= 0 ? 'text-[#182230]' : 'text-[#EF5350]'
+            className={`text-2xl font-bold font-mono tabular-nums tracking-tight mt-2.5 ${
+              summary.arusKasBersih >= 0 ? 'text-[#111827]' : 'text-[#EF4444]'
             }`}
           >
             {formatIDR(summary.arusKasBersih)}
@@ -793,13 +788,13 @@ export const FinancePage: React.FC = () => {
         <div
           className={`${
             profitLossMode === 'kompleks' ? 'xl:col-span-12' : 'xl:col-span-7'
-          } min-w-0 bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]`}
+          } min-w-0 bg-white border border-[#E9ECEF] rounded-[20px] p-5`}
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E6EBE8]">
-            <h3 className="text-base font-bold text-[#182230]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E9ECEF]">
+            <h3 className="text-base font-bold text-[#111827]">
               {t('Grafik Arus Kas Harian', 'Daily Cashflow Chart')}
             </h3>
-            <div className="flex items-center gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] self-start">
+            <div className="flex items-center gap-1 p-1 bg-[#F1F3F5] border border-[#E9ECEF] rounded-[12px] self-start">
               {(
                 [
                   { k: '7hari', label: t('7 Hari', '7 Days') },
@@ -811,10 +806,10 @@ export const FinancePage: React.FC = () => {
                   key={opt.k}
                   type="button"
                   onClick={() => setPeriod(opt.k)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-[9px] transition-colors whitespace-nowrap shrink-0 ${
                     period === opt.k
-                      ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                      : 'text-[#5D677B] hover:text-[#182230]'
+                      ? 'bg-[#111827] text-white shadow-xs'
+                      : 'text-[#6B7280] hover:text-[#111827]'
                   }`}
                 >
                   {opt.label}
@@ -835,19 +830,19 @@ export const FinancePage: React.FC = () => {
         <div
           className={`${
             profitLossMode === 'kompleks' ? 'xl:col-span-12' : 'xl:col-span-5'
-          } min-w-0 overflow-hidden bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] flex flex-col justify-between`}
+          } min-w-0 overflow-hidden bg-white border border-[#E9ECEF] rounded-[20px] p-5 flex flex-col justify-between`}
         >
           <div>
             {/* Header + 2 Tombol Mode Laba Rugi (Contained inside card width on both modes) */}
             <div
-              className={`flex gap-3 pb-4 border-b border-[#E6EBE8] ${
+              className={`flex gap-3 pb-4 border-b border-[#E9ECEF] ${
                 profitLossMode === 'kompleks'
                   ? 'flex-col lg:flex-row lg:items-center justify-between'
                   : 'flex-col'
               }`}
             >
               <div className="min-w-0">
-                <h3 className="text-base font-bold text-[#182230]">
+                <h3 className="text-base font-bold text-[#111827]">
                   {profitLossMode === 'sederhana'
                     ? t('Laba & Rugi Sederhana', 'Simple Profit & Loss')
                     : t(
@@ -855,7 +850,7 @@ export const FinancePage: React.FC = () => {
                         'Complex Income Statement & Financial Indicators'
                       )}
                 </h3>
-                <p className="text-xs text-[#5D677B] mt-0.5">
+                <p className="text-xs text-[#6B7280] mt-0.5">
                   {periodLabel} ·{' '}
                   {profitLossMode === 'sederhana'
                     ? t('Ringkasan cepat omzet, modal & biaya.', 'Quick revenue, cost & expense summary.')
@@ -874,7 +869,7 @@ export const FinancePage: React.FC = () => {
                 <div
                   role="tablist"
                   aria-label={t('Mode Laporan Laba Rugi', 'Profit & Loss Mode')}
-                  className={`grid grid-cols-2 gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-xl ${
+                  className={`grid grid-cols-2 gap-1 p-1 bg-[#F1F3F5] border border-[#E9ECEF] rounded-[12px] ${
                     profitLossMode === 'sederhana' ? 'w-full' : 'w-full sm:w-auto'
                   }`}
                 >
@@ -883,10 +878,10 @@ export const FinancePage: React.FC = () => {
                     role="tab"
                     aria-selected={profitLossMode === 'sederhana'}
                     onClick={() => setProfitLossMode('sederhana')}
-                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors min-w-0 ${
+                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-[9px] transition-colors min-w-0 ${
                       profitLossMode === 'sederhana'
-                        ? 'bg-white text-[#15803D] shadow-xs'
-                        : 'text-[#5D677B] hover:text-[#182230]'
+                        ? 'bg-[#111827] text-white shadow-xs'
+                        : 'text-[#6B7280] hover:text-[#111827]'
                     }`}
                   >
                     <Calculator className="w-3.5 h-3.5 shrink-0" />
@@ -897,10 +892,10 @@ export const FinancePage: React.FC = () => {
                     role="tab"
                     aria-selected={profitLossMode === 'kompleks'}
                     onClick={() => setProfitLossMode('kompleks')}
-                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors min-w-0 ${
+                    className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-[9px] transition-colors min-w-0 ${
                       profitLossMode === 'kompleks'
-                        ? 'bg-[#15803D] text-white shadow-xs'
-                        : 'text-[#5D677B] hover:text-[#182230]'
+                        ? 'bg-[#111827] text-white shadow-xs'
+                        : 'text-[#6B7280] hover:text-[#111827]'
                     }`}
                   >
                     <BookOpen className="w-3.5 h-3.5 shrink-0" />
@@ -912,7 +907,7 @@ export const FinancePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleExportProfitLoss}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] border border-[#15803D]/20 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#15803D] bg-[#DCFCE7] hover:bg-[#BBF7D0] border border-[#BBF7D0] rounded-[11px] transition-colors whitespace-nowrap shrink-0"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" />
                     <span>{t('Ekspor Laba Rugi (.xlsx)', 'Export P&L (.xlsx)')}</span>
@@ -922,28 +917,28 @@ export const FinancePage: React.FC = () => {
             </div>
 
             {profitLossMode === 'sederhana' ? (
-              <dl className="divide-y divide-[#E6EBE8] text-sm mt-2">
+              <dl className="divide-y divide-[#F1F3F5] text-sm mt-2">
                 <div className="py-2.5 flex justify-between gap-2">
-                  <dt className="text-[#5D677B]">{t('Pendapatan Penjualan', 'Sales Revenue')}</dt>
-                  <dd className="font-mono tabular-nums font-medium text-[#182230]">
+                  <dt className="text-[#6B7280]">{t('Pendapatan Penjualan', 'Sales Revenue')}</dt>
+                  <dd className="font-mono tabular-nums font-medium text-[#111827]">
                     {formatIDR(simpleProfitLoss.pendapatanUsaha)}
                   </dd>
                 </div>
                 <div className="py-2.5 flex justify-between gap-2">
-                  <dt className="text-[#5D677B]">{t('Harga Pokok Modal (HPP)', 'Cost of Goods Sold')}</dt>
-                  <dd className="font-mono tabular-nums text-[#EF5350]">
+                  <dt className="text-[#6B7280]">{t('Harga Pokok Modal (HPP)', 'Cost of Goods Sold')}</dt>
+                  <dd className="font-mono tabular-nums text-[#EF4444]">
                     -{formatIDR(simpleProfitLoss.hpp)}
                   </dd>
                 </div>
                 <div className="py-2.5 flex justify-between gap-2 font-semibold">
-                  <dt className="text-[#182230]">{t('Laba Kotor', 'Gross Profit')}</dt>
-                  <dd className="font-mono tabular-nums text-[#182230]">
+                  <dt className="text-[#111827]">{t('Laba Kotor', 'Gross Profit')}</dt>
+                  <dd className="font-mono tabular-nums text-[#111827]">
                     {formatIDR(simpleProfitLoss.labaKotor)}
                   </dd>
                 </div>
                 <div className="py-2.5 flex justify-between gap-2">
-                  <dt className="text-[#5D677B]">{t('Beban Operasional', 'Operating Expenses')}</dt>
-                  <dd className="font-mono tabular-nums text-[#EF5350]">
+                  <dt className="text-[#6B7280]">{t('Beban Operasional', 'Operating Expenses')}</dt>
+                  <dd className="font-mono tabular-nums text-[#EF4444]">
                     -{formatIDR(simpleProfitLoss.bebanOperasional)}
                   </dd>
                 </div>
@@ -952,73 +947,73 @@ export const FinancePage: React.FC = () => {
               /* MODE KOMPLEKS: LAPORAN LABA RUGI MULTI-STEP + 5 PILAR INDIKATOR AKUNTANSI */
               <div className="mt-5 space-y-6">
                 {/* Ringkasan Alur Laba (Sekilas Pandang) */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 py-3.5 border-y border-[#E6EBE8]">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 py-3.5 border-y border-[#E9ECEF]">
                   <div>
-                    <p className="text-xs font-medium text-[#5D677B]">
+                    <p className="text-xs font-medium text-[#6B7280]">
                       {t('1. Penjualan Neto', '1. Net Sales')}
                     </p>
-                    <p className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#182230] mt-1">
+                    <p className="text-base sm:text-lg font-bold font-mono tabular-nums text-[#111827] mt-1">
                       {formatIDR(complexProfitLoss.penjualanNeto)}
                     </p>
-                    <p className="text-[11px] text-[#5D677B] mt-0.5">
+                    <p className="text-[11px] text-[#6B7280] mt-0.5">
                       {t('Setelah retur & diskon', 'After returns & discounts')}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs font-medium text-[#5D677B]">
+                    <p className="text-xs font-medium text-[#6B7280]">
                       {t('2. Laba Kotor', '2. Gross Profit')}
                     </p>
                     <p
                       className={`text-base sm:text-lg font-bold font-mono tabular-nums mt-1 ${
-                        complexProfitLoss.labaKotor >= 0 ? 'text-[#16A36A]' : 'text-[#EF5350]'
+                        complexProfitLoss.labaKotor >= 0 ? 'text-[#16A34A]' : 'text-[#EF4444]'
                       }`}
                     >
                       {formatIDR(complexProfitLoss.labaKotor)}
                     </p>
-                    <p className="text-[11px] text-[#5D677B] mt-0.5">
+                    <p className="text-[11px] text-[#6B7280] mt-0.5">
                       {t('Margin Kotor', 'Gross Margin')}:{' '}
-                      <span className="font-mono font-semibold text-[#182230]">
+                      <span className="font-mono font-semibold text-[#111827]">
                         {complexProfitLoss.grossMarginPct.toFixed(1)}%
                       </span>
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs font-medium text-[#5D677B]">
+                    <p className="text-xs font-medium text-[#6B7280]">
                       {t('3. Laba Operasional', '3. Operating Income')}
                     </p>
                     <p
                       className={`text-base sm:text-lg font-bold font-mono tabular-nums mt-1 ${
-                        complexProfitLoss.labaUsaha >= 0 ? 'text-[#182230]' : 'text-[#EF5350]'
+                        complexProfitLoss.labaUsaha >= 0 ? 'text-[#111827]' : 'text-[#EF4444]'
                       }`}
                     >
                       {formatIDR(complexProfitLoss.labaUsaha)}
                     </p>
-                    <p className="text-[11px] text-[#5D677B] mt-0.5">
+                    <p className="text-[11px] text-[#6B7280] mt-0.5">
                       {t('Margin Usaha', 'Operating Margin')}:{' '}
-                      <span className="font-mono font-semibold text-[#182230]">
+                      <span className="font-mono font-semibold text-[#111827]">
                         {complexProfitLoss.operatingMarginPct.toFixed(1)}%
                       </span>
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs font-medium text-[#5D677B]">
+                    <p className="text-xs font-medium text-[#6B7280]">
                       {t('4. Laba Bersih', '4. Net Profit')}
                     </p>
                     <p
                       className={`text-base sm:text-lg font-bold font-mono tabular-nums mt-1 ${
                         complexProfitLoss.labaBersihSetelahPajak >= 0
-                          ? 'text-[#16A36A]'
-                          : 'text-[#EF5350]'
+                          ? 'text-[#16A34A]'
+                          : 'text-[#EF4444]'
                       }`}
                     >
                       {formatIDR(complexProfitLoss.labaBersihSetelahPajak)}
                     </p>
-                    <p className="text-[11px] text-[#5D677B] mt-0.5">
+                    <p className="text-[11px] text-[#6B7280] mt-0.5">
                       {t('Margin Bersih', 'Net Margin')}:{' '}
-                      <span className="font-mono font-semibold text-[#182230]">
+                      <span className="font-mono font-semibold text-[#111827]">
                         {complexProfitLoss.netMarginPct.toFixed(1)}%
                       </span>
                     </p>
@@ -1026,16 +1021,16 @@ export const FinancePage: React.FC = () => {
                 </div>
 
                 {/* Kontrol Parameter Pajak & Penyusutan Non-Kas */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pb-4 border-b border-[#E6EBE8]">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pb-4 border-b border-[#E9ECEF]">
                   <div>
-                    <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
+                    <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">
                       {t('Skema Pajak (PPh)', 'Tax Regime')}
                     </label>
                     <select
                       aria-label={t('Skema Pajak Laba Rugi', 'Income Statement Tax Scheme')}
                       value={taxMode}
                       onChange={(e) => setTaxMode(e.target.value as TaxMode)}
-                      className="w-full px-3 py-2 text-xs font-medium border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                      className="w-full px-3 py-2 text-xs font-medium border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                     >
                       <option value="tercatat">
                         {t('Sesuai Buku Kas (0%)', 'Cashbook Tax Only')}
@@ -1050,175 +1045,171 @@ export const FinancePage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
+                    <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">
                       {taxMode === 'custom'
                         ? t('Tarif Pajak (%)', 'Tax Rate (%)')
                         : t('Tarif Pajak Aktif', 'Active Tax Rate')}
                     </label>
                     {taxMode === 'custom' ? (
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        step="0.1"
+                      <FormattedNumberInput
+                        allowDecimal
+                        maxNumeric={100}
                         value={customTaxPct}
-                        onChange={(e) => setCustomTaxPct(e.target.value)}
+                        onValueChange={setCustomTaxPct}
                         placeholder="0"
-                        className="w-full px-3 py-2 text-xs font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                        className="w-full px-3 py-2 text-xs font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                       />
                     ) : (
                       <input
                         type="text"
                         readOnly
                         value={taxMode === 'umkm' ? '0.5% × Penjualan Neto' : 'Dari Buku Kas'}
-                        className="w-full px-3 py-2 text-xs font-mono bg-[#F4F8F5] text-[#5D677B] border border-[#E6EBE8] rounded-xl"
+                        className="w-full px-3 py-2 text-xs font-mono bg-[#F8F9FA] text-[#6B7280] border border-[#E9ECEF] rounded-[11px]"
                       />
                     )}
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
+                    <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">
                       {t('Penyusutan Non-Kas (IDR)', 'Non-Cash Depreciation')}
                     </label>
-                    <input
-                      type="number"
-                      min={0}
+                    <FormattedNumberInput
                       value={manualDepreciation}
-                      onChange={(e) => setManualDepreciation(e.target.value)}
+                      onValueChange={setManualDepreciation}
                       placeholder="0"
-                      className="w-full px-3 py-2 text-xs font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                      className="w-full px-3 py-2 text-xs font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                     />
                   </div>
                 </div>
 
                 {/* Tabel Laporan Laba Rugi Multi-Step (Tanpa Kode Akun, 3 Kolom Bersih) */}
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto border border-[#E9ECEF] rounded-[16px]">
                   <table className="w-full text-left border-collapse text-sm">
                     <thead>
-                      <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
-                        <th className="py-2.5 px-4">
+                      <tr className="border-b border-[#E9ECEF] bg-[#F8F9FA] text-[11px] font-medium text-[#9CA3AF]">
+                        <th className="py-3 px-4">
                           {t('Komponen Laporan Laba Rugi', 'Income Statement Component')}
                         </th>
-                        <th className="py-2.5 px-4 text-right w-40 sm:w-44 whitespace-nowrap">
+                        <th className="py-3 px-4 text-right w-40 sm:w-44 whitespace-nowrap">
                           {t('Rincian (IDR)', 'Detail (IDR)')}
                         </th>
-                        <th className="py-2.5 px-4 text-right w-40 sm:w-48 whitespace-nowrap">
+                        <th className="py-3 px-4 text-right w-40 sm:w-48 whitespace-nowrap">
                           {t('Subtotal & Laba (IDR)', 'Subtotal & Profit (IDR)')}
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E6EBE8]">
+                    <tbody className="divide-y divide-[#F1F3F5]">
                       {/* 1. PENDAPATAN USAHA */}
-                      <tr className="bg-[#F4F8F5]">
-                        <td colSpan={3} className="py-2.5 px-4 font-bold text-xs text-[#0F3D2E]">
+                      <tr className="bg-[#F8F9FA]">
+                        <td colSpan={3} className="py-2.5 px-4 font-bold text-xs text-[#111827]">
                           {t('1. Pendapatan Usaha', '1. Operating Revenue')}
                         </td>
                       </tr>
-                      <tr className="hover:bg-[#FAFDFB] transition-colors">
-                        <td className="py-2.5 px-4 text-[#182230] pl-7">
+                      <tr className="hover:bg-[#F8F9FA] transition-colors">
+                        <td className="py-2.5 px-4 text-[#111827] pl-7">
                           {t('Penjualan Bruto (Transaksi POS & Catatan Kas)', 'Gross Sales (POS & Cashbook)')}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#182230]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#111827]">
                           {formatIDR(complexProfitLoss.penjualanBruto)}
                         </td>
                         <td className="py-2.5 px-4"></td>
                       </tr>
-                      <tr className="hover:bg-[#FAFDFB] transition-colors">
-                        <td className="py-2.5 px-4 text-[#5D677B] pl-7">
+                      <tr className="hover:bg-[#F8F9FA] transition-colors">
+                        <td className="py-2.5 px-4 text-[#6B7280] pl-7">
                           {t('Dikurangi: Retur & Pembatalan Penjualan', 'Less: Sales Returns & Cancellations')}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#EF5350]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#EF4444]">
                           {complexProfitLoss.returDanPembatalan > 0
                             ? `(${formatIDR(complexProfitLoss.returDanPembatalan)})`
                             : formatIDR(0)}
                         </td>
                         <td className="py-2.5 px-4"></td>
                       </tr>
-                      <tr className="hover:bg-[#FAFDFB] transition-colors">
-                        <td className="py-2.5 px-4 text-[#5D677B] pl-7">
+                      <tr className="hover:bg-[#F8F9FA] transition-colors">
+                        <td className="py-2.5 px-4 text-[#6B7280] pl-7">
                           {t('Dikurangi: Diskon & Potongan Penjualan', 'Less: Sales Discounts & Allowances')}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#EF5350]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#EF4444]">
                           {complexProfitLoss.potonganPenjualan > 0
                             ? `(${formatIDR(complexProfitLoss.potonganPenjualan)})`
                             : formatIDR(0)}
                         </td>
                         <td className="py-2.5 px-4"></td>
                       </tr>
-                      <tr className="bg-[#FAFDFB] font-semibold">
-                        <td className="py-2.5 px-4 text-[#182230]">
+                      <tr className="bg-[#F8F9FA] font-semibold">
+                        <td className="py-2.5 px-4 text-[#111827]">
                           {t('Penjualan Neto', 'Net Sales')}
                         </td>
                         <td className="py-2.5 px-4"></td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#182230]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#111827]">
                           {formatIDR(complexProfitLoss.penjualanNeto)}
                         </td>
                       </tr>
 
                       {/* 2. HARGA POKOK PENJUALAN */}
-                      <tr className="bg-[#F4F8F5]">
-                        <td colSpan={3} className="py-2.5 px-4 font-bold text-xs text-[#0F3D2E]">
+                      <tr className="bg-[#F8F9FA]">
+                        <td colSpan={3} className="py-2.5 px-4 font-bold text-xs text-[#111827]">
                           {t('2. Harga Pokok Penjualan (HPP)', '2. Cost of Goods Sold (COGS)')}
                         </td>
                       </tr>
-                      <tr className="hover:bg-[#FAFDFB] transition-colors">
-                        <td className="py-2.5 px-4 text-[#5D677B] pl-7">
+                      <tr className="hover:bg-[#F8F9FA] transition-colors">
+                        <td className="py-2.5 px-4 text-[#6B7280] pl-7">
                           {t('Estimasi Persediaan Barang Awal Periode', 'Estimated Beginning Inventory')}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#182230]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#111827]">
                           {formatIDR(complexProfitLoss.persediaanAwalEst)}
                         </td>
                         <td className="py-2.5 px-4"></td>
                       </tr>
-                      <tr className="hover:bg-[#FAFDFB] transition-colors">
-                        <td className="py-2.5 px-4 text-[#5D677B] pl-7">
+                      <tr className="hover:bg-[#F8F9FA] transition-colors">
+                        <td className="py-2.5 px-4 text-[#6B7280] pl-7">
                           {t('Ditambah: Pembelian Stok Bersih Periode', 'Plus: Net Inventory Purchases')}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#182230]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#111827]">
                           {formatIDR(complexProfitLoss.pembelianBersih)}
                         </td>
                         <td className="py-2.5 px-4"></td>
                       </tr>
-                      <tr className="hover:bg-[#FAFDFB] transition-colors">
-                        <td className="py-2.5 px-4 text-[#182230] pl-7 font-medium">
+                      <tr className="hover:bg-[#F8F9FA] transition-colors">
+                        <td className="py-2.5 px-4 text-[#111827] pl-7 font-medium">
                           {t('Barang Tersedia untuk Dijual', 'Goods Available for Sale')}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-medium text-[#182230]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-medium text-[#111827]">
                           {formatIDR(complexProfitLoss.barangTersediaDijual)}
                         </td>
                         <td className="py-2.5 px-4"></td>
                       </tr>
-                      <tr className="hover:bg-[#FAFDFB] transition-colors">
-                        <td className="py-2.5 px-4 text-[#5D677B] pl-7">
+                      <tr className="hover:bg-[#F8F9FA] transition-colors">
+                        <td className="py-2.5 px-4 text-[#6B7280] pl-7">
                           {t('Dikurangi: Nilai Persediaan Akhir Katalog', 'Less: Ending Inventory Valuation')}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#15803D]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#16A34A]">
                           ({formatIDR(complexProfitLoss.persediaanAkhir)})
                         </td>
                         <td className="py-2.5 px-4"></td>
                       </tr>
                       {complexProfitLoss.penyesuaianPersediaan !== 0 && (
-                        <tr className="hover:bg-[#FAFDFB] transition-colors">
-                          <td className="py-2.5 px-4 text-[#5D677B] pl-7">
+                        <tr className="hover:bg-[#F8F9FA] transition-colors">
+                          <td className="py-2.5 px-4 text-[#6B7280] pl-7">
                             {t('Penyesuaian Opname / Perubahan Harga Modal', 'Stock Opname / Cost Revaluation Adj.')}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#182230]">
+                          <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#111827]">
                             {formatIDR(complexProfitLoss.penyesuaianPersediaan)}
                           </td>
                           <td className="py-2.5 px-4"></td>
                         </tr>
                       )}
                       <tr>
-                        <td className="py-2.5 px-4 font-semibold text-[#182230]">
+                        <td className="py-2.5 px-4 font-semibold text-[#111827]">
                           {t('Total Harga Pokok Penjualan (HPP)', 'Total Cost of Goods Sold')}
                         </td>
                         <td className="py-2.5 px-4"></td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#EF5350]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#EF4444]">
                           ({formatIDR(complexProfitLoss.hppTerjual)})
                         </td>
                       </tr>
-                      <tr className="bg-[#E8F8F0]/60 font-bold">
-                        <td className="py-3 px-4 text-[#182230]">
+                      <tr className="bg-[#DCFCE7]/50 font-bold">
+                        <td className="py-3 px-4 text-[#111827]">
                           {t('Laba Kotor', 'Gross Profit')}{' '}
                           <span className="font-mono text-xs font-medium text-[#15803D] ml-1.5">
                             · {t('Margin', 'Margin')} {complexProfitLoss.grossMarginPct.toFixed(1)}%
@@ -1227,7 +1218,7 @@ export const FinancePage: React.FC = () => {
                         <td className="py-3 px-4"></td>
                         <td
                           className={`py-3 px-4 text-right font-mono tabular-nums ${
-                            complexProfitLoss.labaKotor >= 0 ? 'text-[#16A36A]' : 'text-[#EF5350]'
+                            complexProfitLoss.labaKotor >= 0 ? 'text-[#16A34A]' : 'text-[#EF4444]'
                           }`}
                         >
                           {formatIDR(complexProfitLoss.labaKotor)}
@@ -1235,17 +1226,17 @@ export const FinancePage: React.FC = () => {
                       </tr>
 
                       {/* 3. BEBAN OPERASIONAL */}
-                      <tr className="bg-[#F4F8F5]">
-                        <td colSpan={3} className="py-2.5 px-4 font-bold text-xs text-[#0F3D2E]">
+                      <tr className="bg-[#F8F9FA]">
+                        <td colSpan={3} className="py-2.5 px-4 font-bold text-xs text-[#111827]">
                           {t('3. Beban Operasional', '3. Operating Expenses')}
                         </td>
                       </tr>
 
                       <tr>
-                        <td colSpan={2} className="py-2.5 px-4 font-semibold text-xs text-[#182230] pl-7">
+                        <td colSpan={2} className="py-2.5 px-4 font-semibold text-xs text-[#111827] pl-7">
                           {t('A. Beban Penjualan & Pemasaran', 'A. Selling & Marketing Expenses')}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-medium text-[#EF5350]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-medium text-[#EF4444]">
                           {complexProfitLoss.totalBebanPenjualan > 0
                             ? `(${formatIDR(complexProfitLoss.totalBebanPenjualan)})`
                             : formatIDR(0)}
@@ -1253,15 +1244,15 @@ export const FinancePage: React.FC = () => {
                       </tr>
                       {complexProfitLoss.sellingBreakdown.length === 0 ? (
                         <tr>
-                          <td colSpan={3} className="py-2 px-4 text-xs text-[#5D677B] pl-11">
+                          <td colSpan={3} className="py-2 px-4 text-xs text-[#6B7280] pl-11">
                             {t('Belum ada beban penjualan tercatat pada periode ini.', 'No selling expenses recorded in this period.')}
                           </td>
                         </tr>
                       ) : (
                         complexProfitLoss.sellingBreakdown.map((item) => (
-                          <tr key={item.label} className="hover:bg-[#FAFDFB] transition-colors">
-                            <td className="py-2 px-4 text-xs text-[#5D677B] pl-11">{item.label}</td>
-                            <td className="py-2 px-4 text-right font-mono tabular-nums text-xs text-[#EF5350]">
+                          <tr key={item.label} className="hover:bg-[#F8F9FA] transition-colors">
+                            <td className="py-2 px-4 text-xs text-[#6B7280] pl-11">{item.label}</td>
+                            <td className="py-2 px-4 text-right font-mono tabular-nums text-xs text-[#EF4444]">
                               ({formatIDR(item.amount)})
                             </td>
                             <td className="py-2 px-4"></td>
@@ -1270,10 +1261,10 @@ export const FinancePage: React.FC = () => {
                       )}
 
                       <tr>
-                        <td colSpan={2} className="py-2.5 px-4 font-semibold text-xs text-[#182230] pl-7">
+                        <td colSpan={2} className="py-2.5 px-4 font-semibold text-xs text-[#111827] pl-7">
                           {t('B. Beban Administrasi & Umum', 'B. General & Administrative Expenses')}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-medium text-[#EF5350]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-medium text-[#EF4444]">
                           {complexProfitLoss.totalBebanAdministrasi > 0
                             ? `(${formatIDR(complexProfitLoss.totalBebanAdministrasi)})`
                             : formatIDR(0)}
@@ -1281,15 +1272,15 @@ export const FinancePage: React.FC = () => {
                       </tr>
                       {complexProfitLoss.adminBreakdown.length === 0 ? (
                         <tr>
-                          <td colSpan={3} className="py-2 px-4 text-xs text-[#5D677B] pl-11">
+                          <td colSpan={3} className="py-2 px-4 text-xs text-[#6B7280] pl-11">
                             {t('Belum ada beban administrasi & umum tercatat pada periode ini.', 'No general/admin expenses recorded in this period.')}
                           </td>
                         </tr>
                       ) : (
                         complexProfitLoss.adminBreakdown.map((item) => (
-                          <tr key={item.label} className="hover:bg-[#FAFDFB] transition-colors">
-                            <td className="py-2 px-4 text-xs text-[#5D677B] pl-11">{item.label}</td>
-                            <td className="py-2 px-4 text-right font-mono tabular-nums text-xs text-[#EF5350]">
+                          <tr key={item.label} className="hover:bg-[#F8F9FA] transition-colors">
+                            <td className="py-2 px-4 text-xs text-[#6B7280] pl-11">{item.label}</td>
+                            <td className="py-2 px-4 text-right font-mono tabular-nums text-xs text-[#EF4444]">
                               ({formatIDR(item.amount)})
                             </td>
                             <td className="py-2 px-4"></td>
@@ -1298,15 +1289,15 @@ export const FinancePage: React.FC = () => {
                       )}
 
                       <tr>
-                        <td className="py-2.5 px-4 font-semibold text-xs text-[#182230] pl-7">
+                        <td className="py-2.5 px-4 font-semibold text-xs text-[#111827] pl-7">
                           {t('C. Beban Penyusutan & Amortisasi Aset', 'C. Depreciation & Amortization')}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono text-xs text-[#5D677B]">
+                        <td className="py-2.5 px-4 text-right font-mono text-xs text-[#6B7280]">
                           {complexProfitLoss.penyusutanSimulasi > 0
                             ? `${t('Tercatat', 'Logged')}: ${formatIDR(complexProfitLoss.penyusutanTercatat)}`
                             : ''}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-medium text-[#EF5350]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-medium text-[#EF4444]">
                           {complexProfitLoss.totalBebanPenyusutan > 0
                             ? `(${formatIDR(complexProfitLoss.totalBebanPenyusutan)})`
                             : formatIDR(0)}
@@ -1314,26 +1305,26 @@ export const FinancePage: React.FC = () => {
                       </tr>
 
                       <tr className="font-semibold">
-                        <td className="py-2.5 px-4 text-[#182230]">
+                        <td className="py-2.5 px-4 text-[#111827]">
                           {t('Total Beban Operasional', 'Total Operating Expenses')}
                         </td>
                         <td className="py-2.5 px-4"></td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#EF5350]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#EF4444]">
                           ({formatIDR(complexProfitLoss.totalBebanOperasional)})
                         </td>
                       </tr>
 
-                      <tr className="bg-[#FAFDFB] font-bold">
-                        <td className="py-3 px-4 text-[#182230]">
+                      <tr className="bg-[#F8F9FA] font-bold">
+                        <td className="py-3 px-4 text-[#111827]">
                           {t('Laba Usaha / Operasional', 'Operating Income')}{' '}
-                          <span className="font-mono text-xs font-medium text-[#5D677B] ml-1.5">
+                          <span className="font-mono text-xs font-medium text-[#6B7280] ml-1.5">
                             · {t('Margin', 'Margin')} {complexProfitLoss.operatingMarginPct.toFixed(1)}%
                           </span>
                         </td>
                         <td className="py-3 px-4"></td>
                         <td
                           className={`py-3 px-4 text-right font-mono tabular-nums ${
-                            complexProfitLoss.labaUsaha >= 0 ? 'text-[#182230]' : 'text-[#EF5350]'
+                            complexProfitLoss.labaUsaha >= 0 ? 'text-[#111827]' : 'text-[#EF4444]'
                           }`}
                         >
                           {formatIDR(complexProfitLoss.labaUsaha)}
@@ -1341,36 +1332,36 @@ export const FinancePage: React.FC = () => {
                       </tr>
 
                       {/* 4. PENDAPATAN & BEBAN DI LUAR USAHA */}
-                      <tr className="bg-[#F4F8F5]">
-                        <td colSpan={3} className="py-2.5 px-4 font-bold text-xs text-[#0F3D2E]">
+                      <tr className="bg-[#F8F9FA]">
+                        <td colSpan={3} className="py-2.5 px-4 font-bold text-xs text-[#111827]">
                           {t('4. Pendapatan & Beban di Luar Usaha', '4. Non-Operating Income & Expenses')}
                         </td>
                       </tr>
-                      <tr className="hover:bg-[#FAFDFB] transition-colors">
-                        <td className="py-2.5 px-4 text-[#5D677B] pl-7">
+                      <tr className="hover:bg-[#F8F9FA] transition-colors">
+                        <td className="py-2.5 px-4 text-[#6B7280] pl-7">
                           {t('Ditambah: Pendapatan di Luar Usaha & Lain-Lain', 'Plus: Other / Non-Operating Income')}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#16A36A]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#16A34A]">
                           {formatIDR(complexProfitLoss.pendapatanLuarUsaha)}
                         </td>
                         <td className="py-2.5 px-4"></td>
                       </tr>
-                      <tr className="hover:bg-[#FAFDFB] transition-colors">
-                        <td className="py-2.5 px-4 text-[#5D677B] pl-7">
+                      <tr className="hover:bg-[#F8F9FA] transition-colors">
+                        <td className="py-2.5 px-4 text-[#6B7280] pl-7">
                           {t('Dikurangi: Beban Administrasi Bank & Bunga', 'Less: Bank Admin & Interest Expenses')}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#EF5350]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#EF4444]">
                           {complexProfitLoss.bebanBungaBank > 0
                             ? `(${formatIDR(complexProfitLoss.bebanBungaBank)})`
                             : formatIDR(0)}
                         </td>
                         <td className="py-2.5 px-4"></td>
                       </tr>
-                      <tr className="hover:bg-[#FAFDFB] transition-colors">
-                        <td className="py-2.5 px-4 text-[#5D677B] pl-7">
+                      <tr className="hover:bg-[#F8F9FA] transition-colors">
+                        <td className="py-2.5 px-4 text-[#6B7280] pl-7">
                           {t('Dikurangi: Beban di Luar Usaha Lainnya', 'Less: Other Non-Operating Expenses')}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#EF5350]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#EF4444]">
                           {complexProfitLoss.bebanLuarUsahaLain > 0
                             ? `(${formatIDR(complexProfitLoss.bebanLuarUsahaLain)})`
                             : formatIDR(0)}
@@ -1378,15 +1369,15 @@ export const FinancePage: React.FC = () => {
                         <td className="py-2.5 px-4"></td>
                       </tr>
                       <tr className="font-semibold">
-                        <td className="py-2.5 px-4 text-[#182230]">
+                        <td className="py-2.5 px-4 text-[#111827]">
                           {t('Pendapatan / (Beban) Non-Operasional Neto', 'Net Non-Operating Income / (Expense)')}
                         </td>
                         <td className="py-2.5 px-4"></td>
                         <td
                           className={`py-2.5 px-4 text-right font-mono tabular-nums ${
                             complexProfitLoss.totalNonOperasionalNet >= 0
-                              ? 'text-[#16A36A]'
-                              : 'text-[#EF5350]'
+                              ? 'text-[#16A34A]'
+                              : 'text-[#EF4444]'
                           }`}
                         >
                           {formatIDR(complexProfitLoss.totalNonOperasionalNet)}
@@ -1394,31 +1385,31 @@ export const FinancePage: React.FC = () => {
                       </tr>
 
                       {/* 5. PAJAK PENGHASILAN & LABA SEBELUM PAJAK */}
-                      <tr className="bg-[#FAFDFB] font-bold">
-                        <td className="py-2.5 px-4 text-[#182230]">
+                      <tr className="bg-[#F8F9FA] font-bold">
+                        <td className="py-2.5 px-4 text-[#111827]">
                           {t('Laba / (Rugi) Sebelum Pajak', 'Pre-Tax Income')}
                         </td>
                         <td className="py-2.5 px-4"></td>
                         <td
                           className={`py-2.5 px-4 text-right font-mono tabular-nums ${
                             complexProfitLoss.labaSebelumPajak >= 0
-                              ? 'text-[#182230]'
-                              : 'text-[#EF5350]'
+                              ? 'text-[#111827]'
+                              : 'text-[#EF4444]'
                           }`}
                         >
                           {formatIDR(complexProfitLoss.labaSebelumPajak)}
                         </td>
                       </tr>
-                      <tr className="hover:bg-[#FAFDFB] transition-colors">
-                        <td className="py-2.5 px-4 text-[#5D677B]">
+                      <tr className="hover:bg-[#F8F9FA] transition-colors">
+                        <td className="py-2.5 px-4 text-[#6B7280]">
                           {t('Dikurangi: Beban Pajak Penghasilan (Tercatat & Estimasi)', 'Less: Income Tax (Recorded & Estimated)')}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono text-xs text-[#5D677B]">
+                        <td className="py-2.5 px-4 text-right font-mono text-xs text-[#6B7280]">
                           {complexProfitLoss.estimasiPajak > 0 && complexProfitLoss.pajakTercatat > 0
                             ? `${formatIDR(complexProfitLoss.pajakTercatat)} + ${formatIDR(complexProfitLoss.estimasiPajak)}`
                             : ''}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#EF5350]">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#EF4444]">
                           {complexProfitLoss.totalPajak > 0
                             ? `(${formatIDR(complexProfitLoss.totalPajak)})`
                             : formatIDR(0)}
@@ -1431,21 +1422,21 @@ export const FinancePage: React.FC = () => {
                 {/* Rekonsiliasi Kas vs Laba */}
                 {(complexProfitLoss.tambahanModalEkuitas > 0 ||
                   complexProfitLoss.pelunasanPiutangKas > 0) && (
-                  <div className="pt-3 border-t border-[#E6EBE8] flex items-start gap-2.5 text-xs text-[#5D677B]">
-                    <Info className="w-4 h-4 text-[#15803D] shrink-0 mt-0.5" />
+                  <div className="pt-3 border-t border-[#E9ECEF] flex items-start gap-2.5 text-xs text-[#6B7280]">
+                    <Info className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
                     <p className="leading-relaxed">
-                      <span className="font-semibold text-[#182230]">
+                      <span className="font-semibold text-[#111827]">
                         {t('Rekonsiliasi Akuntansi Kas:', 'Cash Accounting Reconciliation:')}
                       </span>{' '}
                       {t(
                         'Arus kas masuk dari ',
                         'Cash inflows from '
                       )}
-                      <span className="font-medium text-[#182230]">
+                      <span className="font-medium text-[#111827]">
                         {t('Tambahan Modal', 'Capital Injection')} ({formatIDR(complexProfitLoss.tambahanModalEkuitas)})
                       </span>{' '}
                       {t('dan', 'and')}{' '}
-                      <span className="font-medium text-[#182230]">
+                      <span className="font-medium text-[#111827]">
                         {t('Pelunasan Piutang', 'Receivable Collections')} ({formatIDR(complexProfitLoss.pelunasanPiutangKas)})
                       </span>{' '}
                       {t(
@@ -1457,115 +1448,98 @@ export const FinancePage: React.FC = () => {
                 )}
 
                 {/* BAGIAN 5 PILAR INDIKATOR KEUANGAN LENGKAP */}
-                <div className="pt-6 border-t border-[#E6EBE8] space-y-6">
+                <div className="pt-6 border-t border-[#E9ECEF] space-y-6">
                   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
                     <div>
-                      <h4 className="text-base font-bold text-[#182230]">
-                        {t(
-                          'Analisis 5 Pilar Indikator Kinerja Keuangan',
-                          '5-Pillar Financial Performance Indicators'
-                        )}
+                      <h4 className="text-base font-bold text-[#111827]">
+                        {t('5 Pilar Kinerja Keuangan', '5-Pillar Financial Performance')}
                       </h4>
-                      <p className="text-xs text-[#5D677B] mt-0.5">
+                      <p className="text-xs text-[#6B7280] mt-0.5">
                         {t(
-                          'Dihitung otomatis dari transaksi penjualan, stok, buku kas, dan piutang. Lengkapi pos neraca opsional di bawah bila usaha memiliki utang atau aset tetap.',
-                          'Calculated live from sales, inventory, cashbook, and receivables. Optionally add balance-sheet debt, assets, or closing metrics below.'
+                          'Otomatis dari transaksi & buku kas. Pos neraca opsional:',
+                          'Auto-calculated from transactions & cashbook. Optional balance items:'
                         )}
                       </p>
                     </div>
                   </div>
 
                   {/* Input Parameter Neraca & Tutup Buku (Opsional, placeholder="0") */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 pb-5 border-b border-[#E6EBE8]">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 pb-5 border-b border-[#E9ECEF]">
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">
                         {t('Modal Awal (IDR)', 'Initial Equity')}
                       </label>
-                      <input
-                        type="number"
-                        min={0}
+                      <FormattedNumberInput
                         value={initialEquityInput}
-                        onChange={(e) => setInitialEquityInput(e.target.value)}
+                        onValueChange={setInitialEquityInput}
                         placeholder="0"
-                        className="w-full px-2.5 py-2 text-xs font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                        className="w-full px-2.5 py-2 text-xs font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">
                         {t('Aset Tetap (IDR)', 'Fixed Assets')}
                       </label>
-                      <input
-                        type="number"
-                        min={0}
+                      <FormattedNumberInput
                         value={fixedAssetsInput}
-                        onChange={(e) => setFixedAssetsInput(e.target.value)}
+                        onValueChange={setFixedAssetsInput}
                         placeholder="0"
-                        className="w-full px-2.5 py-2 text-xs font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                        className="w-full px-2.5 py-2 text-xs font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">
                         {t('Utang Lancar (IDR)', 'Short-Term Debt')}
                       </label>
-                      <input
-                        type="number"
-                        min={0}
+                      <FormattedNumberInput
                         value={shortTermDebtInput}
-                        onChange={(e) => setShortTermDebtInput(e.target.value)}
+                        onValueChange={setShortTermDebtInput}
                         placeholder="0"
-                        className="w-full px-2.5 py-2 text-xs font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                        className="w-full px-2.5 py-2 text-xs font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">
                         {t('Utang Jk. Panjang', 'Long-Term Debt')}
                       </label>
-                      <input
-                        type="number"
-                        min={0}
+                      <FormattedNumberInput
                         value={longTermDebtInput}
-                        onChange={(e) => setLongTermDebtInput(e.target.value)}
+                        onValueChange={setLongTermDebtInput}
                         placeholder="0"
-                        className="w-full px-2.5 py-2 text-xs font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                        className="w-full px-2.5 py-2 text-xs font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">
                         {t('Cicilan/Bln (IDR)', 'Monthly Installment')}
                       </label>
-                      <input
-                        type="number"
-                        min={0}
+                      <FormattedNumberInput
                         value={monthlyDebtInstallment}
-                        onChange={(e) => setMonthlyDebtInstallment(e.target.value)}
+                        onValueChange={setMonthlyDebtInstallment}
                         placeholder="0"
-                        className="w-full px-2.5 py-2 text-xs font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                        className="w-full px-2.5 py-2 text-xs font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">
                         {t('Hari Tutup Buku', 'Days to Close')}
                       </label>
-                      <input
-                        type="number"
-                        min={0}
+                      <FormattedNumberInput
                         value={daysToCloseInput}
-                        onChange={(e) => setDaysToCloseInput(e.target.value)}
+                        onValueChange={setDaysToCloseInput}
                         placeholder="0"
-                        className="w-full px-2.5 py-2 text-xs font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                        className="w-full px-2.5 py-2 text-xs font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
+                      <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">
                         {t('Jurnal Koreksi', 'Adj. Journals')}
                       </label>
-                      <input
-                        type="number"
-                        min={0}
+                      <FormattedNumberInput
                         value={closingAdjustmentsInput}
-                        onChange={(e) => setClosingAdjustmentsInput(e.target.value)}
+                        onValueChange={setClosingAdjustmentsInput}
                         placeholder="0"
-                        className="w-full px-2.5 py-2 text-xs font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                        className="w-full px-2.5 py-2 text-xs font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                       />
                     </div>
                   </div>
@@ -1573,29 +1547,29 @@ export const FinancePage: React.FC = () => {
                   {/* 1. PROFITABILITAS */}
                   <section className="space-y-3">
                     <div className="flex items-center gap-2">
-                      <Percent className="w-4 h-4 text-[#15803D] shrink-0" />
-                      <h5 className="text-sm font-bold text-[#182230]">
+                      <Percent className="w-4 h-4 text-[#16A34A] shrink-0" />
+                      <h5 className="text-sm font-bold text-[#111827]">
                         {t(
                           '1. Profitabilitas (Kemampuan Menghasilkan Laba)',
                           '1. Profitability'
                         )}
                       </h5>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-3 border-y border-[#E6EBE8]">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-3 border-y border-[#E9ECEF]">
                       <div>
-                        <p className="text-xs text-[#5D677B]">
+                        <p className="text-xs text-[#6B7280]">
                           {t('Laba Kotor & Margin Kotor', 'Gross Profit & Margin')}
                         </p>
                         <p
                           className={`text-lg font-bold font-mono tabular-nums mt-1 ${
-                            complexProfitLoss.labaKotor >= 0 ? 'text-[#182230]' : 'text-[#EF5350]'
+                            complexProfitLoss.labaKotor >= 0 ? 'text-[#111827]' : 'text-[#EF4444]'
                           }`}
                         >
                           {formatIDR(complexProfitLoss.labaKotor)}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {t('Margin', 'Margin')}:{' '}
-                          <span className="font-mono font-semibold text-[#15803D]">
+                          <span className="font-mono font-semibold text-[#16A34A]">
                             {complexProfitLoss.grossMarginPct.toFixed(1)}%
                           </span>{' '}
                           · {t('Selisih Penjualan Neto − HPP', 'Net Sales − COGS')}
@@ -1603,21 +1577,21 @@ export const FinancePage: React.FC = () => {
                       </div>
 
                       <div>
-                        <p className="text-xs text-[#5D677B]">
+                        <p className="text-xs text-[#6B7280]">
                           {t('Laba Bersih & Margin Bersih', 'Net Profit & Margin')}
                         </p>
                         <p
                           className={`text-lg font-bold font-mono tabular-nums mt-1 ${
                             complexProfitLoss.labaBersihSetelahPajak >= 0
-                              ? 'text-[#16A36A]'
-                              : 'text-[#EF5350]'
+                              ? 'text-[#16A34A]'
+                              : 'text-[#EF4444]'
                           }`}
                         >
                           {formatIDR(complexProfitLoss.labaBersihSetelahPajak)}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {t('Margin', 'Margin')}:{' '}
-                          <span className="font-mono font-semibold text-[#182230]">
+                          <span className="font-mono font-semibold text-[#111827]">
                             {complexProfitLoss.netMarginPct.toFixed(1)}%
                           </span>{' '}
                           · {t('Setelah biaya, bunga & pajak', 'After expenses, interest & tax')}
@@ -1625,42 +1599,42 @@ export const FinancePage: React.FC = () => {
                       </div>
 
                       <div>
-                        <p className="text-xs text-[#5D677B]">Return on Equity (ROE)</p>
+                        <p className="text-xs text-[#6B7280]">Return on Equity (ROE)</p>
                         <p
                           className={`text-lg font-bold font-mono tabular-nums mt-1 ${
                             financialIndicators.roePct !== null && financialIndicators.roePct >= 0
-                              ? 'text-[#16A36A]'
+                              ? 'text-[#16A34A]'
                               : financialIndicators.roePct !== null
-                              ? 'text-[#EF5350]'
-                              : 'text-[#5D677B]'
+                              ? 'text-[#EF4444]'
+                              : 'text-[#6B7280]'
                           }`}
                         >
                           {financialIndicators.roePct !== null
                             ? `${financialIndicators.roePct.toFixed(1)}%`
                             : t('Belum tersedia', 'N/A')}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {t('Basis Ekuitas', 'Equity Base')}:{' '}
                           <span className="font-mono">{formatIDR(financialIndicators.totalEkuitas)}</span>
                         </p>
                       </div>
 
                       <div>
-                        <p className="text-xs text-[#5D677B]">Return on Assets (ROA / ROI)</p>
+                        <p className="text-xs text-[#6B7280]">Return on Assets (ROA / ROI)</p>
                         <p
                           className={`text-lg font-bold font-mono tabular-nums mt-1 ${
                             financialIndicators.roaPct !== null && financialIndicators.roaPct >= 0
-                              ? 'text-[#16A36A]'
+                              ? 'text-[#16A34A]'
                               : financialIndicators.roaPct !== null
-                              ? 'text-[#EF5350]'
-                              : 'text-[#5D677B]'
+                              ? 'text-[#EF4444]'
+                              : 'text-[#6B7280]'
                           }`}
                         >
                           {financialIndicators.roaPct !== null
                             ? `${financialIndicators.roaPct.toFixed(1)}%`
                             : t('Belum tersedia', 'N/A')}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {t('Total Aset', 'Total Assets')}:{' '}
                           <span className="font-mono">{formatIDR(financialIndicators.totalAset)}</span>
                         </p>
@@ -1671,27 +1645,27 @@ export const FinancePage: React.FC = () => {
                   {/* 2. LIKUIDITAS & MODAL KERJA */}
                   <section className="space-y-3">
                     <div className="flex items-center gap-2">
-                      <Wallet className="w-4 h-4 text-[#15803D] shrink-0" />
-                      <h5 className="text-sm font-bold text-[#182230]">
+                      <Wallet className="w-4 h-4 text-[#16A34A] shrink-0" />
+                      <h5 className="text-sm font-bold text-[#111827]">
                         {t(
                           '2. Likuiditas & Modal Kerja (Kewajiban Jangka Pendek < 1 Tahun)',
                           '2. Liquidity & Working Capital'
                         )}
                       </h5>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3 border-y border-[#E6EBE8]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3 border-y border-[#E9ECEF]">
                       <div>
-                        <p className="text-xs text-[#5D677B]">
+                        <p className="text-xs text-[#6B7280]">
                           {t('Modal Kerja (Working Capital)', 'Working Capital')}
                         </p>
                         <p
                           className={`text-lg font-bold font-mono tabular-nums mt-1 ${
-                            financialIndicators.modalKerja >= 0 ? 'text-[#16A36A]' : 'text-[#EF5350]'
+                            financialIndicators.modalKerja >= 0 ? 'text-[#16A34A]' : 'text-[#EF4444]'
                           }`}
                         >
                           {formatIDR(financialIndicators.modalKerja)}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {t('Aset Lancar', 'Current Assets')}{' '}
                           <span className="font-mono">{formatIDR(financialIndicators.asetLancar)}</span> −{' '}
                           {t('Kewajiban', 'Liabilities')}{' '}
@@ -1700,25 +1674,25 @@ export const FinancePage: React.FC = () => {
                       </div>
 
                       <div>
-                        <p className="text-xs text-[#5D677B]">
+                        <p className="text-xs text-[#6B7280]">
                           {t('Rasio Lancar (Current Ratio)', 'Current Ratio')}
                         </p>
                         <p
                           className={`text-lg font-bold font-mono tabular-nums mt-1 ${
                             financialIndicators.currentRatio === null
-                              ? 'text-[#16A36A]'
+                              ? 'text-[#16A34A]'
                               : financialIndicators.currentRatio >= 1.5
-                              ? 'text-[#16A36A]'
+                              ? 'text-[#16A34A]'
                               : financialIndicators.currentRatio >= 1
-                              ? 'text-amber-700'
-                              : 'text-[#EF5350]'
+                              ? 'text-[#D97706]'
+                              : 'text-[#EF4444]'
                           }`}
                         >
                           {financialIndicators.currentRatio !== null
                             ? `${financialIndicators.currentRatio.toFixed(2)}x`
                             : t('Bebas Utang Lancar', 'No Short-Term Debt')}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {financialIndicators.currentRatio === null
                             ? t('Kas + Piutang + Stok sepenuhnya likuid', 'Cash + AR + Inventory unencumbered')
                             : financialIndicators.currentRatio >= 1.5
@@ -1730,23 +1704,23 @@ export const FinancePage: React.FC = () => {
                       </div>
 
                       <div>
-                        <p className="text-xs text-[#5D677B]">
+                        <p className="text-xs text-[#6B7280]">
                           {t('Rasio Cepat (Quick Ratio)', 'Quick Ratio')}
                         </p>
                         <p
                           className={`text-lg font-bold font-mono tabular-nums mt-1 ${
                             financialIndicators.quickRatio === null
-                              ? 'text-[#16A36A]'
+                              ? 'text-[#16A34A]'
                               : financialIndicators.quickRatio >= 1
-                              ? 'text-[#16A36A]'
-                              : 'text-[#EF5350]'
+                              ? 'text-[#16A34A]'
+                              : 'text-[#EF4444]'
                           }`}
                         >
                           {financialIndicators.quickRatio !== null
                             ? `${financialIndicators.quickRatio.toFixed(2)}x`
                             : t('Bebas Utang Lancar', 'No Short-Term Debt')}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {t('Kas + Piutang tanpa stok', 'Cash + AR excl. inventory')}:{' '}
                           <span className="font-mono">{formatIDR(financialIndicators.asetCepat)}</span>
                         </p>
@@ -1757,29 +1731,29 @@ export const FinancePage: React.FC = () => {
                   {/* 3. ARUS KAS (CASH FLOW) */}
                   <section className="space-y-3">
                     <div className="flex items-center gap-2">
-                      <Activity className="w-4 h-4 text-[#15803D] shrink-0" />
-                      <h5 className="text-sm font-bold text-[#182230]">
+                      <Activity className="w-4 h-4 text-[#16A34A] shrink-0" />
+                      <h5 className="text-sm font-bold text-[#111827]">
                         {t(
                           '3. Arus Kas (Cash Flow Operasional & Peramalan)',
                           '3. Cash Flow (Operating & Forecast)'
                         )}
                       </h5>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3 border-y border-[#E6EBE8]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3 border-y border-[#E9ECEF]">
                       <div>
-                        <p className="text-xs text-[#5D677B]">
+                        <p className="text-xs text-[#6B7280]">
                           {t('Arus Kas Operasional (OCF)', 'Operating Cash Flow (OCF)')}
                         </p>
                         <p
                           className={`text-lg font-bold font-mono tabular-nums mt-1 ${
                             financialIndicators.arusKasOperasional >= 0
-                              ? 'text-[#16A36A]'
-                              : 'text-[#EF5350]'
+                              ? 'text-[#16A34A]'
+                              : 'text-[#EF4444]'
                           }`}
                         >
                           {formatIDR(financialIndicators.arusKasOperasional)}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {t('Masuk Inti', 'Core In')}{' '}
                           <span className="font-mono">{formatIDR(financialIndicators.ocfIn)}</span> −{' '}
                           {t('Keluar Inti', 'Core Out')}{' '}
@@ -1788,25 +1762,25 @@ export const FinancePage: React.FC = () => {
                       </div>
 
                       <div>
-                        <p className="text-xs text-[#5D677B]">
+                        <p className="text-xs text-[#6B7280]">
                           {t('Peramalan Arus Kas 30 Hari', '30-Day Cashflow Forecast')}
                         </p>
                         <p
                           className={`text-lg font-bold font-mono tabular-nums mt-1 ${
                             financialIndicators.proyeksiSaldoKas30Hari >= 0
-                              ? 'text-[#182230]'
-                              : 'text-[#EF5350]'
+                              ? 'text-[#111827]'
+                              : 'text-[#EF4444]'
                           }`}
                         >
                           {formatIDR(financialIndicators.proyeksiSaldoKas30Hari)}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {t('Arus bersih est.', 'Est. net flow')}:{' '}
                           <span
                             className={`font-mono font-semibold ${
                               financialIndicators.proyeksiNet30Hari >= 0
-                                ? 'text-[#16A36A]'
-                                : 'text-[#EF5350]'
+                                ? 'text-[#16A34A]'
+                                : 'text-[#EF4444]'
                             }`}
                           >
                             {financialIndicators.proyeksiNet30Hari >= 0 ? '+' : ''}
@@ -1820,19 +1794,19 @@ export const FinancePage: React.FC = () => {
                       </div>
 
                       <div>
-                        <p className="text-xs text-[#5D677B]">
+                        <p className="text-xs text-[#6B7280]">
                           {t('Proyeksi Kas 90 Hari & Cadangan', '90-Day Projected Cash Balance')}
                         </p>
                         <p
                           className={`text-lg font-bold font-mono tabular-nums mt-1 ${
                             financialIndicators.proyeksiSaldoKas90Hari >= 0
-                              ? 'text-[#16A36A]'
-                              : 'text-[#EF5350]'
+                              ? 'text-[#16A34A]'
+                              : 'text-[#EF4444]'
                           }`}
                         >
                           {formatIDR(financialIndicators.proyeksiSaldoKas90Hari)}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {financialIndicators.proyeksiSaldoKas30Hari < 0 ||
                           financialIndicators.proyeksiSaldoKas90Hari < 0
                             ? t('Peringatan: Risiko defisit kas, kendalikan pengeluaran.', 'Warning: Potential cash shortfall ahead.')
@@ -1845,28 +1819,28 @@ export const FinancePage: React.FC = () => {
                   {/* 4. SOLVABILITAS & LEVERAGE */}
                   <section className="space-y-3">
                     <div className="flex items-center gap-2">
-                      <Landmark className="w-4 h-4 text-[#15803D] shrink-0" />
-                      <h5 className="text-sm font-bold text-[#182230]">
+                      <Landmark className="w-4 h-4 text-[#16A34A] shrink-0" />
+                      <h5 className="text-sm font-bold text-[#111827]">
                         {t(
                           '4. Solvabilitas & Leverage (Struktur Utang & Ketahanan Modal)',
                           '4. Solvency & Leverage'
                         )}
                       </h5>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3 border-y border-[#E6EBE8]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3 border-y border-[#E9ECEF]">
                       <div>
-                        <p className="text-xs text-[#5D677B]">
+                        <p className="text-xs text-[#6B7280]">
                           Debt-to-Equity Ratio (DER)
                         </p>
                         <p
                           className={`text-lg font-bold font-mono tabular-nums mt-1 ${
                             financialIndicators.debtToEquityRatio === null
-                              ? 'text-[#5D677B]'
+                              ? 'text-[#6B7280]'
                               : financialIndicators.debtToEquityRatio <= 1
-                              ? 'text-[#16A36A]'
+                              ? 'text-[#16A34A]'
                               : financialIndicators.debtToEquityRatio <= 2
-                              ? 'text-amber-700'
-                              : 'text-[#EF5350]'
+                              ? 'text-[#D97706]'
+                              : 'text-[#EF4444]'
                           }`}
                         >
                           {financialIndicators.debtToEquityRatio !== null
@@ -1875,7 +1849,7 @@ export const FinancePage: React.FC = () => {
                               ).toFixed(1)}%)`
                             : t('Belum tersedia', 'N/A')}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {t('Total Utang', 'Total Debt')}{' '}
                           <span className="font-mono">{formatIDR(financialIndicators.totalUtang)}</span> /{' '}
                           {t('Ekuitas', 'Equity')}{' '}
@@ -1884,23 +1858,23 @@ export const FinancePage: React.FC = () => {
                       </div>
 
                       <div>
-                        <p className="text-xs text-[#5D677B]">
+                        <p className="text-xs text-[#6B7280]">
                           {t('Rasio Utang terhadap Aset (Debt Ratio)', 'Debt-to-Assets Ratio')}
                         </p>
                         <p
                           className={`text-lg font-bold font-mono tabular-nums mt-1 ${
                             financialIndicators.debtToAssetsPct === null
-                              ? 'text-[#5D677B]'
+                              ? 'text-[#6B7280]'
                               : financialIndicators.debtToAssetsPct <= 50
-                              ? 'text-[#16A36A]'
-                              : 'text-amber-700'
+                              ? 'text-[#16A34A]'
+                              : 'text-[#D97706]'
                           }`}
                         >
                           {financialIndicators.debtToAssetsPct !== null
                             ? `${financialIndicators.debtToAssetsPct.toFixed(1)}%`
                             : t('Belum tersedia', 'N/A')}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {financialIndicators.totalUtang === 0
                             ? t('Status: 100% dibiayai modal sendiri / kas', 'Status: Debt-free asset structure')
                             : t('Porsi aset yang dibiayai utang', 'Portion of assets financed by debt')}
@@ -1908,15 +1882,15 @@ export const FinancePage: React.FC = () => {
                       </div>
 
                       <div>
-                        <p className="text-xs text-[#5D677B]">
+                        <p className="text-xs text-[#6B7280]">
                           {t('Beban Cicilan & Bunga terhadap Omzet', 'Debt Service vs Revenue')}
                         </p>
-                        <p className="text-lg font-bold font-mono tabular-nums text-[#182230] mt-1">
+                        <p className="text-lg font-bold font-mono tabular-nums text-[#111827] mt-1">
                           {financialIndicators.debtServiceToRevenuePct !== null
                             ? `${financialIndicators.debtServiceToRevenuePct.toFixed(1)}%`
                             : '0.0%'}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {t('Total Cicilan & Bunga', 'Installments & Interest')}:{' '}
                           <span className="font-mono">{formatIDR(financialIndicators.cicilanUtang)}</span>
                         </p>
@@ -1927,45 +1901,45 @@ export const FinancePage: React.FC = () => {
                   {/* 5. EFISIENSI & KINERJA PROSES KEUANGAN */}
                   <section className="space-y-3">
                     <div className="flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-[#15803D] shrink-0" />
-                      <h5 className="text-sm font-bold text-[#182230]">
+                      <Clock className="w-4 h-4 text-[#16A34A] shrink-0" />
+                      <h5 className="text-sm font-bold text-[#111827]">
                         {t(
                           '5. Efisiensi & Kinerja Proses Keuangan',
                           '5. Financial Process Efficiency & Accuracy'
                         )}
                       </h5>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3 border-y border-[#E6EBE8]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3 border-y border-[#E9ECEF]">
                       <div>
-                        <p className="text-xs text-[#5D677B]">
+                        <p className="text-xs text-[#6B7280]">
                           {t('Piutang Usaha (Accounts Receivable)', 'Accounts Receivable')}
                         </p>
                         <p
                           className={`text-lg font-bold font-mono tabular-nums mt-1 ${
-                            financialIndicators.piutangUsaha > 0 ? 'text-amber-700' : 'text-[#16A36A]'
+                            financialIndicators.piutangUsaha > 0 ? 'text-[#D97706]' : 'text-[#16A34A]'
                           }`}
                         >
                           {formatIDR(financialIndicators.piutangUsaha)}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {financialIndicators.jumlahPelangganBerutang}{' '}
                           {t('pelanggan belum lunas', 'unpaid customers')} · DSO{' '}
-                          <span className="font-mono font-semibold text-[#182230]">
+                          <span className="font-mono font-semibold text-[#111827]">
                             {financialIndicators.dsoDays} {t('hari', 'days')}
                           </span>
                         </p>
                       </div>
 
                       <div>
-                        <p className="text-xs text-[#5D677B]">
+                        <p className="text-xs text-[#6B7280]">
                           {t('Kecepatan Tutup Buku (Days to Close)', 'Book Closing Speed')}
                         </p>
-                        <p className="text-lg font-bold font-mono tabular-nums text-[#182230] mt-1">
+                        <p className="text-lg font-bold font-mono tabular-nums text-[#111827] mt-1">
                           {financialIndicators.hariTutupBuku !== null
                             ? `${financialIndicators.hariTutupBuku} ${t('hari kerja', 'work days')}`
                             : t('Belum diisi', 'Not set')}
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
                           {financialIndicators.hariTutupBuku === null
                             ? t('Isi kolom "Hari Tutup Buku" di atas untuk evaluasi kecepatan.', 'Fill "Days to Close" above to track closing speed.')
                             : financialIndicators.hariTutupBuku <= 5
@@ -1977,20 +1951,20 @@ export const FinancePage: React.FC = () => {
                       </div>
 
                       <div>
-                        <p className="text-xs text-[#5D677B]">
+                        <p className="text-xs text-[#6B7280]">
                           {t('Akurasi Tutup Buku & Jurnal Koreksi', 'Closing Accuracy & Adjustments')}
                         </p>
                         <p
                           className={`text-lg font-bold font-mono tabular-nums mt-1 ${
                             financialIndicators.akurasiTutupBukuPct >= 95
-                              ? 'text-[#16A36A]'
-                              : 'text-amber-700'
+                              ? 'text-[#16A34A]'
+                              : 'text-[#D97706]'
                           }`}
                         >
                           {financialIndicators.akurasiTutupBukuPct.toFixed(1)}%
                         </p>
-                        <p className="text-xs text-[#5D677B] mt-0.5">
-                          <span className="font-mono font-semibold text-[#182230]">
+                        <p className="text-xs text-[#6B7280] mt-0.5">
+                          <span className="font-mono font-semibold text-[#111827]">
                             {financialIndicators.totalJurnalKoreksi}
                           </span>{' '}
                           {t('jurnal koreksi', 'corrections')} ({financialIndicators.autoCorrections}{' '}
@@ -2003,7 +1977,7 @@ export const FinancePage: React.FC = () => {
 
                   {financialIndicators.totalUtang === 0 &&
                     financialIndicators.totalEkuitas === 0 && (
-                      <div className="flex items-start gap-2 text-xs text-[#5D677B]">
+                      <div className="flex items-start gap-2 text-xs text-[#6B7280]">
                         <ShieldAlert className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
                         <p>
                           {t(
@@ -2019,17 +1993,17 @@ export const FinancePage: React.FC = () => {
           </div>
 
           {/* Footer Total Laba Bersih */}
-          <div className="pt-4 mt-4 border-t border-[#E6EBE8] flex flex-wrap items-baseline justify-between gap-2">
+          <div className="pt-4 mt-4 border-t border-[#E9ECEF] flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <span className="text-sm font-bold text-[#182230]">
+              <span className="text-sm font-bold text-[#111827]">
                 {profitLossMode === 'sederhana'
                   ? t('Estimasi Laba Bersih', 'Est. Net Profit')
                   : t('Laba / (Rugi) Bersih Setelah Pajak', 'Net Income After Tax')}
               </span>
               {profitLossMode === 'kompleks' && (
-                <p className="text-xs text-[#5D677B] mt-0.5">
+                <p className="text-xs text-[#6B7280] mt-0.5">
                   {t('Margin Laba Bersih', 'Net Profit Margin')}:{' '}
-                  <span className="font-mono font-semibold text-[#182230]">
+                  <span className="font-mono font-semibold text-[#111827]">
                     {complexProfitLoss.netMarginPct.toFixed(1)}%
                   </span>
                 </p>
@@ -2040,8 +2014,8 @@ export const FinancePage: React.FC = () => {
                 (profitLossMode === 'sederhana'
                   ? simpleProfitLoss.labaBersih
                   : complexProfitLoss.labaBersihSetelahPajak) >= 0
-                  ? 'text-[#16A36A]'
-                  : 'text-[#EF5350]'
+                  ? 'text-[#16A34A]'
+                  : 'text-[#EF4444]'
               }`}
             >
               {formatIDR(
@@ -2055,10 +2029,10 @@ export const FinancePage: React.FC = () => {
       </div>
 
       {/* Filter & Tabel Buku Kas */}
-      <div className="bg-white border border-[#E6EBE8] rounded-2xl shadow-[0_2px_10px_rgba(15,61,46,0.035)] overflow-hidden">
-        <div className="p-4 border-b border-[#E6EBE8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h3 className="text-base font-bold text-[#182230]">{t('Buku Kas Transaksi', 'Cashbook Ledger')}</h3>
-          <div className="flex items-center gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] self-start">
+      <div className="bg-white border border-[#E9ECEF] rounded-[20px] overflow-hidden">
+        <div className="p-4 border-b border-[#E9ECEF] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h3 className="text-base font-bold text-[#111827]">{t('Buku Kas Transaksi', 'Cashbook Ledger')}</h3>
+          <div className="flex items-center gap-1 p-1 bg-[#F1F3F5] border border-[#E9ECEF] rounded-[12px] self-start">
             {(
               [
                 { k: 'semua', label: t('Semua', 'All') },
@@ -2070,10 +2044,10 @@ export const FinancePage: React.FC = () => {
                 key={opt.k}
                 type="button"
                 onClick={() => setTypeFilter(opt.k)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-[9px] transition-colors whitespace-nowrap shrink-0 ${
                   typeFilter === opt.k
-                    ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                    : 'text-[#5D677B] hover:text-[#182230]'
+                    ? 'bg-[#111827] text-white shadow-xs'
+                    : 'text-[#6B7280] hover:text-[#111827]'
                 }`}
               >
                 {opt.label}
@@ -2099,7 +2073,7 @@ export const FinancePage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
+                <tr className="border-b border-[#E9ECEF] bg-[#F8F9FA] text-[11px] font-medium text-[#9CA3AF]">
                   <th className="py-3 px-4">{t('Tanggal', 'Date')}</th>
                   <th className="py-3 px-4">{t('Kategori', 'Category')}</th>
                   <th className="py-3 px-4">{t('Deskripsi', 'Description')}</th>
@@ -2108,27 +2082,27 @@ export const FinancePage: React.FC = () => {
                   <th className="py-3 px-4 text-right">{t('Aksi', 'Actions')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E6EBE8] text-sm">
+              <tbody className="divide-y divide-[#F1F3F5] text-sm">
                 {filteredEntries.map((entry) => (
-                  <tr key={entry.id} className="hover:bg-[#F8FBF9] transition-colors">
-                    <td className="py-3 px-4 font-mono text-xs text-[#5D677B] whitespace-nowrap">
+                  <tr key={entry.id} className="hover:bg-[#F8F9FA] transition-colors">
+                    <td className="py-3 px-4 font-mono text-xs text-[#6B7280] whitespace-nowrap">
                       {formatDateID(entry.tanggal)}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
                       <span
                         className={`text-xs font-semibold ${
-                          entry.tipe === 'pemasukan' ? 'text-[#16A36A]' : 'text-[#EF5350]'
+                          entry.tipe === 'pemasukan' ? 'text-[#16A34A]' : 'text-[#EF4444]'
                         }`}
                       >
                         {entry.kategori}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-[#182230]">{entry.deskripsi}</td>
-                    <td className="py-3 px-4 text-[#5D677B] whitespace-nowrap">{entry.metode}</td>
+                    <td className="py-3 px-4 text-[#111827]">{entry.deskripsi}</td>
+                    <td className="py-3 px-4 text-[#6B7280] whitespace-nowrap">{entry.metode}</td>
                     <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold whitespace-nowrap">
                       <span
                         className={
-                          entry.tipe === 'pemasukan' ? 'text-[#16A36A]' : 'text-[#EF5350]'
+                          entry.tipe === 'pemasukan' ? 'text-[#16A34A]' : 'text-[#EF4444]'
                         }
                       >
                         {entry.tipe === 'pemasukan' ? '+' : '-'}
@@ -2142,7 +2116,7 @@ export const FinancePage: React.FC = () => {
                           onClick={() => handleOpenEdit(entry)}
                           title={t('Edit catatan', 'Edit entry')}
                           aria-label={`Edit ${entry.deskripsi}`}
-                          className="p-2 text-[#5D677B]/75 hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px]"
+                          className="p-2 text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[10px] transition-colors"
                         >
                           <Edit2 className="w-4 h-4" />
                         </button>
@@ -2151,7 +2125,7 @@ export const FinancePage: React.FC = () => {
                           onClick={() => setDeleteTarget(entry)}
                           title={t('Hapus catatan', 'Delete entry')}
                           aria-label={`${t('Hapus', 'Delete')} ${entry.deskripsi}`}
-                          className="p-2 text-[#5D677B]/75 hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg"
+                          className="p-2 text-[#6B7280] hover:text-[#EF4444] hover:bg-[#FEE2E2] rounded-[10px] transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -2192,17 +2166,17 @@ export const FinancePage: React.FC = () => {
         }
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex items-center gap-1 p-1 bg-[#F4F8F5] border border-[#E6EBE8] rounded-xl">
+          <div className="flex items-center gap-1 p-1 bg-[#F1F3F5] border border-[#E9ECEF] rounded-[12px]">
             <button
               type="button"
               onClick={() => {
                 setTipe('pemasukan');
                 setKategori(INCOME_CATEGORIES[0]);
               }}
-              className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all ${
+              className={`flex-1 py-2 text-xs font-semibold rounded-[9px] transition-all ${
                 tipe === 'pemasukan'
-                  ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                  : 'text-[#5D677B] hover:text-[#182230]'
+                  ? 'bg-[#111827] text-white shadow-xs'
+                  : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
               {t('Pemasukan', 'Income')}
@@ -2213,10 +2187,10 @@ export const FinancePage: React.FC = () => {
                 setTipe('pengeluaran');
                 setKategori(EXPENSE_CATEGORIES[1]);
               }}
-              className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all ${
+              className={`flex-1 py-2 text-xs font-semibold rounded-[9px] transition-all ${
                 tipe === 'pengeluaran'
-                  ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                  : 'text-[#5D677B] hover:text-[#182230]'
+                  ? 'bg-[#111827] text-white shadow-xs'
+                  : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
               {t('Pengeluaran', 'Expense')}
@@ -2225,7 +2199,7 @@ export const FinancePage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Tanggal', 'Date')}
               </label>
               <SmartDateInput
@@ -2236,7 +2210,7 @@ export const FinancePage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Kategori', 'Category')}
               </label>
               <SearchableSelect
@@ -2255,7 +2229,7 @@ export const FinancePage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+            <label className="block text-xs font-semibold text-[#111827] mb-1.5">
               {t('Deskripsi Transaksi *', 'Transaction Description *')}
             </label>
             <input
@@ -2267,27 +2241,25 @@ export const FinancePage: React.FC = () => {
                 'Contoh: Beli kemasan plastik & stiker',
                 'e.g. Packaging bags & stickers'
               )}
-              className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+              className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Nominal (IDR) *', 'Amount (IDR) *')}
               </label>
-              <input
-                type="number"
-                min={1}
+              <FormattedNumberInput
                 required
                 value={jumlah}
-                onChange={(e) => setJumlah(e.target.value)}
+                onValueChange={setJumlah}
                 placeholder="0"
-                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Metode', 'Method')}
               </label>
               <SearchableSelect
@@ -2305,20 +2277,20 @@ export const FinancePage: React.FC = () => {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#E6EBE8] flex justify-end gap-2.5">
+          <div className="pt-4 border-t border-[#E9ECEF] flex justify-end gap-2.5">
             <button
               type="button"
               onClick={() => {
                 setIsModalOpen(false);
                 setEditingEntry(null);
               }}
-              className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
+              className="px-4 py-2.5 text-sm font-medium text-[#111827] bg-white border border-[#E9ECEF] hover:bg-[#F1F3F5] rounded-[11px] transition-colors"
             >
               {t('Batal', 'Cancel')}
             </button>
             <button
               type="submit"
-              className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
+              className="px-4 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[11px] transition-colors"
             >
               {editingEntry ? t('Simpan Perubahan', 'Save Changes') : t('Simpan Catatan', 'Save Entry')}
             </button>

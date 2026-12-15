@@ -72,19 +72,19 @@ export const LoginSupportWidget: React.FC = () => {
         <div
           role="dialog"
           aria-label={t('Layanan dan Bantuan UsahaKu', 'UsahaKu Help and Support')}
-          className="fixed bottom-20 right-4 left-4 sm:left-auto sm:right-5 sm:w-[400px] max-h-[78vh] flex flex-col bg-white border border-[#DCE5DF] rounded-2xl shadow-[0_18px_48px_rgba(15,61,46,0.18)] overflow-hidden animate-modal-in"
+          className="fixed bottom-20 right-4 left-4 sm:left-auto sm:right-5 sm:w-[400px] max-h-[78vh] flex flex-col bg-white border border-[#E9ECEF] rounded-[20px] shadow-[0_18px_48px_rgba(14,22,16,0.2)] overflow-hidden animate-modal-in"
         >
           {/* Header */}
-          <div className="px-4 py-3.5 bg-[#0F3D2E] text-white flex items-center justify-between gap-3 shrink-0">
+          <div className="px-4 py-3.5 bg-[#0E1610] text-white flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-                <Headset className="w-5 h-5 text-[#DDF7EC]" />
+              <span className="w-9 h-9 rounded-[11px] bg-[#19281D] flex items-center justify-center shrink-0">
+                <Headset className="w-5 h-5 text-[#22C55E]" />
               </span>
               <div className="min-w-0">
                 <h3 className="text-sm font-bold leading-tight truncate">
                   {t('Layanan & Bantuan', 'Support & Help')}
                 </h3>
-                <p className="text-[11px] text-white/75 truncate mt-0.5">
+                <p className="text-[11px] text-white/65 truncate mt-0.5">
                   {t('FAQ Login & Layanan Resmi UsahaKu', 'Login FAQ & Official Support')}
                 </p>
               </div>
@@ -93,7 +93,7 @@ export const LoginSupportWidget: React.FC = () => {
               type="button"
               onClick={() => setOpen(false)}
               aria-label={t('Tutup panel bantuan', 'Close help panel')}
-              className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition-colors shrink-0"
+              className="p-1.5 rounded-lg text-white/75 hover:text-white hover:bg-white/15 transition-colors shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -103,27 +103,27 @@ export const LoginSupportWidget: React.FC = () => {
           <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-5">
             {/* Available Services */}
             <section className="space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#5D677B]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#6B7280]">
                 {t('Layanan yang Tersedia', 'Available Services')}
               </p>
-              <div className="divide-y divide-[#E8EBF2] border border-[#E8EBF2] rounded-xl bg-[#F8FBF9] overflow-hidden">
+              <div className="divide-y divide-[#F1F3F5] border border-[#E9ECEF] rounded-[14px] bg-[#F8F9FA] overflow-hidden">
                 {SUPPORT_SERVICES.map((svc) => (
                   <a
                     key={svc.id}
                     href={buildSupportWhatsAppUrl(t(svc.whatsappTextId, svc.whatsappTextEn))}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-start justify-between gap-3 px-3.5 py-2.5 hover:bg-[#E8F8F0] transition-colors group"
+                    className="flex items-start justify-between gap-3 px-3.5 py-2.5 hover:bg-white transition-colors group"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#182230] group-hover:text-[#15803D]">
+                      <p className="text-xs font-semibold text-[#111827] group-hover:text-[#16A34A]">
                         {t(svc.titleId, svc.titleEn)}
                       </p>
-                      <p className="text-[11px] text-[#5D677B] leading-snug mt-0.5">
+                      <p className="text-[11px] text-[#6B7280] leading-snug mt-0.5">
                         {t(svc.descId, svc.descEn)}
                       </p>
                     </div>
-                    <span className="text-[11px] font-semibold text-[#15803D] whitespace-nowrap shrink-0 mt-0.5">
+                    <span className="text-[11px] font-semibold text-[#16A34A] whitespace-nowrap shrink-0 mt-0.5">
                       {t('Ajukan', 'Request')} →
                     </span>
                   </a>
@@ -133,10 +133,10 @@ export const LoginSupportWidget: React.FC = () => {
 
             {/* Login FAQ Accordion */}
             <section className="space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#5D677B]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#6B7280]">
                 {t('FAQ & Kendala Login', 'FAQ & Sign-In Troubleshooting')}
               </p>
-              <div className="divide-y divide-[#E8EBF2] border border-[#E8EBF2] rounded-xl overflow-hidden bg-white">
+              <div className="divide-y divide-[#F1F3F5] border border-[#E9ECEF] rounded-[14px] overflow-hidden bg-white">
                 {loginFaqs.map((faq) => {
                   const isExpanded = expandedFaqId === faq.id;
                   return (
@@ -147,19 +147,19 @@ export const LoginSupportWidget: React.FC = () => {
                           setExpandedFaqId((prev) => (prev === faq.id ? null : faq.id))
                         }
                         aria-expanded={isExpanded}
-                        className="w-full px-3.5 py-3 text-left flex items-start justify-between gap-2.5 hover:bg-[#F7F8FC] transition-colors"
+                        className="w-full px-3.5 py-3 text-left flex items-start justify-between gap-2.5 hover:bg-[#F8F9FA] transition-colors"
                       >
-                        <span className="text-xs font-semibold text-[#182230] leading-snug">
+                        <span className="text-xs font-semibold text-[#111827] leading-snug">
                           {t(faq.questionId, faq.questionEn)}
                         </span>
                         <ChevronDown
-                          className={`w-4 h-4 text-[#5D677B] shrink-0 mt-0.5 transition-transform duration-150 ${
-                            isExpanded ? 'rotate-180 text-[#15803D]' : ''
+                          className={`w-4 h-4 text-[#6B7280] shrink-0 mt-0.5 transition-transform duration-150 ${
+                            isExpanded ? 'rotate-180 text-[#16A34A]' : ''
                           }`}
                         />
                       </button>
                       {isExpanded && (
-                        <div className="px-3.5 pb-3 pt-0.5 text-xs text-[#5D677B] leading-relaxed">
+                        <div className="px-3.5 pb-3 pt-0.5 text-xs text-[#6B7280] leading-relaxed">
                           {t(faq.answerId, faq.answerEn)}
                         </div>
                       )}
@@ -171,12 +171,12 @@ export const LoginSupportWidget: React.FC = () => {
           </div>
 
           {/* Footer Fallback Direct Contact */}
-          <div className="p-4 border-t border-[#E8EBF2] bg-[#F8FBF9] space-y-2.5 shrink-0">
+          <div className="p-4 border-t border-[#E9ECEF] bg-[#F8F9FA] space-y-2.5 shrink-0">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-[#182230]">
+              <p className="text-xs font-semibold text-[#111827]">
                 {t('Layanan yang dicari tidak ada?', 'Did not find what you need?')}
               </p>
-              <span className="text-xs font-mono tabular-nums font-bold text-[#15803D] shrink-0">
+              <span className="text-xs font-mono tabular-nums font-bold text-[#16A34A] shrink-0">
                 {SUPPORT_PHONE_DISPLAY}
               </span>
             </div>
@@ -186,7 +186,7 @@ export const LoginSupportWidget: React.FC = () => {
                 href={generalWhatsAppUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl transition-colors whitespace-nowrap shrink-0"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[11px] transition-colors whitespace-nowrap shrink-0"
               >
                 <MessageCircle className="w-4 h-4 shrink-0" />
                 <span>
@@ -201,9 +201,9 @@ export const LoginSupportWidget: React.FC = () => {
                 href={SUPPORT_TEL_URL}
                 title={t(`Telepon ${SUPPORT_PHONE_DISPLAY}`, `Call ${SUPPORT_PHONE_DISPLAY}`)}
                 aria-label={t(`Telepon ${SUPPORT_PHONE_DISPLAY}`, `Call ${SUPPORT_PHONE_DISPLAY}`)}
-                className="inline-flex items-center justify-center p-2.5 text-[#182230] bg-white hover:bg-[#E8F8F0] border border-[#DCE5DF] rounded-xl transition-colors shrink-0"
+                className="inline-flex items-center justify-center p-2.5 text-[#111827] bg-white hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[11px] transition-colors shrink-0"
               >
-                <Phone className="w-4 h-4 text-[#15803D]" />
+                <Phone className="w-4 h-4 text-[#16A34A]" />
               </a>
 
               <button
@@ -211,12 +211,12 @@ export const LoginSupportWidget: React.FC = () => {
                 onClick={() => void handleCopyPhone()}
                 title={t('Salin nomor layanan', 'Copy support number')}
                 aria-label={t('Salin nomor layanan', 'Copy support number')}
-                className="inline-flex items-center justify-center p-2.5 text-[#182230] bg-white hover:bg-[#E8F8F0] border border-[#DCE5DF] rounded-xl transition-colors shrink-0"
+                className="inline-flex items-center justify-center p-2.5 text-[#111827] bg-white hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[11px] transition-colors shrink-0"
               >
                 {copied ? (
-                  <Check className="w-4 h-4 text-[#16A36A]" />
+                  <Check className="w-4 h-4 text-[#16A34A]" />
                 ) : (
-                  <Copy className="w-4 h-4 text-[#5D677B]" />
+                  <Copy className="w-4 h-4 text-[#6B7280]" />
                 )}
               </button>
             </div>
@@ -231,9 +231,9 @@ export const LoginSupportWidget: React.FC = () => {
         aria-expanded={open}
         aria-label={t('Buka Layanan dan Bantuan', 'Open Support and Help')}
         title={t('Layanan & Bantuan', 'Support & Help')}
-        className="group inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-[#15803D] hover:bg-[#166534] text-white shadow-[0_10px_28px_rgba(15,61,46,0.28)] border border-white/15 transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2"
+        className="group inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-[#0F1711] hover:bg-[#1B261E] text-white shadow-[0_12px_30px_rgba(0,0,0,0.28)] border border-[#243328] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:ring-offset-2"
       >
-        <span className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+        <span className="w-8 h-8 rounded-full bg-[#17221A] text-[#22C55E] flex items-center justify-center shrink-0">
           {open ? <X className="w-4 h-4" /> : <Headset className="w-5 h-5" />}
         </span>
         <span className="text-xs font-semibold pr-0.5">

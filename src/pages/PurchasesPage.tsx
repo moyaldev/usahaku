@@ -8,6 +8,7 @@ import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
 import { SmartDateInput } from '../components/ui/SmartDateInput';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
+import { FormattedNumberInput } from '../components/ui/FormattedNumberInput';
 import { usePreferences } from '../context/PreferencesContext';
 
 export const PurchasesPage: React.FC = () => {
@@ -150,22 +151,16 @@ export const PurchasesPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-[#182230]">
-            {t('Manajemen Pembelian Stok', 'Stock Purchase Management')}
+          <h2 className="text-xl font-bold text-[#111827] tracking-tight">
+            {t('Pembelian Stok', 'Stock Purchases')}
           </h2>
-          <p className="text-sm text-[#5D677B] mt-0.5">
-            {t(
-              'Catat kulakan barang dari pemasok. Stok produk bertambah dan pengeluaran keuangan tercatat otomatis.',
-              'Record supplier restock orders. Product stock increases and expenses are logged automatically.'
-            )}
-          </p>
         </div>
         <button
           type="button"
           onClick={openAdd}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[12px] transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>{t('Catat Pembelian', 'Record Purchase')}</span>
@@ -174,38 +169,38 @@ export const PurchasesPage: React.FC = () => {
 
       {/* Ringkasan */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
+        <div className="bg-[#0E1610] text-white border border-[#0E1610] rounded-[20px] p-5 transition-all">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#5D677B]">
+            <p className="text-xs font-medium text-white/65">
               {t('Total Order Pembelian', 'Total Purchase Orders')}
             </p>
-            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-[11px] bg-[#19281D] text-[#22C55E] flex items-center justify-center shrink-0">
               <ClipboardList className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] tracking-tight mt-2.5">
+          <p className="text-2xl font-bold font-mono tabular-nums text-white tracking-tight mt-2.5">
             {data.purchases.length} PO
           </p>
         </div>
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] transition-all">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5 transition-all">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-[#5D677B]">
+            <p className="text-xs font-medium text-[#6B7280]">
               {t('Total Biaya Pembelian Stok', 'Total Stock Purchase Cost')}
             </p>
-            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-[11px] bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-2xl font-bold font-mono tabular-nums text-[#182230] tracking-tight mt-2.5">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#111827] tracking-tight mt-2.5">
             {formatIDR(totalPengeluaranPembelian)}
           </p>
         </div>
       </div>
 
       {/* Search */}
-      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-4 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
+      <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-4">
         <div className="relative max-w-md">
-          <Search className="w-4 h-4 text-[#5D677B]/75 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
@@ -214,7 +209,7 @@ export const PurchasesPage: React.FC = () => {
               'Cari nomor PO, pemasok, atau nama barang...',
               'Search PO number, supplier, or item name...'
             )}
-            className="w-full pl-9 pr-3 py-2 text-sm border border-[#E8EBF2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#15803D]/25 focus:border-[#15803D]"
+            className="w-full pl-10 pr-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
           />
         </div>
       </div>
@@ -231,44 +226,44 @@ export const PurchasesPage: React.FC = () => {
           onAction={openAdd}
         />
       ) : (
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
-                  <th className="py-3 px-4">{t('Nomor PO & Tanggal', 'PO Number & Date')}</th>
-                  <th className="py-3 px-4">{t('Pemasok', 'Supplier')}</th>
-                  <th className="py-3 px-4">{t('Barang Dibeli', 'Purchased Items')}</th>
-                  <th className="py-3 px-4">{t('Pembayaran', 'Payment')}</th>
-                  <th className="py-3 px-4 text-right">{t('Total Biaya', 'Total Cost')}</th>
-                  <th className="py-3 px-4 text-right">{t('Aksi', 'Actions')}</th>
+                <tr className="border-b border-[#E9ECEF] bg-[#F8F9FA] text-[11px] font-medium text-[#9CA3AF]">
+                  <th className="py-3.5 px-5">{t('Nomor PO & Tanggal', 'PO Number & Date')}</th>
+                  <th className="py-3.5 px-4">{t('Pemasok', 'Supplier')}</th>
+                  <th className="py-3.5 px-4">{t('Barang Dibeli', 'Purchased Items')}</th>
+                  <th className="py-3.5 px-4">{t('Pembayaran', 'Payment')}</th>
+                  <th className="py-3.5 px-4 text-right">{t('Total Biaya', 'Total Cost')}</th>
+                  <th className="py-3.5 px-5 text-right">{t('Aksi', 'Actions')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E8EBF2] text-sm">
+              <tbody className="divide-y divide-[#F1F3F5] text-sm">
                 {filtered.map((po) => (
-                  <tr key={po.id} className="hover:bg-[#F7F8FC]">
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <p className="font-mono text-xs font-semibold text-[#182230]">{po.nomorPO}</p>
-                      <p className="text-xs text-[#5D677B]">{formatDateTimeID(po.tanggal)}</p>
+                  <tr key={po.id} className="hover:bg-[#F8F9FA] transition-colors">
+                    <td className="py-3.5 px-5 whitespace-nowrap">
+                      <p className="font-mono text-xs font-semibold text-[#111827]">{po.nomorPO}</p>
+                      <p className="text-xs text-[#6B7280]">{formatDateTimeID(po.tanggal)}</p>
                     </td>
-                    <td className="py-3 px-4 font-medium text-[#182230]">{po.supplierName}</td>
-                    <td className="py-3 px-4 max-w-xs truncate text-[#182230]">
+                    <td className="py-3.5 px-4 font-semibold text-[#111827]">{po.supplierName}</td>
+                    <td className="py-3.5 px-4 max-w-xs truncate text-[#111827]">
                       {po.items.map((i) => `${i.qty}x ${i.productName}`).join(', ')}
                     </td>
-                    <td className="py-3 px-4 text-[#5D677B] whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-[#6B7280] whitespace-nowrap">
                       {po.metodePembayaran}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#182230] whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-[#111827] whitespace-nowrap">
                       {formatIDR(po.totalBiaya)}
                     </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                    <td className="py-3.5 px-5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => setDetailPurchase(po)}
                           title={t('Lihat detail', 'View details')}
                           aria-label={`${t('Lihat detail', 'View details')} ${po.nomorPO}`}
-                          className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px]"
+                          className="p-2 text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[10px] transition-colors"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
@@ -277,7 +272,7 @@ export const PurchasesPage: React.FC = () => {
                           onClick={() => openEdit(po)}
                           title={t('Edit pembelian', 'Edit purchase')}
                           aria-label={`Edit ${po.nomorPO}`}
-                          className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px]"
+                          className="p-2 text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[10px] transition-colors"
                         >
                           <Edit2 className="w-4 h-4" />
                         </button>
@@ -286,7 +281,7 @@ export const PurchasesPage: React.FC = () => {
                           onClick={() => setDeleteTarget(po)}
                           title={t('Hapus pembelian', 'Delete purchase')}
                           aria-label={`${t('Hapus', 'Delete')} ${po.nomorPO}`}
-                          className="p-2 text-[#5D677B] hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg"
+                          className="p-2 text-[#6B7280] hover:text-[#EF4444] hover:bg-[#FEE2E2] rounded-[10px] transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -327,7 +322,7 @@ export const PurchasesPage: React.FC = () => {
       >
         {(data.suppliers.length === 0 || data.products.length === 0) && !editingPurchase ? (
           <div className="text-center py-6 space-y-3">
-            <p className="text-sm text-[#5D677B]">
+            <p className="text-sm text-[#6B7280]">
               {t(
                 'Pastikan minimal ada 1 data pemasok dan 1 produk di katalog sebelum mencatat pembelian stok.',
                 'Ensure you have at least 1 supplier and 1 product before recording a purchase.'
@@ -341,7 +336,7 @@ export const PurchasesPage: React.FC = () => {
                     setIsNewOpen(false);
                     setActivePage('pemasok');
                   }}
-                  className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] rounded-lg"
+                  className="px-4 py-2 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[11px]"
                 >
                   {t('Tambah Pemasok', 'Add Supplier')}
                 </button>
@@ -353,7 +348,7 @@ export const PurchasesPage: React.FC = () => {
                     setIsNewOpen(false);
                     setActivePage('produk');
                   }}
-                  className="px-4 py-2 text-sm font-medium text-white bg-[#15803D] rounded-lg"
+                  className="px-4 py-2 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[11px]"
                 >
                   {t('Tambah Produk', 'Add Product')}
                 </button>
@@ -364,7 +359,7 @@ export const PurchasesPage: React.FC = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                   {t('Pilih Pemasok *', 'Select Supplier *')}
                 </label>
                 <SearchableSelect
@@ -387,7 +382,7 @@ export const PurchasesPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                   {t('Tanggal Pembelian', 'Purchase Date')}
                 </label>
                 <SmartDateInput
@@ -401,7 +396,7 @@ export const PurchasesPage: React.FC = () => {
 
             {/* Pilih Barang */}
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-[#182230]">
+              <label className="block text-xs font-semibold text-[#111827]">
                 {t('Tambah Barang yang Dibeli', 'Add Purchased Items')}
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
@@ -423,29 +418,25 @@ export const PurchasesPage: React.FC = () => {
                     })),
                   ]}
                 />
-                <input
-                  type="number"
-                  min={1}
+                <FormattedNumberInput
                   value={pickQty}
-                  onChange={(e) => setPickQty(e.target.value)}
+                  onValueChange={setPickQty}
                   placeholder="0"
                   aria-label={t('Jumlah beli', 'Purchase quantity')}
-                  className="sm:col-span-2 px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                  className="sm:col-span-2 px-3.5 py-2.5 text-sm font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
                 />
-                <input
-                  type="number"
-                  min={0}
+                <FormattedNumberInput
                   value={pickCost}
-                  onChange={(e) => setPickCost(e.target.value)}
+                  onValueChange={setPickCost}
                   placeholder="0"
                   aria-label={t('Harga beli satuan', 'Unit purchase cost')}
-                  className="sm:col-span-3 px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                  className="sm:col-span-3 px-3.5 py-2.5 text-sm font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
                 />
                 <button
                   type="button"
                   onClick={handleAddItem}
                   disabled={!pickProductId || Math.floor(Number(pickQty) || 0) <= 0}
-                  className="sm:col-span-2 px-3 py-2.5 text-sm font-semibold text-[#15803D] bg-[#E8F8F0] border border-[#15803D]/20 hover:bg-[#D1FAE5] disabled:opacity-50 rounded-xl transition-colors"
+                  className="sm:col-span-2 px-3 py-2.5 text-sm font-semibold text-[#15803D] bg-[#DCFCE7] border border-[#BBF7D0] hover:bg-[#BBF7D0] disabled:opacity-50 rounded-[11px] transition-colors"
                 >
                   {t('+ Item', '+ Add')}
                 </button>
@@ -453,16 +444,13 @@ export const PurchasesPage: React.FC = () => {
             </div>
 
             {/* Daftar Item Pembelian */}
-            <div className="border border-[#E6EBE8] rounded-xl overflow-hidden bg-[#FAFDFB]">
+            <div className="border border-[#E9ECEF] rounded-[14px] overflow-hidden bg-[#F8F9FA]">
               {items.length === 0 ? (
-                <p className="text-xs text-[#5D677B] text-center py-5">
-                  {t(
-                    'Belum ada barang ditambahkan ke daftar pembelian.',
-                    'No items added to this purchase yet.'
-                  )}
+                <p className="text-xs text-[#6B7280] text-center py-5">
+                  {t('Belum ada barang ditambahkan.', 'No items added yet.')}
                 </p>
               ) : (
-                <div className="divide-y divide-[#E6EBE8]">
+                <div className="divide-y divide-[#F1F3F5]">
                   {items.map((item) => {
                     const prod = data.products.find((p) => p.id === item.productId);
                     const oldIt = editingPurchase?.items.find((i) => i.productId === item.productId);
@@ -472,31 +460,29 @@ export const PurchasesPage: React.FC = () => {
                     return (
                       <div
                         key={item.productId}
-                        className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm"
+                        className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm bg-white"
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="font-medium text-[#182230] truncate">{nama}</p>
-                          <p className="text-xs text-[#5D677B] font-mono">
+                          <p className="font-medium text-[#111827] truncate">{nama}</p>
+                          <p className="text-xs text-[#6B7280] font-mono">
                             {qtyNum} {satuan} × {formatIDR(item.hargaBeliSatuan)}
                           </p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <input
-                            type="number"
-                            min={1}
+                          <FormattedNumberInput
                             value={item.qty}
-                            onChange={(e) => {
+                            onValueChange={(val) => {
                               setItems((prev) =>
                                 prev.map((i) =>
-                                  i.productId === item.productId ? { ...i, qty: e.target.value } : i
+                                  i.productId === item.productId ? { ...i, qty: val } : i
                                 )
                               );
                             }}
                             placeholder="0"
-                            className="w-16 px-2 py-1 text-xs text-center font-mono border border-[#DCE5DF] rounded-lg bg-white"
+                            className="w-16 px-2 py-1 text-xs text-center font-mono border border-[#E9ECEF] rounded-[9px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                             aria-label={`Qty ${nama}`}
                           />
-                          <span className="font-mono font-semibold text-[#182230] w-24 text-right">
+                          <span className="font-mono font-semibold text-[#111827] w-24 text-right">
                             {formatIDR(qtyNum * item.hargaBeliSatuan)}
                           </span>
                           <button
@@ -507,7 +493,7 @@ export const PurchasesPage: React.FC = () => {
                               )
                             }
                             aria-label={`${t('Hapus', 'Remove')} ${nama}`}
-                            className="p-1 text-[#5D677B]/75 hover:text-[#EF5350]"
+                            className="p-1.5 text-[#6B7280] hover:text-[#EF4444] rounded-[8px]"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -521,7 +507,7 @@ export const PurchasesPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                   {t('Metode Pembayaran', 'Payment Method')}
                 </label>
                 <SearchableSelect
@@ -537,7 +523,7 @@ export const PurchasesPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+                <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                   {t('Catatan', 'Notes')}
                 </label>
                 <input
@@ -545,17 +531,17 @@ export const PurchasesPage: React.FC = () => {
                   value={catatan}
                   onChange={(e) => setCatatan(e.target.value)}
                   placeholder={t('Contoh: Restok akhir pekan', 'e.g. Weekend restock')}
-                  className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                  className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
                 />
               </div>
             </div>
 
-            <label className="flex items-center gap-2 text-xs text-[#182230] cursor-pointer">
+            <label className="flex items-center gap-2 text-xs text-[#111827] cursor-pointer">
               <input
                 type="checkbox"
                 checked={updateHargaModal}
                 onChange={(e) => setUpdateHargaModal(e.target.checked)}
-                className="rounded border-slate-300 text-[#16A36A] focus:ring-[#15803D]/25 focus:border-[#15803D]"
+                className="rounded border-[#E9ECEF] text-[#16A34A] focus:ring-[#22C55E]/25"
               />
               <span>
                 {t(
@@ -565,10 +551,10 @@ export const PurchasesPage: React.FC = () => {
               </span>
             </label>
 
-            <div className="pt-4 border-t border-[#E6EBE8] flex items-center justify-between">
+            <div className="pt-4 border-t border-[#E9ECEF] flex items-center justify-between">
               <div>
-                <p className="text-xs text-[#5D677B]">{t('Total Biaya Pembelian', 'Total Purchase Cost')}</p>
-                <p className="text-xl font-bold font-mono tabular-nums text-[#182230]">
+                <p className="text-xs text-[#6B7280]">{t('Total Biaya Pembelian', 'Total Purchase Cost')}</p>
+                <p className="text-xl font-bold font-mono tabular-nums text-[#111827]">
                   {formatIDR(totalBiayaForm)}
                 </p>
               </div>
@@ -579,14 +565,14 @@ export const PurchasesPage: React.FC = () => {
                     setIsNewOpen(false);
                     setEditingPurchase(null);
                   }}
-                  className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
+                  className="px-4 py-2.5 text-sm font-medium text-[#111827] bg-white border border-[#E9ECEF] hover:bg-[#F1F3F5] rounded-[11px] transition-colors"
                 >
                   {t('Batal', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={items.length === 0 || !supplierId}
-                  className="px-4 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
+                  className="px-4 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] disabled:opacity-50 rounded-[11px] transition-colors"
                 >
                   {editingPurchase ? t('Simpan Perubahan', 'Save Changes') : t('Simpan Pembelian', 'Save Purchase')}
                 </button>
@@ -605,49 +591,49 @@ export const PurchasesPage: React.FC = () => {
       >
         {detailPurchase && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 text-sm pb-3 border-b border-[#E8EBF2]">
+            <div className="grid grid-cols-2 gap-3 text-sm pb-3 border-b border-[#E9ECEF]">
               <div>
-                <p className="text-xs text-[#5D677B]">{t('Pemasok', 'Supplier')}</p>
-                <p className="font-semibold text-[#182230]">{detailPurchase.supplierName}</p>
+                <p className="text-xs text-[#6B7280]">{t('Pemasok', 'Supplier')}</p>
+                <p className="font-semibold text-[#111827]">{detailPurchase.supplierName}</p>
               </div>
               <div>
-                <p className="text-xs text-[#5D677B]">{t('Metode Pembayaran', 'Payment Method')}</p>
-                <p className="font-semibold text-[#182230]">{detailPurchase.metodePembayaran}</p>
+                <p className="text-xs text-[#6B7280]">{t('Metode Pembayaran', 'Payment Method')}</p>
+                <p className="font-semibold text-[#111827]">{detailPurchase.metodePembayaran}</p>
               </div>
               {detailPurchase.catatan && (
                 <div className="col-span-2">
-                  <p className="text-xs text-[#5D677B]">{t('Catatan', 'Notes')}</p>
-                  <p className="text-[#182230]">{detailPurchase.catatan}</p>
+                  <p className="text-xs text-[#6B7280]">{t('Catatan', 'Notes')}</p>
+                  <p className="text-[#111827]">{detailPurchase.catatan}</p>
                 </div>
               )}
             </div>
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-xs text-[#5D677B] border-b border-[#E8EBF2]">
+                <tr className="text-xs text-[#6B7280] border-b border-[#E9ECEF]">
                   <th className="py-2 text-left">{t('Barang', 'Item')}</th>
                   <th className="py-2 text-right">Qty</th>
                   <th className="py-2 text-right">{t('Harga Beli', 'Unit Cost')}</th>
                   <th className="py-2 text-right">Subtotal</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E8EBF2]">
+              <tbody className="divide-y divide-[#F1F3F5]">
                 {detailPurchase.items.map((i, idx) => (
                   <tr key={`${i.productId}_${idx}`}>
-                    <td className="py-2 text-[#182230]">{i.productName}</td>
+                    <td className="py-2 text-[#111827]">{i.productName}</td>
                     <td className="py-2 text-right font-mono">
                       {i.qty} {i.satuan}
                     </td>
                     <td className="py-2 text-right font-mono">{formatIDR(i.hargaBeliSatuan)}</td>
-                    <td className="py-2 text-right font-mono font-semibold">
+                    <td className="py-2 text-right font-mono font-semibold text-[#111827]">
                       {formatIDR(i.subtotal)}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <div className="pt-3 border-t border-[#E8EBF2] flex justify-between text-sm">
-              <span className="text-[#5D677B]">{t('Total Biaya', 'Total Cost')}</span>
-              <span className="font-mono font-bold text-[#182230]">
+            <div className="pt-3 border-t border-[#E9ECEF] flex justify-between text-sm">
+              <span className="text-[#6B7280]">{t('Total Biaya', 'Total Cost')}</span>
+              <span className="font-mono font-bold text-[#111827]">
                 {formatIDR(detailPurchase.totalBiaya)}
               </span>
             </div>

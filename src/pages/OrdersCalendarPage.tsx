@@ -28,6 +28,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { SmartDateInput } from '../components/ui/SmartDateInput';
 import { CollapsibleCard } from '../components/ui/CollapsibleCard';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
+import { FormattedNumberInput } from '../components/ui/FormattedNumberInput';
 
 const STATUS_OPTIONS: { value: OrderStatus; labelId: string; labelEn: string; colorClass: string }[] = [
   { value: 'menunggu', labelId: 'Menunggu', labelEn: 'Pending', colorClass: 'text-amber-700' },
@@ -276,50 +277,40 @@ export const OrdersCalendarPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-[#182230]">
-            {t('Pesanan & Kalender Agenda Usaha', 'Orders & Business Agenda Calendar')}
+          <h2 className="text-lg font-bold text-[#111827]">
+            {t('Pesanan & Agenda', 'Orders & Agenda')}
           </h2>
-          <p className="text-sm text-[#5D677B] mt-0.5">
-            {t(
-              'Kelola pre-order pelanggan, tenggat waktu pengiriman, dan pengingat aktivitas usaha.',
-              'Manage customer pre-orders, delivery deadlines, and business activity reminders.'
-            )}
-          </p>
         </div>
         <button
           type="button"
           onClick={() => openAdd(selectedDate || todayStr)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#15803D] hover:bg-[#166534] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[12px] transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
-          <span>{t('Tambah Pesanan / Agenda', 'Add Order / Agenda')}</span>
+          <span>{t('Tambah Pesanan', 'Add Order')}</span>
         </button>
       </div>
 
       {/* Pengingat Aktif Hari Ini (Dropdown List, bukan box alert) */}
       {urgentReminders.length > 0 && (
         <CollapsibleCard
-          title={t('Perlu Perhatian Hari Ini', 'Needs Attention Today')}
-          subtitle={t(
-            'Klik untuk melihat pesanan atau agenda yang jatuh tempo hari ini',
-            'Click to view orders or agenda items due today'
-          )}
+          title={t('Jatuh Tempo Hari Ini', 'Due Today')}
           countLabel={t(`${urgentReminders.length} item`, `${urgentReminders.length} items`)}
           tone="warning"
           defaultOpen={false}
           icon={<Clock className="w-4 h-4 text-[#D97706]" />}
         >
-          <ul className="divide-y divide-[#E6EBE8]">
+          <ul className="divide-y divide-[#F1F3F5]">
             {urgentReminders.map((u) => (
               <li
                 key={u.id}
                 className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#182230] truncate">{u.judul}</p>
-                  <p className="text-xs text-[#5D677B]">
+                  <p className="text-sm font-semibold text-[#111827] truncate">{u.judul}</p>
+                  <p className="text-xs text-[#6B7280]">
                     {u.customerName} · {t('Tenggat', 'Due')}{' '}
                     <span className="font-mono font-medium">{formatDateID(u.tenggatWaktu)}</span>
                   </p>
@@ -333,7 +324,7 @@ export const OrdersCalendarPage: React.FC = () => {
                       setSelectedDate(u.tenggatWaktu);
                       setViewMode('kalender');
                     }}
-                    className="px-3 py-1.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-lg transition-colors whitespace-nowrap"
+                    className="px-3 py-1.5 text-xs font-semibold text-[#15803D] bg-[#DCFCE7] hover:bg-[#BBF7D0] rounded-[9px] transition-colors whitespace-nowrap"
                   >
                     {t('Lihat Tanggal', 'View Date')}
                   </button>
@@ -345,15 +336,15 @@ export const OrdersCalendarPage: React.FC = () => {
       )}
 
       {/* Mode & Filter Bar */}
-      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-4 shadow-[0_2px_10px_rgba(15,61,46,0.035)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px] self-start">
+      <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-1 p-1 bg-[#F1F3F5] border border-[#E9ECEF] rounded-[12px] self-start">
           <button
             type="button"
             onClick={() => setViewMode('kalender')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-[9px] transition-colors whitespace-nowrap shrink-0 ${
               viewMode === 'kalender'
-                ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                : 'text-[#5D677B] hover:text-[#182230]'
+                ? 'bg-[#111827] text-white shadow-xs'
+                : 'text-[#6B7280] hover:text-[#111827]'
             }`}
           >
             {t('Kalender & Daftar', 'Calendar & List')}
@@ -364,10 +355,10 @@ export const OrdersCalendarPage: React.FC = () => {
               setViewMode('daftar');
               setSelectedDate('');
             }}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-[9px] transition-colors whitespace-nowrap shrink-0 ${
               viewMode === 'daftar'
-                ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                : 'text-[#5D677B] hover:text-[#182230]'
+                ? 'bg-[#111827] text-white shadow-xs'
+                : 'text-[#6B7280] hover:text-[#111827]'
             }`}
           >
             {t('Tabel Lengkap', 'Full Table')} ({data.orders.length})
@@ -379,7 +370,7 @@ export const OrdersCalendarPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setSelectedDate('')}
-              className="px-2.5 py-1.5 text-xs font-medium text-[#15803D] bg-[#E8F8F0] border border-[#15803D]/20 rounded-lg"
+              className="px-2.5 py-1.5 text-xs font-semibold text-[#15803D] bg-[#DCFCE7] border border-[#16A34A]/20 rounded-[9px]"
             >
               {t('Tanggal:', 'Date:')} {formatDateID(selectedDate)} ×
             </button>
@@ -406,9 +397,9 @@ export const OrdersCalendarPage: React.FC = () => {
       {viewMode === 'kalender' ? (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
           {/* Kalender Bulanan */}
-          <div className="xl:col-span-7 bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#E6EBE8]">
-              <h3 className="text-base font-bold text-[#182230] capitalize">{monthLabel}</h3>
+          <div className="xl:col-span-7 bg-white border border-[#E9ECEF] rounded-[20px] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#E9ECEF]">
+              <h3 className="text-base font-bold text-[#111827] capitalize">{monthLabel}</h3>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
@@ -418,7 +409,7 @@ export const OrdersCalendarPage: React.FC = () => {
                     )
                   }
                   aria-label={t('Bulan sebelumnya', 'Previous month')}
-                  className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F4F8F5] border border-[#E6EBE8] rounded-xl transition-colors"
+                  className="p-2 text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[11px] transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -430,10 +421,10 @@ export const OrdersCalendarPage: React.FC = () => {
                     onClick={() => setDateSearchOpen((prev) => !prev)}
                     aria-expanded={dateSearchOpen}
                     aria-label={t('Buka card cari tanggal', 'Open date search card')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-[11px] border transition-colors ${
                       dateSearchOpen
-                        ? 'bg-[#15803D] text-white border-[#15803D] shadow-xs'
-                        : 'text-[#182230] bg-white hover:bg-[#F4F8F5] border-[#E6EBE8]'
+                        ? 'bg-[#111827] text-white border-[#111827] shadow-xs'
+                        : 'text-[#111827] bg-white hover:bg-[#F1F3F5] border-[#E9ECEF]'
                     }`}
                   >
                     <CalendarIcon className="w-3.5 h-3.5" />
@@ -444,15 +435,15 @@ export const OrdersCalendarPage: React.FC = () => {
                     <div
                       role="dialog"
                       aria-label={t('Card Pencarian Tanggal', 'Date Search Card')}
-                      className="absolute right-0 mt-2 w-[min(90vw,400px)] bg-white border border-[#DCE5DF] rounded-2xl shadow-[0_20px_48px_-10px_rgba(15,61,46,0.22)] overflow-hidden z-40 animate-modal-in"
+                      className="absolute right-0 mt-2 w-[min(90vw,400px)] bg-white border border-[#E9ECEF] rounded-[18px] shadow-[0_20px_48px_-10px_rgba(15,23,17,0.22)] overflow-hidden z-40 animate-modal-in"
                     >
-                      <div className="h-1 w-full bg-gradient-to-r from-[#0F3D2E] via-[#15803D] to-[#16A34A]" />
-                      <div className="px-4 py-3 bg-[#F8FBF9] border-b border-[#E6EBE8] flex items-start justify-between gap-3">
+                      <div className="h-1 w-full bg-gradient-to-r from-[#0E1610] via-[#16A34A] to-[#22C55E]" />
+                      <div className="px-4 py-3 bg-[#F8F9FA] border-b border-[#E9ECEF] flex items-start justify-between gap-3">
                         <div>
-                          <h4 className="text-sm font-bold text-[#0F3D2E]">
+                          <h4 className="text-sm font-bold text-[#111827]">
                             {t('Cari Tanggal, Hari, Bulan & Tahun', 'Search Date, Day, Month & Year')}
                           </h4>
-                          <p className="text-[11px] text-[#5D677B] mt-0.5">
+                          <p className="text-[11px] text-[#6B7280] mt-0.5">
                             {t(
                               'Ketik langsung atau pilih komponen tanggal yang ingin dituju.',
                               'Type directly or choose date components to jump to.'
@@ -463,7 +454,7 @@ export const OrdersCalendarPage: React.FC = () => {
                           type="button"
                           onClick={() => setDateSearchOpen(false)}
                           aria-label={t('Tutup card cari tanggal', 'Close date search card')}
-                          className="p-1.5 text-[#5D677B] hover:text-[#182230] hover:bg-white rounded-lg border border-transparent hover:border-[#E6EBE8] transition-colors shrink-0"
+                          className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-white rounded-lg border border-transparent hover:border-[#E9ECEF] transition-colors shrink-0"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -472,7 +463,7 @@ export const OrdersCalendarPage: React.FC = () => {
                       <div className="p-4 space-y-3.5">
                         {/* Pencarian Bebas Tanggal / Hari / Bulan / Tahun */}
                         <div className="relative">
-                          <Search className="w-3.5 h-3.5 text-[#5D677B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <Search className="w-3.5 h-3.5 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             type="text"
                             autoFocus
@@ -498,14 +489,14 @@ export const OrdersCalendarPage: React.FC = () => {
                               'Cari tanggal, hari, bulan, dan tahun pada kalender',
                               'Search date, day, month, and year on calendar'
                             )}
-                            className="w-full pl-8 pr-8 py-2 text-xs border border-[#DCE5DF] rounded-xl bg-[#FAFDFB] text-[#182230] placeholder:text-[#5D677B]/75 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                            className="w-full pl-8 pr-8 py-2 text-xs border border-[#E9ECEF] rounded-[11px] bg-[#F8F9FA] text-[#111827] placeholder:text-[#6B7280]/75 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
                           />
                           {calendarSearch && (
                             <button
                               type="button"
                               onClick={() => setCalendarSearch('')}
                               aria-label={t('Hapus pencarian kalender', 'Clear calendar search')}
-                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5D677B] hover:text-[#182230]"
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#111827]"
                             >
                               <X className="w-3.5 h-3.5" />
                             </button>
@@ -515,7 +506,7 @@ export const OrdersCalendarPage: React.FC = () => {
                         {/* Pilihan Langsung Tanggal, Hari, Bulan & Tahun */}
                         <div className="grid grid-cols-2 gap-2">
                           <div>
-                            <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
+                            <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">
                               {t('Tanggal', 'Date')}
                             </label>
                             <SearchableSelect
@@ -542,7 +533,7 @@ export const OrdersCalendarPage: React.FC = () => {
                           </div>
 
                           <div>
-                            <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
+                            <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">
                               {t('Hari', 'Weekday')}
                             </label>
                             <SearchableSelect
@@ -579,7 +570,7 @@ export const OrdersCalendarPage: React.FC = () => {
                           </div>
 
                           <div>
-                            <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
+                            <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">
                               {t('Bulan', 'Month')}
                             </label>
                             <SearchableSelect
@@ -599,7 +590,7 @@ export const OrdersCalendarPage: React.FC = () => {
                           </div>
 
                           <div>
-                            <label className="block text-[11px] font-semibold text-[#5D677B] mb-1">
+                            <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">
                               {t('Tahun', 'Year')}
                             </label>
                             <SearchableSelect
@@ -621,10 +612,10 @@ export const OrdersCalendarPage: React.FC = () => {
 
                         {/* Hasil Tanggal Cocok */}
                         {calendarSearch.trim() && (
-                          <div className="pt-2 border-t border-[#E6EBE8]">
+                          <div className="pt-2 border-t border-[#E9ECEF]">
                             {parsedCalendarSearch.matchingIsosInView.length > 0 ? (
                               <div className="space-y-1.5">
-                                <span className="block text-[11px] font-semibold text-[#5D677B]">
+                                <span className="block text-[11px] font-semibold text-[#6B7280]">
                                   {t('Tanggal ditemukan', 'Matching dates')} (
                                   {parsedCalendarSearch.matchingIsosInView.length}):
                                 </span>
@@ -639,8 +630,8 @@ export const OrdersCalendarPage: React.FC = () => {
                                       }}
                                       className={`px-2.5 py-1 text-[11px] font-mono font-medium rounded-lg border transition-colors ${
                                         selectedDate === iso
-                                          ? 'bg-[#15803D] text-white border-[#15803D]'
-                                          : 'bg-[#E8F8F0] text-[#15803D] border-[#15803D]/25 hover:bg-[#D1FAE5]'
+                                          ? 'bg-[#111827] text-white border-[#111827]'
+                                          : 'bg-[#DCFCE7] text-[#15803D] border-[#16A34A]/20 hover:bg-[#BBF7D0]'
                                       }`}
                                     >
                                       {formatReadableDateWithDay(iso)}
@@ -649,7 +640,7 @@ export const OrdersCalendarPage: React.FC = () => {
                                 </div>
                               </div>
                             ) : (
-                              <p className="text-[11px] text-[#5D677B]">
+                              <p className="text-[11px] text-[#6B7280]">
                                 {parsedCalendarSearch.hint
                                   ? t(
                                       `Menampilkan ${parsedCalendarSearch.hint}. Pilih tanggal langsung atau ketik angka tanggal.`,
@@ -665,7 +656,7 @@ export const OrdersCalendarPage: React.FC = () => {
                         )}
 
                         {/* Footer Card: Lompat ke Hari Ini & Tutup */}
-                        <div className="pt-3 border-t border-[#E6EBE8] flex items-center justify-between gap-2">
+                        <div className="pt-3 border-t border-[#E9ECEF] flex items-center justify-between gap-2">
                           <button
                             type="button"
                             onClick={() => {
@@ -675,14 +666,14 @@ export const OrdersCalendarPage: React.FC = () => {
                               setCalendarSearch('');
                               setDateSearchOpen(false);
                             }}
-                            className="px-3 py-1.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-xl transition-colors"
+                            className="px-3 py-1.5 text-xs font-semibold text-[#15803D] bg-[#DCFCE7] hover:bg-[#BBF7D0] rounded-[10px] transition-colors"
                           >
                             {t('Pilih Hari Ini', 'Pick Today')} ({formatReadableDateWithDay(todayStr)})
                           </button>
                           <button
                             type="button"
                             onClick={() => setDateSearchOpen(false)}
-                            className="px-3 py-1.5 text-xs font-medium text-[#5D677B] hover:text-[#182230] hover:bg-[#F4F8F5] rounded-xl transition-colors"
+                            className="px-3 py-1.5 text-xs font-medium text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F3F5] rounded-[10px] transition-colors"
                           >
                             {t('Tutup', 'Close')}
                           </button>
@@ -700,14 +691,14 @@ export const OrdersCalendarPage: React.FC = () => {
                     )
                   }
                   aria-label={t('Bulan berikutnya', 'Next month')}
-                  className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F4F8F5] border border-[#E6EBE8] rounded-xl transition-colors"
+                  className="p-2 text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[11px] transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-7 gap-1 mt-4 text-center text-xs font-semibold text-[#5D677B]">
+            <div className="grid grid-cols-7 gap-1 mt-4 text-center text-xs font-semibold text-[#6B7280]">
               {weekdaysHeader.map((w) => (
                 <div key={w} className="py-1.5">
                   {w}
@@ -733,26 +724,26 @@ export const OrdersCalendarPage: React.FC = () => {
                     onClick={() =>
                       setSelectedDate((prev) => (prev === cell.dateStr ? '' : cell.dateStr!))
                     }
-                    className={`h-16 sm:h-20 p-1.5 rounded-lg border text-left flex flex-col justify-between transition-colors ${
+                    className={`h-16 sm:h-20 p-1.5 rounded-[10px] border text-left flex flex-col justify-between transition-colors ${
                       isSelected
-                        ? 'border-[#15803D] bg-[#E8F8F0]/80 ring-1 ring-[#15803D]'
+                        ? 'border-[#16A34A] bg-[#DCFCE7] ring-1 ring-[#16A34A]'
                         : isMatchedSearch
-                        ? 'border-[#15803D]/60 bg-[#D1FAE5]/55'
+                        ? 'border-[#16A34A]/60 bg-[#DCFCE7]/55'
                         : isToday
-                        ? 'border-slate-400 bg-slate-50'
-                        : 'border-[#E8EBF2] hover:border-slate-300 bg-white'
+                        ? 'border-[#111827]/40 bg-[#F1F3F5]'
+                        : 'border-[#E9ECEF] hover:border-[#D0DFD5] bg-white'
                     }`}
                   >
                     <span
                       className={`text-xs font-mono tabular-nums ${
-                        isSelected || isToday ? 'font-bold text-[#15803D]' : 'text-[#182230]'
+                        isSelected || isToday ? 'font-bold text-[#15803D]' : 'text-[#111827]'
                       }`}
                     >
                       {cell.dayNum}
                     </span>
                     {dayOrders.length > 0 && (
                       <div className="space-y-0.5 overflow-hidden">
-                        <p className="text-[10px] font-semibold text-[#16A36A] truncate">
+                        <p className="text-[10px] font-semibold text-[#16A34A] truncate">
                           {dayOrders.length} {t('agenda', 'items')}
                         </p>
                       </div>
@@ -786,7 +777,7 @@ export const OrdersCalendarPage: React.FC = () => {
             >
               {filteredOrders.length === 0 ? (
                 <div className="py-10 text-center">
-                  <p className="text-sm text-[#5D677B]">
+                  <p className="text-sm text-[#6B7280]">
                     {t(
                       'Tidak ada agenda atau pesanan di filter ini.',
                       'No agenda or orders match this filter.'
@@ -794,26 +785,26 @@ export const OrdersCalendarPage: React.FC = () => {
                   </p>
                 </div>
               ) : (
-                <ul className="divide-y divide-[#E6EBE8] max-h-[460px] overflow-y-auto">
+                <ul className="divide-y divide-[#F1F3F5] max-h-[460px] overflow-y-auto">
                   {filteredOrders.map((ord) => (
                     <li key={ord.id} className="py-3.5 space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-xs text-[#5D677B]">
+                          <p className="text-xs text-[#6B7280]">
                             {ord.tipe === 'pengingat'
                               ? t('Pengingat Usaha', 'Business Reminder')
                               : t('Pesanan Pelanggan', 'Customer Order')}{' '}
                             · {t('Tenggat', 'Due')}{' '}
                             <span className="font-mono">{formatDateID(ord.tenggatWaktu)}</span>
                           </p>
-                          <p className="text-sm font-semibold text-[#182230] mt-0.5">{ord.judul}</p>
-                          <p className="text-xs text-[#5D677B] mt-0.5">
+                          <p className="text-sm font-semibold text-[#111827] mt-0.5">{ord.judul}</p>
+                          <p className="text-xs text-[#6B7280] mt-0.5">
                             {ord.customerName}
                             {ord.produkRingkasan ? ` · ${ord.produkRingkasan}` : ''}
                           </p>
                         </div>
                         {ord.estimasiNilai > 0 && (
-                          <span className="text-xs font-mono font-semibold text-[#182230] shrink-0">
+                          <span className="text-xs font-mono font-semibold text-[#111827] shrink-0">
                             {formatIDR(ord.estimasiNilai)}
                           </span>
                         )}
@@ -841,7 +832,7 @@ export const OrdersCalendarPage: React.FC = () => {
                             type="button"
                             onClick={() => openEdit(ord)}
                             aria-label={`${t('Edit', 'Edit')} ${ord.judul}`}
-                            className="p-1.5 text-[#5D677B]/75 hover:text-[#182230] rounded-lg"
+                            className="p-1.5 text-[#6B7280] hover:text-[#111827] rounded-lg"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
@@ -849,7 +840,7 @@ export const OrdersCalendarPage: React.FC = () => {
                             type="button"
                             onClick={() => setDeleteTarget(ord)}
                             aria-label={`${t('Hapus', 'Delete')} ${ord.judul}`}
-                            className="p-1.5 text-[#5D677B]/75 hover:text-[#EF5350] rounded-lg"
+                            className="p-1.5 text-[#6B7280] hover:text-[#EF5350] rounded-lg"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -874,11 +865,11 @@ export const OrdersCalendarPage: React.FC = () => {
           onAction={() => openAdd(todayStr)}
         />
       ) : (
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl overflow-hidden shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E6EBE8] bg-[#F6F9F7] text-xs font-semibold text-[#5D677B]">
+                <tr className="border-b border-[#E9ECEF] bg-[#F8F9FA] text-[11px] font-medium text-[#9CA3AF]">
                   <th className="py-3 px-4">{t('Agenda / Pesanan', 'Agenda / Order')}</th>
                   <th className="py-3 px-4">{t('Pelanggan', 'Customer')}</th>
                   <th className="py-3 px-4">{t('Tgl Pesan', 'Order Date')}</th>
@@ -888,21 +879,21 @@ export const OrdersCalendarPage: React.FC = () => {
                   <th className="py-3 px-4 text-right">{t('Aksi', 'Actions')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E8EBF2] text-sm">
+              <tbody className="divide-y divide-[#F1F3F5] text-sm">
                 {filteredOrders.map((ord) => (
-                  <tr key={ord.id} className="hover:bg-[#F7F8FC]">
+                  <tr key={ord.id} className="hover:bg-[#F8F9FA]">
                     <td className="py-3 px-4">
-                      <p className="font-semibold text-[#182230]">{ord.judul}</p>
-                      <p className="text-xs text-[#5D677B]">{ord.produkRingkasan || ord.catatan}</p>
+                      <p className="font-semibold text-[#111827]">{ord.judul}</p>
+                      <p className="text-xs text-[#6B7280]">{ord.produkRingkasan || ord.catatan}</p>
                     </td>
-                    <td className="py-3 px-4 text-[#182230]">{ord.customerName}</td>
-                    <td className="py-3 px-4 font-mono text-xs text-[#5D677B] whitespace-nowrap">
+                    <td className="py-3 px-4 text-[#111827]">{ord.customerName}</td>
+                    <td className="py-3 px-4 font-mono text-xs text-[#6B7280] whitespace-nowrap">
                       {formatDateID(ord.tanggalPesan)}
                     </td>
-                    <td className="py-3 px-4 font-mono text-xs text-[#182230] whitespace-nowrap">
+                    <td className="py-3 px-4 font-mono text-xs text-[#111827] whitespace-nowrap">
                       {formatDateID(ord.tenggatWaktu)}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#182230] whitespace-nowrap">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#111827] whitespace-nowrap">
                       {ord.estimasiNilai > 0 ? formatIDR(ord.estimasiNilai) : '-'}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
@@ -928,7 +919,7 @@ export const OrdersCalendarPage: React.FC = () => {
                           type="button"
                           onClick={() => openEdit(ord)}
                           aria-label={`${t('Edit', 'Edit')} ${ord.judul}`}
-                          className="p-2 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] border border-[#E8EBF2] rounded-[10px]"
+                          className="p-2 text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[10px]"
                         >
                           <Edit2 className="w-4 h-4" />
                         </button>
@@ -936,7 +927,7 @@ export const OrdersCalendarPage: React.FC = () => {
                           type="button"
                           onClick={() => setDeleteTarget(ord)}
                           aria-label={`${t('Hapus', 'Delete')} ${ord.judul}`}
-                          className="p-2 text-[#5D677B] hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-lg"
+                          className="p-2 text-[#6B7280] hover:text-[#EF5350] hover:bg-[#FDECEC] rounded-[10px]"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -965,14 +956,14 @@ export const OrdersCalendarPage: React.FC = () => {
         )}
       >
         <form onSubmit={handleSave} className="space-y-4">
-          <div className="flex items-center gap-1 p-1 bg-[#F4F8F5] border border-[#E6EBE8] rounded-xl">
+          <div className="flex items-center gap-1 p-1 bg-[#F1F3F5] border border-[#E9ECEF] rounded-[12px]">
             <button
               type="button"
               onClick={() => setTipe('pesanan')}
-              className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all ${
+              className={`flex-1 py-2 text-xs font-semibold rounded-[9px] transition-all ${
                 tipe === 'pesanan'
-                  ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                  : 'text-[#5D677B] hover:text-[#182230]'
+                  ? 'bg-[#111827] text-white shadow-xs'
+                  : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
               {t('Pesanan Pelanggan', 'Customer Order')}
@@ -980,10 +971,10 @@ export const OrdersCalendarPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setTipe('pengingat')}
-              className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all ${
+              className={`flex-1 py-2 text-xs font-semibold rounded-[9px] transition-all ${
                 tipe === 'pengingat'
-                  ? 'bg-white text-[#15803D] font-semibold shadow-xs'
-                  : 'text-[#5D677B] hover:text-[#182230]'
+                  ? 'bg-[#111827] text-white shadow-xs'
+                  : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
               {t('Pengingat Aktivitas Usaha', 'Business Activity Reminder')}
@@ -991,7 +982,7 @@ export const OrdersCalendarPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+            <label className="block text-xs font-semibold text-[#111827] mb-1.5">
               {t('Judul Pesanan / Agenda *', 'Order / Agenda Title *')}
             </label>
             <input
@@ -1003,13 +994,13 @@ export const OrdersCalendarPage: React.FC = () => {
                 'Contoh: Pre-Order 10 Box Brownies atau Restok Kemasan',
                 'Example: Pre-Order 10 Boxes Brownies or Packaging Restock'
               )}
-              className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+              className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Pelanggan Terdaftar (Opsional)', 'Registered Customer (Optional)')}
               </label>
               <SearchableSelect
@@ -1034,7 +1025,7 @@ export const OrdersCalendarPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Nama Kontak / Pihak Terkait', 'Contact Name / Party')}
               </label>
               <input
@@ -1042,14 +1033,14 @@ export const OrdersCalendarPage: React.FC = () => {
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
                 placeholder={t('Nama pemesan atau pemasok', 'Customer or supplier name')}
-                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Ringkasan Produk / Item', 'Product / Item Summary')}
               </label>
               <input
@@ -1057,27 +1048,25 @@ export const OrdersCalendarPage: React.FC = () => {
                 value={produkRingkasan}
                 onChange={(e) => setProdukRingkasan(e.target.value)}
                 placeholder={t('Contoh: 10x Brownies Almond', 'Example: 10x Almond Brownies')}
-                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Estimasi Nilai (IDR)', 'Estimated Value (IDR)')}
               </label>
-              <input
-                type="number"
-                min={0}
+              <FormattedNumberInput
                 value={estimasiNilai}
-                onChange={(e) => setEstimasiNilai(e.target.value)}
+                onValueChange={setEstimasiNilai}
                 placeholder="0"
-                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Tanggal Pesan', 'Order Date')}
               </label>
               <SmartDateInput
@@ -1087,7 +1076,7 @@ export const OrdersCalendarPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Tenggat Waktu *', 'Due Date *')}
               </label>
               <SmartDateInput
@@ -1098,7 +1087,7 @@ export const OrdersCalendarPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Status', 'Status')}
               </label>
               <SearchableSelect
@@ -1115,7 +1104,7 @@ export const OrdersCalendarPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+            <label className="block text-xs font-semibold text-[#111827] mb-1.5">
               {t('Catatan', 'Notes')}
             </label>
             <textarea
@@ -1126,21 +1115,21 @@ export const OrdersCalendarPage: React.FC = () => {
                 'Detail pengiriman, jam ambil, atau instruksi khusus',
                 'Delivery details, pickup time, or special instructions'
               )}
-              className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+              className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
             />
           </div>
 
-          <div className="pt-4 border-t border-[#E6EBE8] flex justify-end gap-2.5">
+          <div className="pt-4 border-t border-[#E9ECEF] flex justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setIsFormOpen(false)}
-              className="px-4 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
+              className="px-4 py-2.5 text-sm font-medium text-[#111827] bg-white border border-[#E9ECEF] hover:bg-[#F1F3F5] rounded-[11px] transition-colors"
             >
               {t('Batal', 'Cancel')}
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
+              className="px-5 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[11px] transition-colors"
             >
               {t('Simpan', 'Save')}
             </button>

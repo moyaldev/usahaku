@@ -214,12 +214,12 @@ export const SmartDateInput: React.FC<SmartDateInputProps> = ({
         aria-label={ariaLabel || resolvedPlaceholder}
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm font-mono text-[#182230] bg-white border border-[#DCE5DF] hover:border-[#15803D]/60 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all text-left"
+        className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm font-mono text-[#111827] bg-white border border-[#E9ECEF] hover:border-[#16A34A]/60 rounded-[12px] focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all text-left"
       >
         <span className="truncate">
           {value ? formatReadableDateWithDay(value) : resolvedPlaceholder}
         </span>
-        <Calendar className="w-4 h-4 text-[#15803D] shrink-0" />
+        <Calendar className="w-4 h-4 text-[#16A34A] shrink-0" />
       </button>
 
       {open &&
@@ -233,19 +233,19 @@ export const SmartDateInput: React.FC<SmartDateInputProps> = ({
               left: `${coords.left}px`,
               width: `${coords.width}px`,
             }}
-            className="z-[90] bg-white border border-[#DCE5DF] rounded-2xl shadow-[0_20px_48px_-10px_rgba(15,61,46,0.22)] p-3.5 space-y-3"
+            className="z-[90] bg-white border border-[#E9ECEF] rounded-[18px] shadow-[0_20px_48px_-10px_rgba(15,23,17,0.22)] p-3.5 space-y-3"
           >
             {/* Pencarian cepat Tanggal / Hari / Bulan / Tahun */}
             <div>
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#5D677B] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[#6B7280] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={handleSearchKeyDown}
                   placeholder={t('Cari tgl, hari, bulan, tahun (cth: 17 Agu 2026 / Jumat)', 'Search date, day, month, year...')}
-                  className="w-full pl-8 pr-7 py-2 text-xs border border-[#DCE5DF] rounded-xl bg-[#FAFDFB] text-[#182230] placeholder:text-[#5D677B]/75 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                  className="w-full pl-8 pr-7 py-2 text-xs border border-[#E9ECEF] rounded-[10px] bg-[#F8F9FA] text-[#111827] placeholder:text-[#6B7280]/75 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                   autoFocus
                 />
                 {query && (
@@ -253,7 +253,7 @@ export const SmartDateInput: React.FC<SmartDateInputProps> = ({
                     type="button"
                     onClick={() => setQuery('')}
                     aria-label={t('Hapus pencarian tanggal', 'Clear date search')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5D677B] hover:text-[#182230]"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#111827]"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -267,7 +267,7 @@ export const SmartDateInput: React.FC<SmartDateInputProps> = ({
                       key={iso}
                       type="button"
                       onClick={() => handleSelectIso(iso)}
-                      className="px-2 py-1 text-[11px] font-mono font-medium bg-[#E8F8F0] text-[#15803D] hover:bg-[#D1FAE5] border border-[#15803D]/25 rounded-md transition-colors"
+                      className="px-2 py-1 text-[11px] font-mono font-medium bg-[#DCFCE7] text-[#15803D] hover:bg-[#BBF7D0] border border-[#16A34A]/25 rounded-md transition-colors"
                     >
                       {formatReadableDateWithDay(iso)}
                     </button>
@@ -328,23 +328,23 @@ export const SmartDateInput: React.FC<SmartDateInputProps> = ({
             </div>
 
             {/* Navigasi Bulan Cepat */}
-            <div className="flex items-center justify-between pt-1 border-t border-[#E8EBF2]">
+            <div className="flex items-center justify-between pt-1 border-t border-[#E9ECEF]">
               <button
                 type="button"
                 onClick={() => handleShiftMonth(-1)}
                 aria-label="Bulan sebelumnya"
-                className="p-1.5 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] rounded-lg"
+                className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F3F5] rounded-lg"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="text-xs font-bold text-[#182230]">
+              <span className="text-xs font-bold text-[#111827]">
                 {MONTH_NAMES_ID[cursorMonth]} <span className="font-mono">{cursorYear}</span>
               </span>
               <button
                 type="button"
                 onClick={() => handleShiftMonth(1)}
                 aria-label="Bulan berikutnya"
-                className="p-1.5 text-[#5D677B] hover:text-[#182230] hover:bg-[#F2F4FA] rounded-lg"
+                className="p-1.5 text-[#6B7280] hover:text-[#111827] hover:bg-[#F1F3F5] rounded-lg"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -353,7 +353,7 @@ export const SmartDateInput: React.FC<SmartDateInputProps> = ({
             {/* Grid Hari (Senin - Minggu) */}
             <div className="grid grid-cols-7 gap-1 text-center">
               {WEEKDAYS_MON_FIRST.map((w) => (
-                <div key={w} className="text-[11px] font-semibold text-[#5D677B] py-1">
+                <div key={w} className="text-[11px] font-semibold text-[#6B7280] py-1">
                   {w}
                 </div>
               ))}
@@ -371,12 +371,12 @@ export const SmartDateInput: React.FC<SmartDateInputProps> = ({
                     onClick={() => handleSelectIso(cell.iso!)}
                     className={`h-8 rounded-lg text-xs font-mono tabular-nums transition-colors ${
                       isSelected
-                        ? 'bg-[#15803D] text-white font-bold'
+                        ? 'bg-[#111827] text-white font-bold'
                         : isHighlighted
-                        ? 'bg-[#D1FAE5] text-[#0F3D2E] font-bold ring-1 ring-[#15803D]'
+                        ? 'bg-[#DCFCE7] text-[#15803D] font-bold ring-1 ring-[#16A34A]'
                         : isToday
-                        ? 'bg-[#E8F8F0] text-[#15803D] font-bold border border-[#15803D]/35'
-                        : 'text-[#182230] hover:bg-[#F2F4FA]'
+                        ? 'bg-[#DCFCE7] text-[#15803D] font-bold border border-[#16A34A]/35'
+                        : 'text-[#111827] hover:bg-[#F1F3F5]'
                     }`}
                   >
                     {cell.day}
@@ -386,18 +386,18 @@ export const SmartDateInput: React.FC<SmartDateInputProps> = ({
             </div>
 
             {/* Footer Aksi Cepat */}
-            <div className="pt-2 border-t border-[#E8EBF2] flex items-center justify-between gap-2">
+            <div className="pt-2 border-t border-[#E9ECEF] flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => handleSelectIso(todayIso)}
-                className="px-2.5 py-1 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D1FAE5] rounded-md transition-colors"
+                className="px-2.5 py-1 text-xs font-semibold text-[#15803D] bg-[#DCFCE7] hover:bg-[#BBF7D0] rounded-md transition-colors"
               >
                 {t('Hari Ini', 'Today')}
               </button>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="px-2.5 py-1 text-xs font-medium text-[#5D677B] hover:text-[#182230]"
+                className="px-2.5 py-1 text-xs font-medium text-[#6B7280] hover:text-[#111827]"
               >
                 {t('Tutup', 'Close')}
               </button>

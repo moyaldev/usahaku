@@ -10,6 +10,7 @@ import { PWAInstallButton } from '../components/ui/PWAInstallButton';
 import { ThemeLanguageControls } from '../components/ui/ThemeLanguageControls';
 import { ProfileAvatar } from '../components/ui/ProfileAvatar';
 import { ProfileAvatarPicker } from '../components/settings/ProfileAvatarPicker';
+import { FormattedNumberInput } from '../components/ui/FormattedNumberInput';
 import { getCharacterOption, parseCharacterAvatar } from '../utils/avatarCharacters';
 import { MAX_BACKUP_FILE_BYTES, safeJsonParse, sanitizeSafeUrl } from '../utils/security';
 
@@ -207,13 +208,13 @@ export const SettingsBackupPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold text-[#182230]">
-          {t('Backup Data & Pengaturan Usaha', 'Backup Data & Business Settings')}
+        <h2 className="text-xl font-bold text-[#111827] tracking-tight">
+          {t('Pengaturan & Backup', 'Settings & Backup')}
         </h2>
-        <p className="text-sm text-[#5D677B] mt-0.5">
+        <p className="text-xs text-[#6B7280] mt-0.5">
           {t(
-            'Atur tampilan tema, bahasa, identitas usaha, profil pemilik, serta cadangkan dan pulihkan data dalam format JSON maupun Spreadsheet (.xlsx).',
-            'Customize theme, language, business profile, and back up or restore your data in JSON or Spreadsheet (.xlsx).'
+            'Profil usaha, keamanan akun, dan ekspor data.',
+            'Business profile, account security, and data export.'
           )}
         </p>
       </div>
@@ -221,28 +222,28 @@ export const SettingsBackupPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 space-y-6">
           {/* Card Ringkas Foto Profil & Karakter */}
-          <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setAvatarModalOpen(true)}
                 aria-label={t('Ubah foto profil', 'Change profile photo')}
-                className="relative group rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#15803D]/30 shrink-0"
+                className="relative group rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#22C55E]/30 shrink-0"
               >
                 <ProfileAvatar
                   avatarUrl={avatarUrl}
                   name={namaPemilik || namaUsaha || 'UK'}
                   size="lg"
                 />
-                <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-lg bg-[#15803D] text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-lg bg-[#111827] text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
                   <Camera className="w-3 h-3" />
                 </span>
               </button>
               <div className="min-w-0">
-                <h3 className="text-sm font-bold text-[#182230]">
+                <h3 className="text-sm font-bold text-[#111827]">
                   {t('Foto Profil Akun', 'Account Profile Photo')}
                 </h3>
-                <p className="text-xs text-[#15803D] font-semibold mt-0.5 truncate">
+                <p className="text-xs text-[#16A34A] font-semibold mt-0.5 truncate">
                   {(() => {
                     const safe = sanitizeSafeUrl(avatarUrl, '');
                     const parsed = parseCharacterAvatar(safe);
@@ -259,7 +260,7 @@ export const SettingsBackupPage: React.FC = () => {
                     return t('Belum ada foto (Inisial nama)', 'No photo set (Initials)');
                   })()}
                 </p>
-                <p className="text-[11px] text-[#5D677B] mt-0.5 truncate">
+                <p className="text-[11px] text-[#6B7280] mt-0.5 truncate">
                   {t(
                     'Unggah file/gambar, pakai link, atau pilih karakter non-manusia.',
                     'Upload file/image, use a link, or pick a non-human character.'
@@ -272,7 +273,7 @@ export const SettingsBackupPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAvatarModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[11px] transition-colors"
               >
                 <Camera className="w-3.5 h-3.5" />
                 <span>{t('Atur Foto / Karakter', 'Set Photo / Character')}</span>
@@ -285,7 +286,7 @@ export const SettingsBackupPage: React.FC = () => {
                     notify('info', t('Foto profil dihapus', 'Profile photo removed'));
                   }}
                   title={t('Hapus foto profil', 'Remove profile photo')}
-                  className="p-2 text-[#DC2626] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] rounded-xl transition-colors"
+                  className="p-2 text-[#EF4444] bg-[#FEE2E2] hover:bg-[#FECACA] border border-[#FECACA] rounded-[11px] transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -296,17 +297,17 @@ export const SettingsBackupPage: React.FC = () => {
           {/* Form Profil Usaha & Pemilik */}
           <form
             onSubmit={handleSaveProfile}
-            className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-5"
+            className="bg-white border border-[#E9ECEF] rounded-[20px] p-6 space-y-5"
           >
-            <div className="flex items-start gap-3 pb-4 border-b border-[#E6EBE8]">
-              <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+            <div className="flex items-start gap-3 pb-4 border-b border-[#E9ECEF]">
+              <span className="w-9 h-9 rounded-[11px] bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
                 <Building2 className="w-4 h-4" />
               </span>
               <div>
-                <h3 className="text-base font-bold text-[#182230]">
+                <h3 className="text-base font-bold text-[#111827]">
                   {t('Profil Usaha & Pemilik', 'Business & Owner Profile')}
                 </h3>
-                <p className="text-xs text-[#5D677B] mt-0.5">
+                <p className="text-xs text-[#6B7280] mt-0.5">
                   {t(
                     'Informasi ini ditampilkan pada header aplikasi dan ringkasan usaha Anda.',
                     'This information appears in the app header and your business summary.'
@@ -317,7 +318,7 @@ export const SettingsBackupPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Nama Usaha *', 'Business Name *')}
               </label>
               <input
@@ -326,12 +327,12 @@ export const SettingsBackupPage: React.FC = () => {
                 maxLength={120}
                 value={namaUsaha}
                 onChange={(e) => setNamaUsaha(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Tagline / Deskripsi Singkat Usaha', 'Business Tagline / Short Description')}
               </label>
               <input
@@ -339,12 +340,12 @@ export const SettingsBackupPage: React.FC = () => {
                 maxLength={200}
                 value={taglineUsaha}
                 onChange={(e) => setTaglineUsaha(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Bidang / Kategori Usaha', 'Business Category')}
               </label>
               <input
@@ -352,12 +353,12 @@ export const SettingsBackupPage: React.FC = () => {
                 maxLength={80}
                 value={kategoriUsaha}
                 onChange={(e) => setKategoriUsaha(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Nomor Telepon Usaha', 'Business Phone')}
               </label>
               <input
@@ -365,12 +366,12 @@ export const SettingsBackupPage: React.FC = () => {
                 maxLength={40}
                 value={telepon}
                 onChange={(e) => setTelepon(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Alamat Usaha', 'Business Address')}
               </label>
               <input
@@ -378,12 +379,12 @@ export const SettingsBackupPage: React.FC = () => {
                 maxLength={240}
                 value={alamat}
                 onChange={(e) => setAlamat(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Nama Pemilik / Pengguna *', 'Owner / User Name *')}
               </label>
               <input
@@ -392,12 +393,12 @@ export const SettingsBackupPage: React.FC = () => {
                 maxLength={100}
                 value={namaPemilik}
                 onChange={(e) => setNamaPemilik(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Email Pemilik', 'Owner Email')}
               </label>
               <input
@@ -405,41 +406,39 @@ export const SettingsBackupPage: React.FC = () => {
                 maxLength={120}
                 value={emailPemilik}
                 onChange={(e) => setEmailPemilik(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Mata Uang Utama', 'Primary Currency')}
               </label>
               <input
                 type="text"
                 readOnly
                 value="Rupiah Indonesia (IDR)"
-                className="w-full px-3.5 py-2.5 text-sm bg-[#F4F8F5] text-[#5D677B] border border-[#E6EBE8] rounded-xl"
+                className="w-full px-3.5 py-2.5 text-sm bg-[#F8F9FA] text-[#6B7280] border border-[#E9ECEF] rounded-[11px]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#182230] mb-1.5">
+              <label className="block text-xs font-semibold text-[#111827] mb-1.5">
                 {t('Batas Default Stok Menipis', 'Default Low-Stock Threshold')}
               </label>
-              <input
-                type="number"
-                min={1}
+              <FormattedNumberInput
                 value={batasStok}
-                onChange={(e) => setBatasStok(e.target.value)}
+                onValueChange={setBatasStok}
                 placeholder="0"
-                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] transition-all"
+                className="w-full px-3.5 py-2.5 text-sm font-mono border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] transition-all"
               />
             </div>
           </div>
 
-            <div className="pt-4 border-t border-[#E6EBE8] flex justify-end">
+            <div className="pt-4 border-t border-[#E9ECEF] flex justify-end">
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[12px] transition-colors"
               >
                 <Save className="w-4 h-4" />
                 <span>{t('Simpan Pengaturan', 'Save Settings')}</span>
@@ -451,12 +450,12 @@ export const SettingsBackupPage: React.FC = () => {
         {/* Backup, Tampilan & Penyimpanan Cloud */}
         <div className="lg:col-span-5 space-y-6">
           {/* Tampilan & Bahasa */}
-          <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
-            <div className="flex items-center gap-3 pb-3 border-b border-[#E6EBE8]">
-              <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+          <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-6 space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-[#E9ECEF]">
+              <span className="w-9 h-9 rounded-[11px] bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
                 <Palette className="w-4 h-4" />
               </span>
-              <h3 className="text-base font-bold text-[#182230]">
+              <h3 className="text-base font-bold text-[#111827]">
                 {t('Tampilan & Bahasa', 'Appearance & Language')}
               </h3>
             </div>
@@ -464,39 +463,39 @@ export const SettingsBackupPage: React.FC = () => {
           </div>
 
           {/* Akun Nomor Registrasi & Sinkronisasi Cloud */}
-          <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
-            <div className="flex items-center gap-3 pb-3 border-b border-[#E6EBE8]">
-              <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+          <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-6 space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-[#E9ECEF]">
+              <span className="w-9 h-9 rounded-[11px] bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
                 <Cloud className="w-4 h-4" />
               </span>
-              <h3 className="text-base font-bold text-[#182230]">
+              <h3 className="text-base font-bold text-[#111827]">
                 {t('Akun & Sinkronisasi Cloud', 'Account & Cloud Sync')}
               </h3>
             </div>
 
-            <div className="flex items-center justify-between gap-3 py-2.5 border-b border-[#E6EBE8]">
+            <div className="flex items-center justify-between gap-3 py-2.5 border-b border-[#E9ECEF]">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#182230] truncate">
+                <p className="text-xs font-semibold text-[#111827] truncate">
                   {user?.displayName || data.profile.namaPemilik}
                 </p>
-                <p className="text-xs font-mono text-[#15803D] font-semibold truncate">
+                <p className="text-xs font-mono text-[#16A34A] font-semibold truncate">
                   {t('ID Registrasi', 'Reg. ID')}: {user?.registrationId || '-'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#182230] bg-white hover:bg-[#F4F8F5] border border-[#DCE5DF] rounded-xl transition-colors shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#111827] bg-white hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[11px] transition-colors shrink-0"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>{t('Keluar', 'Sign Out')}</span>
               </button>
             </div>
 
-            <p className="text-xs text-[#5D677B] leading-relaxed">
+            <p className="text-xs text-[#6B7280] leading-relaxed">
               {t(
-                'Seluruh pencatatan produk, penjualan, pelanggan, dan keuangan tersimpan otomatis di cloud yang terhubung ke ID Registrasi ini agar bisa dibuka dari perangkat mana saja.',
-                'All products, sales, customers, and financial entries are automatically saved to the cloud under this Registration ID for multi-device access.'
+                'Data tersimpan otomatis di cloud sesuai ID Registrasi.',
+                'Data auto-syncs to cloud under this Registration ID.'
               )}
             </p>
           </div>
@@ -505,21 +504,21 @@ export const SettingsBackupPage: React.FC = () => {
           {!(isAdmin && authStatus.envAdminPasscodeSet) && (
             <form
               onSubmit={(e) => void handleChangePassword(e)}
-              className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-3.5"
+              className="bg-white border border-[#E9ECEF] rounded-[20px] p-6 space-y-3.5"
             >
-              <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#E6EBE8]">
+              <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#E9ECEF]">
                 <div className="flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-[11px] bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
                     <Lock className="w-4 h-4" />
                   </span>
-                  <h3 className="text-base font-bold text-[#182230]">
+                  <h3 className="text-base font-bold text-[#111827]">
                     {t('Ubah Password Akun', 'Change Account Password')}
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowPwFields((prev) => !prev)}
-                  className="p-1.5 text-[#5D677B] hover:text-[#182230] rounded-lg"
+                  className="p-1.5 text-[#6B7280] hover:text-[#111827] rounded-lg transition-colors"
                   title={showPwFields ? t('Sembunyikan', 'Hide') : t('Tampilkan', 'Show')}
                 >
                   {showPwFields ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -528,7 +527,7 @@ export const SettingsBackupPage: React.FC = () => {
 
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#182230] mb-1">
+                  <label className="block text-xs font-semibold text-[#111827] mb-1">
                     {t('Password Saat Ini', 'Current Password')}
                   </label>
                   <input
@@ -537,12 +536,12 @@ export const SettingsBackupPage: React.FC = () => {
                     value={currentPw}
                     onChange={(e) => setCurrentPw(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full px-3.5 py-2 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                    className="w-full px-3.5 py-2 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-[#182230] mb-1">
+                    <label className="block text-xs font-semibold text-[#111827] mb-1">
                       {t('Password Baru (Min. 8)', 'New Password (Min. 8)')}
                     </label>
                     <input
@@ -553,11 +552,11 @@ export const SettingsBackupPage: React.FC = () => {
                       value={newPw}
                       onChange={(e) => setNewPw(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full px-3.5 py-2 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                      className="w-full px-3.5 py-2 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#182230] mb-1">
+                    <label className="block text-xs font-semibold text-[#111827] mb-1">
                       {t('Konfirmasi Password Baru', 'Confirm New Password')}
                     </label>
                     <input
@@ -568,7 +567,7 @@ export const SettingsBackupPage: React.FC = () => {
                       value={confirmNewPw}
                       onChange={(e) => setConfirmNewPw(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full px-3.5 py-2 text-sm border border-[#DCE5DF] rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                      className="w-full px-3.5 py-2 text-sm border border-[#E9ECEF] rounded-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                     />
                   </div>
                 </div>
@@ -577,36 +576,36 @@ export const SettingsBackupPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={pwBusy || !currentPw || newPw.length < 8 || confirmNewPw.length < 8}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#0F3D2E] hover:bg-[#14532D] rounded-xl transition-colors disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[11px] transition-colors disabled:opacity-50"
               >
                 <KeyRound className="w-3.5 h-3.5" />
                 <span>{pwBusy ? t('Menyimpan...', 'Saving...') : t('Simpan Password Baru', 'Update Password')}</span>
               </button>
 
-              <p className="text-[11px] text-[#5D677B] leading-relaxed">
+              <p className="text-[11px] text-[#6B7280]">
                 {t(
-                  'Tip keamanan: Jika suatu saat lupa password, hubungi 081997525144 untuk melakukan Reset Password langsung pada ID Registrasi yang sama tanpa mengubah ID atau menghapus data usaha Anda. Tetap simpan Ekspor JSON berkala sebagai cadangan tambahan.',
-                  'Security tip: If you ever forget your password, contact 081997525144 to reset your password on the exact same Registration ID without changing your ID or deleting your business data. Keep periodic JSON backups for extra peace of mind.'
+                  'Lupa password? Hubungi 081997525144 untuk reset tanpa menghapus data.',
+                  'Forgot password? Contact 081997525144 to reset without losing data.'
                 )}
               </p>
             </form>
           )}
 
           {/* Status Akses & Aplikasi (PWA) */}
-          <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
-            <div className="flex items-center gap-3 pb-3 border-b border-[#E6EBE8]">
-              <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+          <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-6 space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-[#E9ECEF]">
+              <span className="w-9 h-9 rounded-[11px] bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-4 h-4" />
               </span>
-              <h3 className="text-base font-bold text-[#182230]">
+              <h3 className="text-base font-bold text-[#111827]">
                 {t('Status Registrasi & Aplikasi', 'Registration & Device App')}
               </h3>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#F8FBF9] border border-[#E6EBE8] space-y-1.5 text-xs">
+            <div className="p-3.5 rounded-[14px] bg-[#F8F9FA] border border-[#E9ECEF] space-y-1.5 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#5D677B]">{t('Status Akses', 'Access Status')}</span>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E8F8F0] text-[#15803D] font-bold">
+                <span className="text-[#6B7280]">{t('Status Akses', 'Access Status')}</span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#DCFCE7] text-[#15803D] font-bold">
                   {isAdmin
                     ? t('Admin Utama', 'Main Admin')
                     : t('ID Registrasi Aktif', 'Registration Active')}
@@ -614,8 +613,8 @@ export const SettingsBackupPage: React.FC = () => {
               </div>
               {!isAdmin && accessGrant && (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#5D677B]">{t('ID Registrasi', 'Registration ID')}</span>
-                  <span className="font-mono font-semibold text-[#182230]">
+                  <span className="text-[#6B7280]">{t('ID Registrasi', 'Registration ID')}</span>
+                  <span className="font-mono font-semibold text-[#111827]">
                     {accessGrant.registrationId}
                   </span>
                 </div>
@@ -626,9 +625,9 @@ export const SettingsBackupPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActivePage('lisensi')}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] rounded-xl transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#111827] bg-[#F1F3F5] hover:bg-[#E5E7EB] border border-[#E9ECEF] rounded-[11px] transition-colors"
               >
-                <KeyRound className="w-4 h-4" />
+                <KeyRound className="w-4 h-4 text-[#16A34A]" />
                 <span>{t('Buka Panel Nomor Registrasi', 'Open Registration IDs Panel')}</span>
               </button>
             )}
@@ -636,46 +635,46 @@ export const SettingsBackupPage: React.FC = () => {
             <PWAInstallButton variant="card" />
           </div>
 
-          <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
-            <div className="flex items-center gap-3 pb-3 border-b border-[#E6EBE8]">
-              <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+          <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-6 space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-[#E9ECEF]">
+              <span className="w-9 h-9 rounded-[11px] bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
                 <FileSpreadsheet className="w-4 h-4" />
               </span>
-              <h3 className="text-base font-bold text-[#182230]">
+              <h3 className="text-base font-bold text-[#111827]">
                 {t('Backup & Restore (JSON & XLSX)', 'Backup & Restore (JSON & XLSX)')}
               </h3>
             </div>
 
-            <p className="text-xs text-[#5D677B] leading-relaxed">
+            <p className="text-xs text-[#6B7280] leading-relaxed">
               {t(
                 'Unduh cadangan data usaha Anda dalam format JSON (.json) atau Spreadsheet (.xlsx).',
                 'Download a copy of your business data in JSON (.json) or Spreadsheet (.xlsx) format.'
               )}
             </p>
 
-            <div className="rounded-xl border border-[#DCE5DF] bg-[#F8FBF9] overflow-hidden">
+            <div className="rounded-[14px] border border-[#E9ECEF] bg-[#F8F9FA] overflow-hidden">
               <button
                 type="button"
                 onClick={() => setShowGuide((prev) => !prev)}
                 aria-expanded={showGuide}
-                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#F1F8F4] transition-colors"
+                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#F1F3F5] transition-colors"
               >
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#182230]">
-                  <BookOpen className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#111827]">
+                  <BookOpen className="w-3.5 h-3.5 text-[#16A34A] shrink-0" />
                   <span>{t('Panduan Ekspor & Impor (JSON vs XLSX)', 'Export & Import Guide (JSON vs XLSX)')}</span>
                 </span>
                 <ChevronDown
-                  className={`w-4 h-4 text-[#5D677B] transition-transform duration-200 shrink-0 ${
+                  className={`w-4 h-4 text-[#6B7280] transition-transform duration-200 shrink-0 ${
                     showGuide ? 'rotate-180' : 'rotate-0'
                   }`}
                 />
               </button>
 
               {showGuide && (
-                <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[#DCE5DF] space-y-2.5 text-xs bg-white">
+                <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[#E9ECEF] space-y-2.5 text-xs bg-white">
                   <div className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0 mt-0.5" />
-                    <p className="text-[#182230] leading-relaxed">
+                    <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                    <p className="text-[#111827] leading-relaxed">
                       <strong>{t('Ekspor JSON (.json):', 'Export JSON (.json):')}</strong>{' '}
                       {t(
                         'Cadangan lengkap yang dapat diimpor kembali di akun ini maupun dipindahkan ke ID Registrasi UsahaKu lainnya.',
@@ -685,16 +684,16 @@ export const SettingsBackupPage: React.FC = () => {
                   </div>
                   <div className="flex items-start gap-2">
                     <XCircle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
-                    <p className="text-[#5D677B] leading-relaxed">
-                      <strong className="text-[#182230]">{t('Ekspor XLSX (.xlsx):', 'Export XLSX (.xlsx):')}</strong>{' '}
+                    <p className="text-[#6B7280] leading-relaxed">
+                      <strong className="text-[#111827]">{t('Ekspor XLSX (.xlsx):', 'Export XLSX (.xlsx):')}</strong>{' '}
                       {t(
                         'Khusus untuk dibaca atau dicetak di Excel/Google Sheets dan tidak dapat diimpor ke aplikasi.',
                         'For reading or printing in Excel/Google Sheets only and cannot be imported back into the app.'
                       )}
                     </p>
                   </div>
-                  <div className="pt-2 border-t border-[#E6EBE8] text-[#5D677B] space-y-1">
-                    <p className="font-semibold text-[#182230]">
+                  <div className="pt-2 border-t border-[#E9ECEF] text-[#6B7280] space-y-1">
+                    <p className="font-semibold text-[#111827]">
                       {t('Cara Pindah Akun / Restore:', 'How to Migrate Account / Restore:')}
                     </p>
                     <p>
@@ -714,16 +713,16 @@ export const SettingsBackupPage: React.FC = () => {
               )}
             </div>
 
-            <div className="text-xs text-[#5D677B] py-3 border-y border-[#E6EBE8] space-y-1.5">
+            <div className="text-xs text-[#6B7280] py-3 border-y border-[#E9ECEF] space-y-1.5">
               <p className="flex justify-between gap-2">
                 <span>{t('Terakhir diperbarui', 'Last updated')}</span>
-                <span className="font-mono text-[#182230] font-medium">
+                <span className="font-mono text-[#111827] font-medium">
                   {formatDateTimeID(data.lastUpdated)}
                 </span>
               </p>
               <p className="flex justify-between gap-2">
                 <span>{t('Ringkasan data', 'Data summary')}</span>
-                <span className="font-mono text-[#182230] font-medium">
+                <span className="font-mono text-[#111827] font-medium">
                   {data.products.length} {t('produk', 'products')} · {data.sales.length} {t('penjualan', 'sales')} ·{' '}
                   {data.customers.length} {t('pelanggan', 'customers')}
                 </span>
@@ -734,16 +733,16 @@ export const SettingsBackupPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleExportJson}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-sm font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] border border-[#15803D]/20 rounded-xl transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-sm font-semibold text-[#111827] bg-white hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[11px] transition-colors"
               >
-                <FileJson className="w-4 h-4" />
+                <FileJson className="w-4 h-4 text-[#16A34A]" />
                 <span>{t('Ekspor JSON', 'Export JSON')}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleExportSpreadsheet}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[11px] transition-colors"
               >
                 <Download className="w-4 h-4" />
                 <span>{t('Ekspor XLSX', 'Export XLSX')}</span>
@@ -759,25 +758,25 @@ export const SettingsBackupPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-sm font-semibold text-[#111827] bg-white border border-[#E9ECEF] hover:bg-[#F1F3F5] rounded-[11px] transition-colors"
               >
-                <Upload className="w-4 h-4 text-[#15803D]" />
+                <Upload className="w-4 h-4 text-[#16A34A]" />
                 <span>{t('Impor JSON', 'Import JSON')}</span>
               </button>
             </div>
           </div>
 
           {/* Manajemen Data */}
-          <div className="bg-white border border-[#E6EBE8] rounded-2xl p-6 shadow-[0_2px_10px_rgba(15,61,46,0.035)] space-y-4">
-            <div className="flex items-center gap-3 pb-3 border-b border-[#E6EBE8]">
-              <span className="w-9 h-9 rounded-xl bg-[#FEF2F2] text-[#EF5350] flex items-center justify-center shrink-0">
+          <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-6 space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-[#E9ECEF]">
+              <span className="w-9 h-9 rounded-[11px] bg-[#FEE2E2] text-[#EF4444] flex items-center justify-center shrink-0">
                 <ShieldAlert className="w-4 h-4" />
               </span>
-              <h3 className="text-base font-bold text-[#182230]">
+              <h3 className="text-base font-bold text-[#111827]">
                 {t('Pengaturan Data', 'Data Management')}
               </h3>
             </div>
-            <p className="text-xs text-[#5D677B] leading-relaxed">
+            <p className="text-xs text-[#6B7280] leading-relaxed">
               {t(
                 'Gunakan opsi di bawah ini jika Anda ingin memulai ulang pencatatan usaha dari awal.',
                 'Use the option below if you want to wipe your business records and start fresh.'
@@ -787,7 +786,7 @@ export const SettingsBackupPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setConfirmClear(true)}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#DC2626] bg-white border border-[#FECACA] hover:bg-[#FEF2F2] rounded-xl transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#EF4444] bg-white border border-[#FECACA] hover:bg-[#FEE2E2] rounded-[11px] transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
                 <span>{t('Kosongkan Semua Data Transaksi', 'Clear All Transaction Data')}</span>

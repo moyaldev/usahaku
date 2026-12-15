@@ -7,31 +7,31 @@
   --font-mono: "Poppins", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-poppins: "Poppins", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
-  --color-primary: #15803D;
-  --color-primary-hover: #166534;
-  --color-deep-navy: #0F3D2E;
-  --color-soft-indigo: #E8F8F0;
-  --color-mint-green: #DDF7EC;
-  --color-on-mint: #0E5A3C;
-  --color-emerald-accent: #16A34A;
-  --color-warm-cream: #FAF9F6;
-  --color-canvas: #F7F8FC;
-  --color-surface-subtle: #F2F4FA;
-  --color-ink: #182230;
-  --color-ink-secondary: #5D677B;
-  --color-hairline: #E8EBF2;
+  --color-primary: #111827;
+  --color-primary-hover: #1F2937;
+  --color-deep-navy: #0F1711;
+  --color-soft-indigo: #D7E6D9;
+  --color-mint-green: #DCFCE7;
+  --color-on-mint: #15803D;
+  --color-emerald-accent: #22C55E;
+  --color-warm-cream: #F8F9FA;
+  --color-canvas: #F8F9FA;
+  --color-surface-subtle: #F1F3F5;
+  --color-ink: #111827;
+  --color-ink-secondary: #6B7280;
+  --color-hairline: #E9ECEF;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: #182230;
-    background-color: #F7F8FC;
+    color: #111827;
+    background-color: #0F1711;
   }
 
   html.dark {
     color: #E6EDF5;
-    background-color: #0B1117;
+    background-color: #080D0A;
     color-scheme: dark;
   }
 
@@ -46,27 +46,58 @@
 
 /* Comprehensive Dark Theme Surface, Border & Text Overrides */
 html.dark body {
-  background-color: #0B1117;
+  background-color: #080D0A;
   color: #E6EDF5;
 }
 
+html.dark .bg-\[\#F8F9FA\],
+html.dark .bg-\[\#F6FAF8\],
 html.dark .bg-\[\#F7F8FC\],
 html.dark .bg-\[\#FAF9F6\] {
-  background-color: #0B1117;
+  background-color: #0E1511;
+}
+
+html.dark .bg-\[\#F8F9FA\]\/90,
+html.dark .bg-\[\#F6FAF8\]\/90 {
+  background-color: rgba(14, 21, 17, 0.92);
 }
 
 html.dark .bg-white {
-  background-color: #131B24;
+  background-color: #141D17;
 }
 
 html.dark .bg-white\/95 {
-  background-color: rgba(17, 25, 34, 0.95);
+  background-color: rgba(20, 29, 23, 0.96);
+}
+
+html.dark .bg-white\/90 {
+  background-color: rgba(14, 21, 17, 0.92);
 }
 
 html.dark .bg-white\/80 {
-  background-color: rgba(19, 27, 36, 0.85);
+  background-color: rgba(20, 29, 23, 0.85);
 }
 
+html.dark .bg-\[\#D7E6D9\] {
+  background-color: #1A2B1F;
+  color: #E6EDF5;
+}
+
+html.dark .bg-\[\#0E1610\],
+html.dark .bg-\[\#0F1711\],
+html.dark .bg-\[\#0F1811\] {
+  background-color: #0E1610;
+  border-color: #26382B;
+}
+
+html.dark .bg-white\/45 {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+html.dark .bg-\[\#F1F3F5\],
+html.dark .bg-\[\#EFF4F1\],
+html.dark .bg-\[\#ECF3F0\],
+html.dark .bg-\[\#EDF3F0\],
 html.dark .bg-\[\#F8FBF9\],
 html.dark .bg-\[\#F4F8F5\],
 html.dark .bg-\[\#F2F4FA\],
@@ -76,9 +107,10 @@ html.dark .bg-\[\#F6F9F7\],
 html.dark .bg-\[\#FAFDFB\],
 html.dark .bg-slate-50,
 html.dark .bg-slate-100 {
-  background-color: #19232F;
+  background-color: #1A261E;
 }
 
+html.dark .bg-\[\#E3F5EB\],
 html.dark .bg-\[\#E8F8F0\],
 html.dark .bg-\[\#E8F8F0\]\/80,
 html.dark .bg-\[\#E8F8F0\]\/70,
@@ -86,21 +118,30 @@ html.dark .bg-\[\#DDF7EC\],
 html.dark .bg-\[\#E6F4F1\],
 html.dark .bg-\[\#D4F3E4\],
 html.dark .bg-\[\#D1FAE5\],
+html.dark .bg-\[\#DCFCE7\],
 html.dark .bg-\[\#D1FAE5\]\/55 {
-  background-color: rgba(21, 128, 61, 0.22);
+  background-color: rgba(34, 197, 94, 0.18);
 }
 
 html.dark .bg-\[\#FEF5E7\],
+html.dark .bg-\[\#FEF3C7\],
 html.dark .bg-\[\#FFFBEB\],
 html.dark .bg-\[\#FFFBEB\]\/60 {
-  background-color: rgba(217, 119, 6, 0.16);
+  background-color: rgba(245, 158, 11, 0.16);
 }
 
+html.dark .bg-\[\#FCEAE6\],
 html.dark .bg-\[\#FDECEC\],
 html.dark .bg-\[\#FEF2F2\] {
   background-color: rgba(239, 68, 68, 0.16);
 }
 
+html.dark .hover\:bg-\[\#F1F3F5\]:hover,
+html.dark .hover\:bg-\[\#F8F9FA\]:hover,
+html.dark .hover\:bg-\[\#E5E7EB\]:hover,
+html.dark .hover\:bg-\[\#EFF4F1\]:hover,
+html.dark .hover\:bg-\[\#ECF3F0\]:hover,
+html.dark .hover\:bg-\[\#E3ECE7\]:hover,
 html.dark .hover\:bg-\[\#F7F8FC\]:hover,
 html.dark .hover\:bg-\[\#F8FBF9\]:hover,
 html.dark .hover\:bg-\[\#F4F8F5\]:hover,
@@ -108,18 +149,19 @@ html.dark .hover\:bg-\[\#F2F4FA\]:hover,
 html.dark .hover\:bg-\[\#F1F8F4\]:hover,
 html.dark .hover\:bg-slate-100:hover,
 html.dark .hover\:bg-white:hover {
-  background-color: #1F2C3B;
+  background-color: #213026;
 }
 
 html.dark .hover\:bg-\[\#E8F8F0\]:hover,
 html.dark .hover\:bg-\[\#D4F3E4\]:hover,
-html.dark .hover\:bg-\[\#D1FAE5\]:hover {
-  background-color: rgba(21, 128, 61, 0.3);
+html.dark .hover\:bg-\[\#D1FAE5\]:hover,
+html.dark .hover\:bg-\[\#DCFCE7\]:hover {
+  background-color: rgba(34, 197, 94, 0.28);
 }
 
 html.dark .hover\:bg-amber-50:hover,
 html.dark .hover\:bg-\[\#FDE68A\]\/50:hover {
-  background-color: rgba(217, 119, 6, 0.24);
+  background-color: rgba(245, 158, 11, 0.24);
 }
 
 html.dark .hover\:bg-\[\#FDECEC\]:hover,
@@ -128,28 +170,34 @@ html.dark .hover\:bg-red-100:hover {
   background-color: rgba(239, 68, 68, 0.25);
 }
 
+html.dark .border-\[\#E9ECEF\],
+html.dark .border-\[\#F1F3F5\],
+html.dark .border-\[\#EBF1EE\],
 html.dark .border-\[\#E8EBF2\],
 html.dark .border-\[\#E6EBE8\],
 html.dark .border-\[\#DCE5DF\],
 html.dark .border-\[\#F0F4F1\],
 html.dark .border-\[\#D0DFD5\],
 html.dark .border-\[\#CBD5E1\] {
-  border-color: #243241;
+  border-color: #233228;
 }
 
 html.dark .hover\:border-\[\#D0DFD5\]:hover,
 html.dark .hover\:border-slate-300:hover {
-  border-color: #34475B;
+  border-color: #344A3C;
 }
 
 html.dark .border-\[\#BBF7D0\],
 html.dark .border-\[\#D1FAE5\] {
-  border-color: rgba(21, 128, 61, 0.45);
+  border-color: rgba(34, 197, 94, 0.4);
 }
 
+html.dark .divide-\[\#E9ECEF\] > :not(:last-child),
+html.dark .divide-\[\#F1F3F5\] > :not(:last-child),
+html.dark .divide-\[\#EBF1EE\] > :not(:last-child),
 html.dark .divide-\[\#E8EBF2\] > :not(:last-child),
 html.dark .divide-\[\#E6EBE8\] > :not(:last-child) {
-  border-color: #243241;
+  border-color: #233228;
 }
 
 html.dark .border-\[\#FDE68A\],
@@ -162,22 +210,30 @@ html.dark .border-\[\#F8CACA\] {
   border-color: rgba(239, 68, 68, 0.4);
 }
 
+html.dark .text-\[\#111827\],
 html.dark .text-\[\#182230\] {
-  color: #E6EDF5;
+  color: #F1F5F2;
 }
 
-html.dark .text-\[\#0F3D2E\] {
-  color: #6EE7B7;
+html.dark .text-\[\#0F3D2E\],
+html.dark .text-\[\#2E6F5B\] {
+  color: #4ADE80;
 }
 
-html.dark .text-\[\#5D677B\] {
-  color: #94A3B8;
+html.dark .text-\[\#6B7280\],
+html.dark .text-\[\#5D677B\],
+html.dark .text-\[\#687684\] {
+  color: #9CA3AF;
 }
 
 html.dark .text-\[\#15803D\],
+html.dark .text-\[\#16A34A\],
+html.dark .text-\[\#3F7D69\],
+html.dark .text-\[\#427A68\],
+html.dark .text-\[\#1D7A4E\],
 html.dark .text-\[\#0E5A3C\],
 html.dark .text-\[\#0F766E\] {
-  color: #34D399;
+  color: #4ADE80;
 }
 
 html.dark .text-\[\#16A36A\] {
@@ -194,45 +250,58 @@ html.dark .hover\:text-amber-700:hover {
 
 html.dark .text-\[\#DC2626\],
 html.dark .text-\[\#B91C1C\],
+html.dark .text-\[\#C25943\],
 html.dark .text-\[\#EF5350\] {
   color: #F87171;
 }
 
+html.dark .hover\:text-\[\#111827\]:hover,
 html.dark .hover\:text-\[\#182230\]:hover {
-  color: #F8FAFC;
+  color: #FFFFFF;
 }
 
-html.dark .bg-white.text-\[\#0F3D2E\] {
-  background-color: #15803D;
-  color: #FFFFFF;
+html.dark .bg-\[\#111827\] {
+  background-color: #22C55E;
+  color: #07120A;
+}
+
+html.dark .hover\:bg-\[\#1F2937\]:hover {
+  background-color: #16A34A;
+}
+
+html.dark .bg-white.text-\[\#0F3D2E\],
+html.dark .bg-white.text-\[\#2E6F5B\],
+html.dark .bg-white.text-\[\#15803D\] {
+  background-color: #22C55E;
+  color: #07120A;
 }
 
 html.dark input:not([type="checkbox"]):not([type="radio"]),
 html.dark select,
 html.dark textarea {
-  background-color: #0F161F;
+  background-color: #0D1410;
   color: #E6EDF5;
-  border-color: #263545;
+  border-color: #253429;
 }
 
 html.dark input:read-only {
-  background-color: #19232F;
-  color: #94A3B8;
+  background-color: #18231C;
+  color: #9CA3AF;
 }
 
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-  color: #64748B;
+  color: #6B7280;
 }
 
 html.dark .sidebar-scroll::-webkit-scrollbar-thumb,
 html.dark ::-webkit-scrollbar-thumb {
-  background: #2E3E50;
+  background: #2C3D31;
 }
 
 html.dark .sidebar-scroll::-webkit-scrollbar-thumb:hover,
 html.dark ::-webkit-scrollbar-thumb:hover {
-  background: #3F536B;
+  background: #3D5444;
 }
 
 .tabular-nums {
@@ -241,8 +310,8 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 
 .sidebar-scroll::-webkit-scrollbar,
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 .sidebar-scroll::-webkit-scrollbar-track,
@@ -252,13 +321,13 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 
 .sidebar-scroll::-webkit-scrollbar-thumb,
 ::-webkit-scrollbar-thumb {
-  background: #D5DCE8;
+  background: rgba(148, 163, 184, 0.35);
   border-radius: 999px;
 }
 
 .sidebar-scroll::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:hover {
-  background: #B8C2D4;
+  background: rgba(148, 163, 184, 0.55);
 }
 
 @keyframes modalEnter {

@@ -271,17 +271,11 @@ export const ReportsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-[#182230]">
-            {t('Laporan & Analisis Usaha', 'Business Reports & Analytics')}
+          <h2 className="text-xl font-bold text-[#111827] tracking-tight">
+            {t('Laporan & Ekspor', 'Reports & Export')}
           </h2>
-          <p className="text-sm text-[#5D677B] mt-0.5">
-            {t(
-              'Evaluasi penjualan, laba, pengeluaran, dan performa produk serta kelola ekspor/impor data usaha.',
-              'Review sales, profit, expenses, and product performance, plus export or import your business data.'
-            )}
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -294,15 +288,15 @@ export const ReportsPage: React.FC = () => {
           <button
             type="button"
             onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-[#15803D] bg-[#E8F8F0] hover:bg-[#D4F3E4] border border-[#15803D]/20 rounded-xl transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-[#111827] bg-white hover:bg-[#F1F3F5] border border-[#E9ECEF] rounded-[12px] transition-colors whitespace-nowrap shrink-0"
           >
-            <FileJson className="w-4 h-4" />
+            <FileJson className="w-4 h-4 text-[#16A34A]" />
             <span>{t('Ekspor JSON', 'Export JSON')}</span>
           </button>
           <button
             type="button"
             onClick={handleExportFullSpreadsheet}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[#15803D] hover:bg-[#166534] rounded-xl shadow-[0_4px_12px_rgba(21,128,61,0.2)] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[#111827] hover:bg-[#1F2937] rounded-[12px] transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-4 h-4" />
             <span>{t('Ekspor XLSX', 'Export XLSX')}</span>
@@ -310,9 +304,9 @@ export const ReportsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-[#182230] bg-white border border-[#DCE5DF] hover:bg-[#F4F8F5] rounded-xl transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-[#111827] bg-white border border-[#E9ECEF] hover:bg-[#F1F3F5] rounded-[12px] transition-colors whitespace-nowrap shrink-0"
           >
-            <Upload className="w-4 h-4 text-[#15803D]" />
+            <Upload className="w-4 h-4 text-[#16A34A]" />
             <span>{t('Impor JSON', 'Import JSON')}</span>
           </button>
         </div>
@@ -328,15 +322,15 @@ export const ReportsPage: React.FC = () => {
         countLabel={t('Buka panduan', 'View guide')}
         tone="success"
         defaultOpen={false}
-        icon={<BookOpen className="w-4 h-4 text-[#15803D]" />}
+        icon={<BookOpen className="w-4 h-4 text-[#16A34A]" />}
       >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-3">
-          <div className="p-3.5 rounded-xl bg-[#F8FBF9] border border-[#DCE5DF] space-y-1.5">
-            <div className="flex items-center gap-1.5 font-bold text-[#182230]">
-              <CheckCircle2 className="w-4 h-4 text-[#15803D] shrink-0" />
+          <div className="p-3.5 rounded-[14px] bg-[#F8F9FA] border border-[#E9ECEF] space-y-1.5">
+            <div className="flex items-center gap-1.5 font-bold text-[#111827]">
+              <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0" />
               <span>{t('1. Ekspor JSON (.json)', '1. Export JSON (.json)')}</span>
             </div>
-            <p className="text-[#5D677B] leading-relaxed">
+            <p className="text-[#6B7280] leading-relaxed">
               {t(
                 'Mengunduh seluruh data usaha (produk, penjualan, pelanggan, pemasok, keuangan, dan profil). File .json dapat diimpor kembali ke akun ini atau dipindahkan ke akun UsahaKu lain.',
                 'Downloads all business data (products, sales, customers, suppliers, finance, and profile). A .json file can be re-imported here or transferred to another UsahaKu account.'
@@ -344,12 +338,12 @@ export const ReportsPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-[#FFFBEB]/60 border border-[#FDE68A] space-y-1.5">
-            <div className="flex items-center gap-1.5 font-bold text-[#182230]">
+          <div className="p-3.5 rounded-[14px] bg-[#FEF5E7]/70 border border-[#FDE68A] space-y-1.5">
+            <div className="flex items-center gap-1.5 font-bold text-[#111827]">
               <XCircle className="w-4 h-4 text-[#D97706] shrink-0" />
               <span>{t('2. Ekspor XLSX (.xlsx)', '2. Export XLSX (.xlsx)')}</span>
             </div>
-            <p className="text-[#5D677B] leading-relaxed">
+            <p className="text-[#6B7280] leading-relaxed">
               {t(
                 'Mengunduh laporan periode dalam bentuk tabel Excel (Ringkasan, Penjualan, Produk, Pengeluaran) untuk arsip atau cetak. File .xlsx tidak dapat diimpor kembali ke aplikasi.',
                 'Downloads period reports as Excel sheets (Summary, Sales, Products, Expenses) for archiving or printing. .xlsx files cannot be imported back into the app.'
@@ -357,12 +351,12 @@ export const ReportsPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-[#F8FBF9] border border-[#DCE5DF] space-y-1.5">
-            <div className="flex items-center gap-1.5 font-bold text-[#182230]">
-              <Upload className="w-4 h-4 text-[#15803D] shrink-0" />
+          <div className="p-3.5 rounded-[14px] bg-[#F8F9FA] border border-[#E9ECEF] space-y-1.5">
+            <div className="flex items-center gap-1.5 font-bold text-[#111827]">
+              <Upload className="w-4 h-4 text-[#16A34A] shrink-0" />
               <span>{t('3. Cara Impor JSON', '3. How to Import JSON')}</span>
             </div>
-            <p className="text-[#5D677B] leading-relaxed">
+            <p className="text-[#6B7280] leading-relaxed">
               {t(
                 'Masuk ke akun tujuan, klik tombol Impor JSON, lalu pilih file .json hasil Ekspor JSON. Data di akun tujuan akan otomatis diperbarui sesuai isi file backup.',
                 'Sign in to the target account, click Import JSON, and pick the exported .json file. Data in the target account will automatically update.'
@@ -373,9 +367,9 @@ export const ReportsPage: React.FC = () => {
       </CollapsibleCard>
 
       {/* Filter Tanggal */}
-      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-4 shadow-[0_2px_10px_rgba(15,61,46,0.035)] flex flex-col sm:flex-row sm:items-center gap-4">
+      <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-4 flex flex-col sm:flex-row sm:items-center gap-4">
         <div className="flex items-center gap-2">
-          <label className="text-xs font-semibold text-[#5D677B] whitespace-nowrap">
+          <label className="text-xs font-semibold text-[#6B7280] whitespace-nowrap">
             {t('Dari Tanggal', 'From Date')}
           </label>
           <SmartDateInput
@@ -386,7 +380,7 @@ export const ReportsPage: React.FC = () => {
           />
         </div>
         <div className="flex items-center gap-2">
-          <label className="text-xs font-semibold text-[#5D677B] whitespace-nowrap">
+          <label className="text-xs font-semibold text-[#6B7280] whitespace-nowrap">
             {t('Sampai Tanggal', 'To Date')}
           </label>
           <SmartDateInput
@@ -400,35 +394,35 @@ export const ReportsPage: React.FC = () => {
 
       {/* Ringkasan Periode */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
+        <div className="bg-[#0E1610] text-white border border-[#0E1610] rounded-[20px] p-5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#5D677B]">
+            <p className="text-xs font-medium text-white/65">
               {t('Laporan Penjualan', 'Sales Report')}
             </p>
-            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#15803D] flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-[11px] bg-[#19281D] text-[#22C55E] flex items-center justify-center shrink-0">
               <ShoppingBag className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-white tracking-tight mt-2.5">
             {formatIDR(summary.totalPenjualan)}
           </p>
-          <p className="text-xs text-[#5D677B] mt-1.5 pt-2 border-t border-[#E6EBE8]">
+          <p className="text-xs text-white/65 mt-2 pt-2 border-t border-white/10">
             {summary.jumlahTransaksi} {t('transaksi', 'sales')} · {summary.totalUnitTerjual} {t('unit', 'units')}
           </p>
         </div>
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#5D677B]">
+            <p className="text-xs font-medium text-[#6B7280]">
               {t('Laporan Keuntungan Kotor', 'Gross Profit Report')}
             </p>
-            <span className="w-9 h-9 rounded-xl bg-[#E8F8F0] text-[#16A36A] flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-[11px] bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
               <TrendingUp className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#16A36A] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#16A34A] tracking-tight mt-2.5">
             {formatIDR(summary.totalKeuntungan)}
           </p>
-          <p className="text-xs text-[#5D677B] mt-1.5 pt-2 border-t border-[#E6EBE8]">
+          <p className="text-xs text-[#6B7280] mt-2 pt-2 border-t border-[#F1F3F5]">
             {t('Margin', 'Margin')}:{' '}
             {summary.totalPenjualan > 0
               ? Math.round((summary.totalKeuntungan / summary.totalPenjualan) * 100)
@@ -436,47 +430,47 @@ export const ReportsPage: React.FC = () => {
             %
           </p>
         </div>
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#5D677B]">
+            <p className="text-xs font-medium text-[#6B7280]">
               {t('Laporan Pengeluaran', 'Expenses Report')}
             </p>
-            <span className="w-9 h-9 rounded-xl bg-[#FEF2F2] text-[#EF5350] flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-[11px] bg-[#FEE2E2] text-[#EF4444] flex items-center justify-center shrink-0">
               <TrendingDown className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#EF5350] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#EF4444] tracking-tight mt-2.5">
             {formatIDR(summary.totalPengeluaran)}
           </p>
-          <p className="text-xs text-[#5D677B] mt-1.5 pt-2 border-t border-[#E6EBE8]">
+          <p className="text-xs text-[#6B7280] mt-2 pt-2 border-t border-[#F1F3F5]">
             {filteredExpenses.length} {t('catatan pengeluaran', 'expense entries')}
           </p>
         </div>
-        <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)] hover:shadow-[0_6px_18px_rgba(15,61,46,0.06)] hover:border-[#D0DFD5] transition-all">
+        <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[#5D677B]">
+            <p className="text-xs font-medium text-[#6B7280]">
               {t('Rata-rata Nilai Transaksi', 'Average Order Value')}
             </p>
-            <span className="w-9 h-9 rounded-xl bg-[#F4F8F5] text-[#0F3D2E] flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-[11px] bg-[#F1F3F5] text-[#111827] flex items-center justify-center shrink-0">
               <Receipt className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-xl font-bold font-mono tabular-nums text-[#182230] mt-2">
+          <p className="text-2xl font-bold font-mono tabular-nums text-[#111827] tracking-tight mt-2.5">
             {formatIDR(
               summary.jumlahTransaksi > 0
                 ? summary.totalPenjualan / summary.jumlahTransaksi
                 : 0
             )}
           </p>
-          <p className="text-xs text-[#5D677B] mt-1.5 pt-2 border-t border-[#E6EBE8]">
+          <p className="text-xs text-[#6B7280] mt-2 pt-2 border-t border-[#F1F3F5]">
             {t('Per struk selesai', 'Per completed receipt')}
           </p>
         </div>
       </div>
 
       {/* Grafik Perkembangan Usaha */}
-      <div className="bg-white border border-[#E6EBE8] rounded-2xl p-5 shadow-[0_2px_10px_rgba(15,61,46,0.035)]">
-        <h3 className="text-base font-bold text-[#182230] pb-4 border-b border-[#E6EBE8]">
+      <div className="bg-white border border-[#E9ECEF] rounded-[20px] p-5">
+        <h3 className="text-base font-bold text-[#111827] pb-4 border-b border-[#E9ECEF]">
           {t('Grafik Perkembangan Usaha', 'Business Performance Trend')} ({formatDateID(startDate)} – {formatDateID(endDate)})
         </h3>
         <div className="pt-4">
@@ -510,35 +504,35 @@ export const ReportsPage: React.FC = () => {
           countLabel={`${productPerformance.topSelling.length} ${t('produk', 'items')}`}
           tone="success"
           defaultOpen
-          icon={<Award className="w-4 h-4 text-[#15803D]" />}
+          icon={<Award className="w-4 h-4 text-[#16A34A]" />}
         >
           {productPerformance.topSelling.length === 0 ? (
-            <p className="py-5 text-sm text-[#5D677B] text-center">
+            <p className="py-5 text-sm text-[#6B7280] text-center">
               {t('Belum ada penjualan produk pada periode ini.', 'No product sales in this period.')}
             </p>
           ) : (
-            <ul className="divide-y divide-[#E6EBE8]">
+            <ul className="divide-y divide-[#F1F3F5]">
               {productPerformance.topSelling.slice(0, 6).map((p, idx) => (
                 <li
                   key={p.id}
-                  className="py-3 flex items-center justify-between gap-3 text-sm hover:bg-[#F8FBF9] -mx-2 px-2 rounded-xl transition-colors"
+                  className="py-3 flex items-center justify-between gap-3 text-sm hover:bg-[#F8F9FA] -mx-2 px-2 rounded-xl transition-colors"
                 >
                   <div className="min-w-0 flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-lg bg-[#E8F8F0] text-[#15803D] text-xs font-mono font-bold flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-lg bg-[#DCFCE7] text-[#15803D] text-xs font-mono font-bold flex items-center justify-center shrink-0">
                       {idx + 1}
                     </span>
                     <div className="min-w-0">
-                      <p className="font-semibold text-[#182230] truncate">{p.nama}</p>
-                      <p className="text-xs text-[#5D677B] mt-0.5">
-                        <span className="font-mono font-medium text-[#182230]">{p.qty}</span>{' '}
+                      <p className="font-semibold text-[#111827] truncate">{p.nama}</p>
+                      <p className="text-xs text-[#6B7280] mt-0.5">
+                        <span className="font-mono font-medium text-[#111827]">{p.qty}</span>{' '}
                         {t('terjual', 'sold')} · {t('Omzet', 'Revenue')}{' '}
                         <span className="font-mono">{formatIDR(p.omzet)}</span>
                       </p>
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="text-xs text-[#5D677B]">{t('Laba', 'Profit')}</p>
-                    <p className="font-mono tabular-nums font-bold text-[#16A36A]">
+                    <p className="text-xs text-[#6B7280]">{t('Laba', 'Profit')}</p>
+                    <p className="font-mono tabular-nums font-bold text-[#16A34A]">
                       {formatIDR(p.profit)}
                     </p>
                   </div>
@@ -560,28 +554,28 @@ export const ReportsPage: React.FC = () => {
           icon={<AlertCircle className="w-4 h-4 text-[#D97706]" />}
         >
           {productPerformance.lowPerforming.length === 0 ? (
-            <p className="py-5 text-sm text-[#5D677B] text-center">
+            <p className="py-5 text-sm text-[#6B7280] text-center">
               {t('Belum ada produk di katalog.', 'No products in catalog yet.')}
             </p>
           ) : (
-            <ul className="divide-y divide-[#E6EBE8]">
+            <ul className="divide-y divide-[#F1F3F5]">
               {productPerformance.lowPerforming.slice(0, 6).map((p) => (
                 <li
                   key={p.id}
-                  className="py-3 flex items-center justify-between gap-3 text-sm hover:bg-[#F8FBF9] -mx-2 px-2 rounded-xl transition-colors"
+                  className="py-3 flex items-center justify-between gap-3 text-sm hover:bg-[#F8F9FA] -mx-2 px-2 rounded-xl transition-colors"
                 >
                   <div className="min-w-0">
-                    <p className="font-semibold text-[#182230] truncate">{p.nama}</p>
-                    <p className="text-xs text-[#5D677B] mt-0.5">
+                    <p className="font-semibold text-[#111827] truncate">{p.nama}</p>
+                    <p className="text-xs text-[#6B7280] mt-0.5">
                       {t('Terjual', 'Sold')}{' '}
-                      <span className="font-mono font-semibold text-[#B45309]">{p.qty}</span> ·{' '}
+                      <span className="font-mono font-semibold text-[#D97706]">{p.qty}</span> ·{' '}
                       {t('Sisa stok', 'Remaining')}{' '}
-                      <span className="font-mono font-medium text-[#182230]">{p.stok}</span>
+                      <span className="font-mono font-medium text-[#111827]">{p.stok}</span>
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="text-xs text-[#5D677B]">{t('Omzet', 'Revenue')}</p>
-                    <p className="font-mono tabular-nums font-semibold text-[#182230]">
+                    <p className="text-xs text-[#6B7280]">{t('Omzet', 'Revenue')}</p>
+                    <p className="font-mono tabular-nums font-semibold text-[#111827]">
                       {formatIDR(p.omzet)}
                     </p>
                   </div>

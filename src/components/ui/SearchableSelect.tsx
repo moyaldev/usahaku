@@ -248,18 +248,18 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
         onClick={() => {
           if (!disabled) setOpen((prev) => !prev);
         }}
-        className={`w-full flex items-center justify-between border border-[#DCE5DF] bg-white text-left transition-all focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] hover:border-[#15803D]/55 disabled:opacity-50 disabled:cursor-not-allowed ${sizeClasses} ${buttonClassName}`}
+        className={`w-full flex items-center justify-between border border-[#E9ECEF] bg-white text-left transition-all focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A] hover:border-[#16A34A]/55 disabled:opacity-50 disabled:cursor-not-allowed ${sizeClasses} ${buttonClassName}`}
       >
         <span
           className={`truncate ${
-            selectedOption ? 'text-[#182230]' : 'text-[#5D677B]'
+            selectedOption ? 'text-[#111827]' : 'text-[#6B7280]'
           }`}
         >
           {selectedOption ? selectedOption.label : resolvedPlaceholder}
         </span>
         <ChevronDown
-          className={`w-4 h-4 text-[#5D677B] shrink-0 transition-transform duration-150 ${
-            open ? 'rotate-180 text-[#15803D]' : ''
+          className={`w-4 h-4 text-[#6B7280] shrink-0 transition-transform duration-150 ${
+            open ? 'rotate-180 text-[#16A34A]' : ''
           }`}
         />
       </button>
@@ -278,12 +278,12 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
               left: `${coords.left}px`,
               width: `${coords.width}px`,
             }}
-            className="z-[110] bg-white border border-[#DCE5DF] rounded-2xl shadow-[0_20px_48px_-10px_rgba(15,61,46,0.22)] overflow-hidden animate-modal-in"
+            className="z-[110] bg-white border border-[#E9ECEF] rounded-[18px] shadow-[0_20px_48px_-10px_rgba(15,23,17,0.22)] overflow-hidden animate-modal-in"
           >
             {/* Search Box di Bagian Atas Kotak Dropdown */}
-            <div className="p-2 bg-[#F8FBF9] border-b border-[#E6EBE8]">
+            <div className="p-2 bg-[#F8F9FA] border-b border-[#E9ECEF]">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#5D677B] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[#6B7280] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   ref={searchInputRef}
                   type="text"
@@ -295,7 +295,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                   onKeyDown={handleSearchKeyDown}
                   placeholder={resolvedSearchPlaceholder}
                   aria-label={resolvedSearchPlaceholder}
-                  className="w-full pl-8 pr-7 py-1.5 text-xs border border-[#DCE5DF] rounded-xl bg-white text-[#182230] placeholder:text-[#5D677B]/75 focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
+                  className="w-full pl-8 pr-7 py-1.5 text-xs border border-[#E9ECEF] rounded-[10px] bg-white text-[#111827] placeholder:text-[#6B7280]/75 focus:outline-none focus:ring-2 focus:ring-[#22C55E]/20 focus:border-[#16A34A]"
                 />
                 {query && (
                   <button
@@ -306,7 +306,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                       searchInputRef.current?.focus();
                     }}
                     aria-label={t('Hapus kata kunci pencarian', 'Clear search query')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5D677B] hover:text-[#182230]"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#111827]"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -321,7 +321,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
               className="overflow-y-auto p-1.5 space-y-0.5"
             >
               {filteredOptions.length === 0 ? (
-                <p className="px-3 py-4 text-xs text-center text-[#5D677B]">
+                <p className="px-3 py-4 text-xs text-center text-[#6B7280]">
                   {resolvedEmptyText}
                 </p>
               ) : (
@@ -338,12 +338,12 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                       data-option-index={idx}
                       onMouseEnter={() => setHighlightedIdx(idx)}
                       onClick={() => handleSelect(opt)}
-                      className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left rounded-xl transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+                      className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 text-left rounded-[10px] transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
                         isSelected
-                          ? 'bg-[#E8F8F0] text-[#0F3D2E] font-semibold'
+                          ? 'bg-[#DCFCE7] text-[#15803D] font-semibold'
                           : isHighlighted
-                          ? 'bg-[#F4F8F5] text-[#182230]'
-                          : 'text-[#182230] hover:bg-[#F4F8F5]'
+                          ? 'bg-[#F1F3F5] text-[#111827]'
+                          : 'text-[#111827] hover:bg-[#F1F3F5]'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
@@ -351,13 +351,13 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                           {opt.label}
                         </p>
                         {opt.sublabel && (
-                          <p className="text-[11px] font-mono text-[#5D677B] truncate mt-0.5">
+                          <p className="text-[11px] font-mono text-[#6B7280] truncate mt-0.5">
                             {opt.sublabel}
                           </p>
                         )}
                       </div>
                       {isSelected && (
-                        <Check className="w-3.5 h-3.5 text-[#15803D] shrink-0" />
+                        <Check className="w-3.5 h-3.5 text-[#16A34A] shrink-0" />
                       )}
                     </button>
                   );
